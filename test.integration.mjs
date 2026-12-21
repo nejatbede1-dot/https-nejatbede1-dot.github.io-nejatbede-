@@ -651,4 +651,26 @@ if (directSessionCount !== 5) throw Error(`database session cap failed: expected
 const newestDirect = db.prepare('SELECT id FROM sessions WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1').get(userId)?.id;
 if (!directSessionIds.includes(newestDirect)) throw Error('database session cap did not retain newest direct session');
 
+// v212: a registration that loses the UNIQUE phone race returns 409 (not an
+// undiagnosable 503) and the underlying error is logged with the request id.
+const dbPrepare = env.DB.prepare;
+env.DB.prepare = (sql) => {
+  const statement = dbPrepare(sql);
+  if (/^\s*INSERT INTO users/i.test(sql)) {
+    statement.run = async () => { throw Object.assign(new Error('D1_ERROR: UNIQUE constraint failed: users.phone: SQLITE_CONSTRAINT'), { code: 'D1_ERROR' }); };
+  }
+  return statement;
+};
+const capturedErrors = [];
+const originalConsoleError = console.error;
+console.error = (...args) => { capturedErrors.push(args.join(' ')); };
+try {
+  x = await req('POST', '/api/auth/register', { phone: '+994501239999', password: 'password123' });
+} finally {
+  console.error = originalConsoleError;
+  env.DB.prepare = dbPrepare;
+}
+if (x.response.status !== 409 || x.json?.error !== 'phone_already_registered') throw Error('duplicate registration race must return 409');
+if (!capturedErrors.some((line) => line.includes('auth_register_failed') && line.includes(x.response.headers.get('X-Request-ID')))) throw Error('registration failure was not logged with the request id');
+
 console.log('v206 D1 + scheduled security-audit retention + security-event filters + bounded rate limiter + admin order list + HMAC-signed product cursor + order cursor pagination + order review + order-item lifecycle + security + idempotency integration tests: PASS');

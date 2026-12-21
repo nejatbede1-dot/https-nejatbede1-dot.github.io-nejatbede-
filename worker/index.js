@@ -420,6 +420,22 @@ const requireJsonContentType = (request) => {
   return type.toLowerCase().startsWith('application/json');
 };
 
+const errorText = (error) => `${error?.message || ''} ${error?.cause?.message || ''}`;
+const isUniquePhoneConflict = (error) => /UNIQUE constraint failed: users\.phone/i.test(errorText(error));
+
+// The public error contract stays generic, but the underlying D1/runtime error must be
+// visible in `wrangler tail`; without it a live 503 cannot be diagnosed from outside.
+const logRequestFailure = (event, requestId, error) => {
+  console.error(JSON.stringify({
+    event,
+    ok: false,
+    request_id: requestId,
+    error_name: String(error?.name || 'Error'),
+    error_code: String(error?.code || ''),
+    error_message: errorText(error).trim().slice(0, 200)
+  }));
+};
+
 export default {
   async scheduled(event, env) {
     const startedAt = Date.now();
@@ -476,7 +492,13 @@ export default {
           `INSERT INTO users (id, phone, role, password_hash, status) VALUES (?, ?, 'customer', ?, 'active')`
         ).bind(userId, phone, passwordHash).run();
         return respond({ ok: true, user: { id: userId, phone, role: 'customer' } }, 201);
-      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      } catch (error) {
+        logRequestFailure('auth_register_failed', requestId, error);
+        // A concurrent registration with the same phone loses the UNIQUE race after the
+        // pre-check; that is a client-visible conflict, not an infrastructure failure.
+        if (isUniquePhoneConflict(error)) return respond({ ok: false, error: 'phone_already_registered' }, 409);
+        return respond({ ok: false, error: 'database_query_failed' }, 503);
+      }
     }
 
     if (url.pathname === '/api/auth/login' && request.method === 'POST') {
