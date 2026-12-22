@@ -357,7 +357,7 @@ const AUTH_RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 300;
 const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60 };
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -1239,6 +1239,7 @@ export default {
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
+
     // Social API: profile, feed, text posts, follows, likes and comments.
     const socialProfileMatch = url.pathname.match(/^\/api\/social\/profiles\/([^/]+)$/);
     const socialFollowMatch = url.pathname.match(/^\/api\/social\/follow\/([^/]+)$/);
@@ -1657,10 +1658,163 @@ const attachOrderItems = async (orders) => {
   }));
 };
 
+// Prices and validates a basket once, so POST /api/orders, POST /api/cart/checkout
+// and POST /api/coupons/validate cannot disagree about what it costs.
+const priceItems = async (env, normalized) => {
+  const placeholders = normalized.map(() => '?').join(',');
+  const productResult = await env.DB.prepare(
+    `SELECT p.id,p.seller_user_id,p.name,p.sale_price AS base_sale_price,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN CASE WHEN dc.discount_type='percentage' THEN MAX(0,p.sale_price-CAST((p.sale_price*dc.discount_value)/100 AS INTEGER)) ELSE MAX(0,p.sale_price-dc.discount_value) END ELSE p.sale_price END AS sale_price,p.remaining,p.status,p.discount_campaign_id,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN dc.id ELSE NULL END AS campaign_id FROM products p LEFT JOIN discount_campaigns dc ON dc.id=p.discount_campaign_id WHERE p.id IN (${placeholders})`
+  ).bind(...normalized.map(x => x.productId)).all();
+  const products = new Map((productResult.results || []).map(p => [p.id, p]));
+  for (const item of normalized) {
+    const product = products.get(item.productId);
+    if (!product || product.status !== 'active') return { error: 'product_not_found', status: 404, extra: { product_id: item.productId } };
+    if (!Number.isSafeInteger(Number(product.remaining)) || Number(product.remaining) < 0) return { error: 'product_data_invalid', status: 503 };
+    const unitPrice = Number(product.sale_price);
+    if (!Number.isSafeInteger(unitPrice) || unitPrice < 0 || unitPrice > Math.floor(Number.MAX_SAFE_INTEGER / item.quantity)) return { error: 'product_price_invalid', status: 503 };
+    if (Number(product.remaining) < item.quantity) return { error: 'insufficient_stock', status: 409, extra: { product_id: item.productId } };
+  }
+  const lines = normalized.map((item) => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    unitPrice: Number(products.get(item.productId).sale_price),
+    baseUnitPrice: Number(products.get(item.productId).base_sale_price),
+    campaignId: products.get(item.productId).campaign_id || null,
+    sellerUserId: products.get(item.productId).seller_user_id
+  }));
+  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  if (!Number.isSafeInteger(subtotal) || subtotal < 0) return { error: 'invalid_total', status: 400 };
+  return { lines, subtotal };
+};
+
+// One place that decides whether a code applies and what it is worth. Validate
+// calls it without side effects; checkout calls it again and then writes the
+// redemption, so a code that stops being valid between the two calls is caught.
+const resolveCoupon = async (env, user, code, lines, subtotal) => {
+  const normalizedCode = String(code || '').trim().toUpperCase();
+  if (!normalizedCode) return { ok: false, reason: 'invalid_code' };
+  const coupon = await env.DB.prepare(
+    `SELECT c.*,
+            (c.starts_at <= CURRENT_TIMESTAMP) AS started,
+            (c.ends_at > CURRENT_TIMESTAMP) AS not_ended,
+            (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) AS redemptions,
+            (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id AND r.user_id = ?) AS user_redemptions
+     FROM coupons c WHERE c.code = ? LIMIT 1`
+  ).bind(user.id, normalizedCode).first();
+  if (!coupon) return { ok: false, reason: 'invalid_code' };
+  if (coupon.status !== 'active') return { ok: false, reason: coupon.status === 'expired' ? 'coupon_expired' : 'coupon_paused' };
+  if (!Number(coupon.started)) return { ok: false, reason: 'coupon_not_started' };
+  if (!Number(coupon.not_ended)) return { ok: false, reason: 'coupon_expired' };
+  if (subtotal < Number(coupon.min_subtotal)) return { ok: false, reason: 'coupon_min_subtotal', min_subtotal: Number(coupon.min_subtotal) };
+  if (coupon.seller_user_id && lines.some((line) => line.sellerUserId !== coupon.seller_user_id)) {
+    return { ok: false, reason: 'coupon_seller_scope' };
+  }
+  if (Number(coupon.user_redemptions) >= Number(coupon.per_user_limit)) return { ok: false, reason: 'coupon_user_limit_reached' };
+  if (coupon.total_redemption_limit !== null && Number(coupon.redemptions) >= Number(coupon.total_redemption_limit)) {
+    return { ok: false, reason: 'coupon_exhausted' };
+  }
+  let discount = coupon.discount_type === 'percentage'
+    ? Math.floor((subtotal * Number(coupon.discount_value)) / 100)
+    : Number(coupon.discount_value);
+  if (coupon.discount_type === 'percentage' && coupon.max_discount_amount !== null) {
+    discount = Math.min(discount, Number(coupon.max_discount_amount));
+  }
+  discount = Math.max(0, Math.min(discount, subtotal));
+  return { ok: true, coupon, discount };
+};
+
+const COUPON_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
+const normalizeCouponCode = (value) => String(value || '').trim().toUpperCase();
+const isCouponTimestamp = (value) => {
+  const raw = String(value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)) return false;
+  return !Number.isNaN(Date.parse(raw.replace(' ', 'T') + 'Z'));
+};
+
+// Seller input arrives as JSON, so every field is validated in one place and
+// PATCH re-validates the merged row instead of trusting the submitted fragment.
+const normalizeCouponInput = (body, { requireAll = false } = {}) => {
+  const out = {};
+  const has = (key) => Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
+
+  if (requireAll || has('code')) {
+    const code = normalizeCouponCode(body?.code);
+    if (!COUPON_CODE_PATTERN.test(code)) return { error: 'invalid_coupon_code' };
+    out.code = code;
+  }
+  if (requireAll || has('discount_type')) {
+    const type = String(body?.discount_type || '');
+    if (!['percentage', 'fixed'].includes(type)) return { error: 'invalid_discount_type' };
+    out.discountType = type;
+  }
+  if (requireAll || has('discount_value')) {
+    const value = Number(body?.discount_value);
+    if (!Number.isInteger(value) || value < 1 || value > 100000000) return { error: 'invalid_discount_value' };
+    if (out.discountType === 'percentage' && value > 100) return { error: 'invalid_discount_value' };
+    out.discountValue = value;
+  }
+  if (requireAll || has('max_discount_amount')) {
+    const raw = body?.max_discount_amount;
+    if (raw === undefined || raw === null) {
+      out.maxDiscountAmount = null;
+    } else {
+      const max = Number(raw);
+      if (!Number.isInteger(max) || max < 1) return { error: 'invalid_max_discount_amount' };
+      out.maxDiscountAmount = max;
+    }
+    if (out.maxDiscountAmount !== null && out.discountType && out.discountType !== 'percentage') {
+      return { error: 'invalid_max_discount_amount' };
+    }
+  }
+  if (requireAll || has('min_subtotal')) {
+    const min = body?.min_subtotal === undefined || body?.min_subtotal === null ? 0 : Number(body.min_subtotal);
+    if (!Number.isInteger(min) || min < 0) return { error: 'invalid_min_subtotal' };
+    out.minSubtotal = min;
+  }
+  if (requireAll || has('starts_at')) {
+    if (!isCouponTimestamp(body?.starts_at)) return { error: 'invalid_coupon_window' };
+    out.startsAt = String(body.starts_at).trim();
+  }
+  if (requireAll || has('ends_at')) {
+    if (!isCouponTimestamp(body?.ends_at)) return { error: 'invalid_coupon_window' };
+    out.endsAt = String(body.ends_at).trim();
+  }
+  if (out.startsAt && out.endsAt && Date.parse(out.startsAt.replace(' ', 'T') + 'Z') >= Date.parse(out.endsAt.replace(' ', 'T') + 'Z')) {
+    return { error: 'invalid_coupon_window' };
+  }
+  if (requireAll || has('total_redemption_limit')) {
+    const raw = body?.total_redemption_limit;
+    if (raw === undefined || raw === null) {
+      out.totalRedemptionLimit = null;
+    } else {
+      const limit = Number(raw);
+      if (!Number.isInteger(limit) || limit < 1) return { error: 'invalid_total_redemption_limit' };
+      out.totalRedemptionLimit = limit;
+    }
+  }
+  if (requireAll || has('per_user_limit')) {
+    const raw = body?.per_user_limit === undefined || body?.per_user_limit === null ? 1 : Number(body.per_user_limit);
+    if (!Number.isInteger(raw) || raw < 1 || raw > 1000) return { error: 'invalid_per_user_limit' };
+    out.perUserLimit = raw;
+  }
+  if (requireAll || has('status')) {
+    const status = String(body?.status || 'active');
+    if (!['active', 'paused'].includes(status)) return { error: 'invalid_coupon_status' };
+    out.status = status;
+  }
+  return out;
+};
+
 // Shared by POST /api/orders and POST /api/cart/checkout: one place that prices
-// items, checks stock and honours Idempotency-Key, so the two paths cannot drift.
-const placeOrder = async (respond, env, user, normalized, { idempotencyKey = '', extraStatements = [] } = {}) => {
-  const requestFingerprint = idempotencyKey ? await sha256Hex(JSON.stringify(normalized)) : null;
+// items, applies a coupon, checks stock and honours Idempotency-Key, so the two
+// paths cannot drift.
+const placeOrder = async (respond, env, user, normalized, { idempotencyKey = '', couponCode = '', extraStatements = [] } = {}) => {
+  const normalizedCouponCode = String(couponCode || '').trim().toUpperCase();
+  // Coupon-less orders keep the original fingerprint, so retries issued before
+  // this change still replay instead of tripping idempotency_key_reused.
+  const requestFingerprint = idempotencyKey
+    ? await sha256Hex(normalizedCouponCode ? JSON.stringify({ items: normalized, coupon_code: normalizedCouponCode }) : JSON.stringify(normalized))
+    : null;
   try {
     if (idempotencyKey) {
       const existing = await env.DB.prepare(
@@ -1674,37 +1828,47 @@ const placeOrder = async (respond, env, user, normalized, { idempotencyKey = '',
         return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
       }
     }
-    const placeholders = normalized.map(() => '?').join(',');
-    const productResult = await env.DB.prepare(
-      `SELECT p.id,p.name,p.sale_price AS base_sale_price,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN CASE WHEN dc.discount_type='percentage' THEN MAX(0,p.sale_price-CAST((p.sale_price*dc.discount_value)/100 AS INTEGER)) ELSE MAX(0,p.sale_price-dc.discount_value) END ELSE p.sale_price END AS sale_price,p.remaining,p.status,p.discount_campaign_id,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN dc.id ELSE NULL END AS campaign_id FROM products p LEFT JOIN discount_campaigns dc ON dc.id=p.discount_campaign_id WHERE p.id IN (${placeholders})`
-    ).bind(...normalized.map(x => x.productId)).all();
-    const products = new Map((productResult.results || []).map(p => [p.id, p]));
-    for (const item of normalized) {
-      const product = products.get(item.productId);
-      if (!product || product.status !== 'active') return respond({ ok: false, error: 'product_not_found', product_id: item.productId }, 404);
-      if (!Number.isSafeInteger(Number(product.remaining)) || Number(product.remaining) < 0) return respond({ ok: false, error: 'product_data_invalid' }, 503);
-      const unitPrice = Number(product.sale_price);
-      if (!Number.isSafeInteger(unitPrice) || unitPrice < 0 || unitPrice > Math.floor(Number.MAX_SAFE_INTEGER / item.quantity)) return respond({ ok: false, error: 'product_price_invalid' }, 503);
-      if (Number(product.remaining) < item.quantity) return respond({ ok: false, error: 'insufficient_stock', product_id: item.productId }, 409);
+    const priced = await priceItems(env, normalized);
+    if (priced.error) return respond({ ok: false, error: priced.error, ...(priced.extra || {}) }, priced.status);
+
+    let coupon = null;
+    let discount = 0;
+    if (normalizedCouponCode) {
+      const resolved = await resolveCoupon(env, user, normalizedCouponCode, priced.lines, priced.subtotal);
+      if (!resolved.ok) {
+        return respond({ ok: false, error: resolved.reason, ...(resolved.min_subtotal !== undefined ? { min_subtotal: resolved.min_subtotal } : {}) }, 409);
+      }
+      coupon = resolved.coupon;
+      discount = resolved.discount;
     }
 
-    const total = normalized.reduce((sum, item) => sum + Number(products.get(item.productId).sale_price) * item.quantity, 0);
+    const total = priced.subtotal - discount;
     if (!Number.isSafeInteger(total) || total < 0) return respond({ ok: false, error: 'invalid_total' }, 400);
     const orderId = crypto.randomUUID();
     const deliveryCode = await makeDeliveryCode(env, orderId);
     const deliveryCodeHash = await hashDeliveryCode(env, deliveryCode);
     const statements = [env.DB.prepare(
-      `INSERT INTO orders (id, customer_user_id, total_amount, status, idempotency_key, idempotency_request_hash, delivery_code_hash) VALUES (?, ?, ?, 'pending', ?, ?, ?)`
-    ).bind(orderId, user.id, total, idempotencyKey || null, requestFingerprint, deliveryCodeHash)];
-    for (const item of normalized) {
+      `INSERT INTO orders (id, customer_user_id, total_amount, status, idempotency_key, idempotency_request_hash, delivery_code_hash, coupon_id, coupon_code, discount_total) VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`
+    ).bind(orderId, user.id, total, idempotencyKey || null, requestFingerprint, deliveryCodeHash, coupon ? coupon.id : null, coupon ? coupon.code : null, discount)];
+    for (const line of priced.lines) {
       statements.push(env.DB.prepare(
         `INSERT INTO order_items (order_id, product_id, quantity, unit_price, original_unit_price, discount_amount, discount_campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(orderId, item.productId, item.quantity, Number(products.get(item.productId).sale_price), Number(products.get(item.productId).base_sale_price), Math.max(0, Number(products.get(item.productId).base_sale_price) - Number(products.get(item.productId).sale_price)), products.get(item.productId).campaign_id || null));
+      ).bind(orderId, line.productId, line.quantity, line.unitPrice, line.baseUnitPrice, Math.max(0, line.baseUnitPrice - line.unitPrice), line.campaignId));
     }
-    // extraStatements lets checkout clear the cart in the same transaction as the
-    // order insert, so a failure can never leave paid-for lines behind.
+    if (coupon) {
+      // The counter's CHECK is what holds total_redemption_limit when two
+      // checkouts race: this UPDATE fails and the batch rolls back with it.
+      statements.push(env.DB.prepare('UPDATE coupons SET redemption_count = redemption_count + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(coupon.id));
+      statements.push(env.DB.prepare('INSERT INTO coupon_redemptions (id, coupon_id, user_id, order_id, amount) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), coupon.id, user.id, orderId, discount));
+      // Same trick for per_user_limit: the CHECK fails and the batch rolls back
+      // when this user is already at the limit.
+      statements.push(env.DB.prepare(
+        `INSERT INTO coupon_user_usage (coupon_id, user_id, used, limit_snapshot) VALUES (?, ?, 1, (SELECT per_user_limit FROM coupons WHERE id = ?))
+         ON CONFLICT(coupon_id, user_id) DO UPDATE SET used = used + 1, limit_snapshot = (SELECT per_user_limit FROM coupons WHERE id = ?), updated_at = CURRENT_TIMESTAMP`
+      ).bind(coupon.id, user.id, coupon.id, coupon.id));
+    }
     await env.DB.batch([...statements, ...extraStatements]);
-    return respond({ ok: true, order: { id: orderId, total_amount: total, status: 'pending' } }, 201);
+    return respond({ ok: true, order: { id: orderId, total_amount: total, discount_total: discount, coupon_code: coupon ? coupon.code : null, status: 'pending' } }, 201);
   } catch (error) {
     const message = String(error?.message || '');
     if (idempotencyKey && (message.includes('UNIQUE constraint failed') || message.includes('orders.customer_user_id, orders.idempotency_key'))) {
@@ -1717,6 +1881,11 @@ const placeOrder = async (respond, env, user, normalized, { idempotencyKey = '',
         return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
       }
     }
+    if (message.includes('CHECK constraint failed')) {
+      if (message.includes('coupon_user_limit')) return respond({ ok: false, error: 'coupon_user_limit_reached' }, 409);
+      if (message.includes('coupon')) return respond({ ok: false, error: 'coupon_exhausted' }, 409);
+    }
+    if (message.includes('UNIQUE constraint failed') && message.includes('coupon_redemptions')) return respond({ ok: false, error: 'coupon_already_applied' }, 409);
     if (message.includes('insufficient_stock')) return respond({ ok: false, error: 'insufficient_stock' }, 409);
     if (message.includes('product_not_found') || message.includes('product_not_active')) return respond({ ok: false, error: 'product_not_found' }, 404);
     if (message.includes('product_data_invalid') || message.includes('product_price_invalid')) return respond({ ok: false, error: 'product_data_invalid' }, 503);
@@ -1794,7 +1963,7 @@ const cartView = async (env, userId) => {
             const cursor = await parseOrderCursor(token, rawCursor);
             if (!cursor || cursor.user_id !== user.id || cursor.limit !== limit) return respond({ ok: false, error: 'invalid_cursor' }, 400);
             const result = await env.DB.prepare(
-              `SELECT id, total_amount, status, created_at, delivery_code_hash,
+              `SELECT id, total_amount, status, created_at, delivery_code_hash, coupon_code, discount_total,
                      COALESCE((SELECT p.status FROM payments p WHERE p.order_id = orders.id LIMIT 1), 'unpaid') AS payment_status
                FROM orders WHERE customer_user_id = ?
                  AND (created_at < ? OR (created_at = ? AND id < ?))
@@ -1811,7 +1980,7 @@ const cartView = async (env, userId) => {
           const offset = rawOffset === null || rawOffset === '' ? 0 : Number(rawOffset);
           if (!Number.isInteger(offset) || offset < 0 || offset > 1000000) return respond({ ok: false, error: 'invalid_pagination' }, 400);
           const result = await env.DB.prepare(
-            `SELECT id, total_amount, status, created_at, delivery_code_hash,
+            `SELECT id, total_amount, status, created_at, delivery_code_hash, coupon_code, discount_total,
                      COALESCE((SELECT p.status FROM payments p WHERE p.order_id = orders.id LIMIT 1), 'unpaid') AS payment_status
              FROM orders WHERE customer_user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
           ).bind(user.id, limit + 1, offset).all();
@@ -1852,7 +2021,9 @@ const cartView = async (env, userId) => {
         normalized.push({ productId, quantity });
       }
 
-      return placeOrder(respond, env, user, normalized, { idempotencyKey });
+      const couponCode = typeof body?.coupon_code === 'string' ? body.coupon_code.trim() : '';
+      if (couponCode && !/^[A-Za-z0-9_-]{1,32}$/.test(couponCode)) return respond({ ok: false, error: 'invalid_coupon_code' }, 400);
+      return placeOrder(respond, env, user, normalized, { idempotencyKey, couponCode });
     }
 
     if ((url.pathname === '/api/cart' || url.pathname === '/api/cart/checkout') && request.method === 'OPTIONS') {
@@ -1877,6 +2048,10 @@ const cartView = async (env, userId) => {
         if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
         const idempotencyKey = request.headers.get('Idempotency-Key')?.trim() || '';
         if (idempotencyKey && !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) return respond({ ok: false, error: 'invalid_idempotency_key' }, 400);
+        const checkoutBody = await parseBody(request, 8 * 1024);
+        if (checkoutBody.error) return respond({ ok: false, error: checkoutBody.error.code || 'invalid_json' }, checkoutBody.error.code === 'body_too_large' ? 413 : 400);
+        const couponCode = typeof checkoutBody.body?.coupon_code === 'string' ? checkoutBody.body.coupon_code.trim() : '';
+        if (couponCode && !/^[A-Za-z0-9_-]{1,32}$/.test(couponCode)) return respond({ ok: false, error: 'invalid_coupon_code' }, 400);
         try {
           const cart = await readCartRows(env, user.id);
           if (!cart.cartId || !cart.items.length) return respond({ ok: false, error: 'cart_empty' }, 409);
@@ -1884,6 +2059,7 @@ const cartView = async (env, userId) => {
           const normalized = cart.items.map((item) => ({ productId: item.product_id, quantity: Number(item.quantity) }));
           return await placeOrder(respond, env, user, normalized, {
             idempotencyKey,
+            couponCode,
             extraStatements: [env.DB.prepare('DELETE FROM cart_items WHERE cart_id = ?').bind(cart.cartId)]
           });
         } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
@@ -1941,6 +2117,190 @@ const cartView = async (env, userId) => {
         ).bind(crypto.randomUUID(), cartId, productId, quantity));
         await env.DB.batch(statements);
         return respond({ ok: true, cart: await cartView(env, user.id) });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+
+    if (url.pathname === '/api/coupons/validate' && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, 'POST, OPTIONS', 'Content-Type, Authorization', requestId);
+    }
+
+    if (url.pathname === '/api/coupons/validate' && request.method === 'POST') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      const validateLimited = rateLimit(request, 'couponValidate', RATE_LIMITS.couponValidate, requestId);
+      if (validateLimited) return validateLimited;
+      if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+      const parsed = await parseBody(request, 24 * 1024);
+      if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const items = Array.isArray(parsed.body?.items) ? parsed.body.items : null;
+      if (!items || items.length < 1 || items.length > 20) return respond({ ok: false, error: 'invalid_items' }, 400);
+      const normalized = [];
+      const seen = new Set();
+      for (const item of items) {
+        const productId = String(item?.product_id || '').trim();
+        const quantity = Number(item?.quantity);
+        if (!productId || utf8ByteLength(productId) > 128 || productId.includes('/') || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+          return respond({ ok: false, error: 'invalid_item' }, 400);
+        }
+        if (seen.has(productId)) return respond({ ok: false, error: 'duplicate_product' }, 400);
+        seen.add(productId);
+        normalized.push({ productId, quantity });
+      }
+      const submittedCode = typeof parsed.body?.code === 'string' ? parsed.body.code.trim() : '';
+      if (utf8ByteLength(submittedCode) > 32) return respond({ ok: false, error: 'invalid_coupon_code' }, 400);
+      try {
+        const priced = await priceItems(env, normalized);
+        if (priced.error) return respond({ ok: false, error: priced.error, ...(priced.extra || {}) }, priced.status);
+        const resolved = await resolveCoupon(env, user, submittedCode, priced.lines, priced.subtotal);
+        if (!resolved.ok) {
+          return respond({
+            ok: true,
+            valid: false,
+            code: normalizeCouponCode(submittedCode),
+            reason: resolved.reason,
+            subtotal: priced.subtotal,
+            discount: 0,
+            total: priced.subtotal,
+            ...(resolved.min_subtotal !== undefined ? { min_subtotal: resolved.min_subtotal } : {})
+          });
+        }
+        return respond({
+          ok: true,
+          valid: true,
+          code: resolved.coupon.code,
+          subtotal: priced.subtotal,
+          discount: resolved.discount,
+          total: priced.subtotal - resolved.discount
+        });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    const sellerCouponMatch = url.pathname.match(/^\/api\/seller\/coupons\/([^/]+)$/);
+    if ((url.pathname === '/api/seller/coupons' || sellerCouponMatch) && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, sellerCouponMatch ? 'PATCH, DELETE, OPTIONS' : 'GET, POST, OPTIONS', 'Content-Type, Authorization', requestId);
+    }
+
+    if (url.pathname === '/api/seller/coupons' || sellerCouponMatch) {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (user.role !== 'seller') return respond({ ok: false, error: 'seller_only' }, 403);
+      const couponId = sellerCouponMatch ? sellerCouponMatch[1] : null;
+      if (couponId && (utf8ByteLength(couponId) > 64 || couponId.includes('/'))) return respond({ ok: false, error: 'invalid_coupon_id' }, 400);
+
+      if (!couponId && request.method === 'GET') {
+        const listLimited = rateLimit(request, 'sellerCouponRead', RATE_LIMITS.sellerCouponRead, requestId);
+        if (listLimited) return listLimited;
+        try {
+          const rows = await env.DB.prepare(
+            `SELECT c.*, (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) AS redemptions
+             FROM coupons c WHERE c.seller_user_id = ? ORDER BY c.created_at DESC, c.id DESC LIMIT 100`
+          ).bind(user.id).all();
+          return respond({ ok: true, coupons: rows.results || [] });
+        } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      }
+
+      if (!couponId && request.method === 'POST') {
+        const writeLimited = rateLimit(request, 'sellerCouponWrite', RATE_LIMITS.sellerCouponWrite, requestId);
+        if (writeLimited) return writeLimited;
+        if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+        const parsed = await parseBody(request, 8 * 1024);
+        if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+        const fields = normalizeCouponInput(parsed.body, { requireAll: true });
+        if (fields.error) return respond({ ok: false, error: fields.error }, 400);
+        try {
+          const id = crypto.randomUUID();
+          await env.DB.prepare(
+            `INSERT INTO coupons (id, code, seller_user_id, discount_type, discount_value, max_discount_amount, min_subtotal, starts_at, ends_at, total_redemption_limit, per_user_limit, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(id, fields.code, user.id, fields.discountType, fields.discountValue, fields.maxDiscountAmount, fields.minSubtotal, fields.startsAt, fields.endsAt, fields.totalRedemptionLimit, fields.perUserLimit, fields.status).run();
+          return respond({ ok: true, coupon: { id, ...fields, seller_user_id: user.id, redemption_count: 0 } }, 201);
+        } catch (error) {
+          if (String(error?.message || '').includes('UNIQUE constraint failed')) return respond({ ok: false, error: 'coupon_code_taken' }, 409);
+          return respond({ ok: false, error: 'database_query_failed' }, 503);
+        }
+      }
+
+      if (couponId && request.method === 'PATCH') {
+        const writeLimited = rateLimit(request, 'sellerCouponWrite', RATE_LIMITS.sellerCouponWrite, requestId);
+        if (writeLimited) return writeLimited;
+        if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+        const parsed = await parseBody(request, 8 * 1024);
+        if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+        try {
+          const existing = await env.DB.prepare('SELECT * FROM coupons WHERE id = ? AND seller_user_id = ? LIMIT 1').bind(couponId, user.id).first();
+          if (!existing) return respond({ ok: false, error: 'coupon_not_found' }, 404);
+          if (parsed.body?.code !== undefined && normalizeCouponCode(parsed.body.code) !== existing.code) {
+            return respond({ ok: false, error: 'coupon_code_immutable' }, 400);
+          }
+          const merged = {
+            code: existing.code,
+            discount_type: parsed.body?.discount_type === undefined ? existing.discount_type : parsed.body.discount_type,
+            discount_value: parsed.body?.discount_value === undefined ? existing.discount_value : parsed.body.discount_value,
+            max_discount_amount: parsed.body?.max_discount_amount === undefined ? existing.max_discount_amount : parsed.body.max_discount_amount,
+            min_subtotal: parsed.body?.min_subtotal === undefined ? existing.min_subtotal : parsed.body.min_subtotal,
+            starts_at: parsed.body?.starts_at === undefined ? existing.starts_at : parsed.body.starts_at,
+            ends_at: parsed.body?.ends_at === undefined ? existing.ends_at : parsed.body.ends_at,
+            total_redemption_limit: parsed.body?.total_redemption_limit === undefined ? existing.total_redemption_limit : parsed.body.total_redemption_limit,
+            per_user_limit: parsed.body?.per_user_limit === undefined ? existing.per_user_limit : parsed.body.per_user_limit,
+            status: parsed.body?.status === undefined ? existing.status : parsed.body.status
+          };
+          const fields = normalizeCouponInput(merged, { requireAll: true });
+          if (fields.error) return respond({ ok: false, error: fields.error }, 400);
+          if (fields.totalRedemptionLimit !== null && fields.totalRedemptionLimit < Number(existing.redemption_count)) {
+            return respond({ ok: false, error: 'coupon_limit_below_redemptions', redemptions: Number(existing.redemption_count) }, 409);
+          }
+          await env.DB.prepare(
+            `UPDATE coupons SET discount_type = ?, discount_value = ?, max_discount_amount = ?, min_subtotal = ?, starts_at = ?, ends_at = ?, total_redemption_limit = ?, per_user_limit = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND seller_user_id = ?`
+          ).bind(fields.discountType, fields.discountValue, fields.maxDiscountAmount, fields.minSubtotal, fields.startsAt, fields.endsAt, fields.totalRedemptionLimit, fields.perUserLimit, fields.status, couponId, user.id).run();
+          return respond({ ok: true, coupon: { id: couponId, ...fields, seller_user_id: user.id } });
+        } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      }
+
+      if (couponId && request.method === 'DELETE') {
+        const writeLimited = rateLimit(request, 'sellerCouponWrite', RATE_LIMITS.sellerCouponWrite, requestId);
+        if (writeLimited) return writeLimited;
+        try {
+          const existing = await env.DB.prepare('SELECT id, redemption_count FROM coupons WHERE id = ? AND seller_user_id = ? LIMIT 1').bind(couponId, user.id).first();
+          if (!existing) return respond({ ok: false, error: 'coupon_not_found' }, 404);
+          if (Number(existing.redemption_count) > 0) {
+            return respond({ ok: false, error: 'coupon_has_redemptions', redemptions: Number(existing.redemption_count) }, 409);
+          }
+          await env.DB.prepare('DELETE FROM coupons WHERE id = ? AND seller_user_id = ?').bind(couponId, user.id).run();
+          return respond({ ok: true, deleted: couponId });
+        } catch (error) {
+          if (String(error?.message || '').includes('FOREIGN KEY')) return respond({ ok: false, error: 'coupon_has_redemptions' }, 409);
+          return respond({ ok: false, error: 'database_query_failed' }, 503);
+        }
+      }
+
+      return methodNotAllowed('GET, POST, OPTIONS');
+    }
+
+    if (url.pathname === '/api/admin/coupons' && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, 'GET, OPTIONS', 'Content-Type, Authorization', requestId);
+    }
+
+    if (url.pathname === '/api/admin/coupons' && request.method === 'GET') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok: false, error: 'forbidden' }, 403);
+      const adminLimited = rateLimit(request, 'adminCouponRead', RATE_LIMITS.adminCouponRead, requestId);
+      if (adminLimited) return adminLimited;
+      try {
+        const rows = await env.DB.prepare(
+          `SELECT c.*, u.phone AS seller_phone,
+                  (SELECT COUNT(*) FROM coupon_redemptions r WHERE r.coupon_id = c.id) AS redemptions
+           FROM coupons c LEFT JOIN users u ON u.id = c.seller_user_id
+           ORDER BY c.created_at DESC, c.id DESC LIMIT 200`
+        ).all();
+        return respond({ ok: true, coupons: rows.results || [] });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
@@ -2195,7 +2555,7 @@ const cartView = async (env, userId) => {
       if (!orderId || orderId.includes('/')) return respond({ ok: false, error: 'invalid_order_id' }, 400);
       try {
         const order = await env.DB.prepare(
-          `SELECT id, total_amount, status, created_at, delivery_code_hash,
+          `SELECT id, total_amount, status, created_at, delivery_code_hash, coupon_code, discount_total,
                      COALESCE((SELECT p.status FROM payments p WHERE p.order_id = orders.id LIMIT 1), 'unpaid') AS payment_status FROM orders WHERE id = ? AND customer_user_id = ? LIMIT 1`
         ).bind(orderId, user.id).first();
         if (!order) return respond({ ok: false, error: 'order_not_found' }, 404);
@@ -2207,7 +2567,7 @@ const cartView = async (env, userId) => {
            LEFT JOIN order_item_fulfillments f ON f.order_item_id = oi.id
            WHERE oi.order_id = ? ORDER BY oi.id`
         ).bind(orderId).all();
-        return respond({ ok: true, order: { id: order.id, total_amount: order.total_amount, status: order.status, created_at: order.created_at, delivery_code: order.status === 'approved' && order.payment_status === 'paid' && order.delivery_code_hash ? await makeDeliveryCode(env, order.id) : null, items: result.results || [] } });
+        return respond({ ok: true, order: { id: order.id, total_amount: order.total_amount, discount_total: order.discount_total, coupon_code: order.coupon_code, status: order.status, created_at: order.created_at, delivery_code: order.status === 'approved' && order.payment_status === 'paid' && order.delivery_code_hash ? await makeDeliveryCode(env, order.id) : null, items: result.results || [] } });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 

@@ -3,13 +3,14 @@
   "version": "v211",
   "files": {
     "README.md": "e3c2bb41cd0f63400517fb892d911c8c140924fd21ba976abb1fbb9172134013",
-    "package.json": "15edcf9b28659ac49bfb2240a272c0cfed2f2baed8d68ea8ea56d4ecd35ef0e1",
+    "package.json": "7ce6c49e33b506f3addfb5450e89d0ac92b2e183d08a1126a4543256199286c9",
     "test.mjs": "224753bbf0ec1935fa985daaeb9968d4fd72f58799899a83648ccd4f231e7f45",
     "test.integration.mjs": "df119fcd4eb91af38afac04500f668eae1cb8538b3edbf89b554e91cf2656041",
     "test.cart.mjs": "58420fa690ab5dea1b27d546e4ec0ddf9de433ca0107ed84d0f22aeaf500ede9",
+    "test.coupons.mjs": "9ba92d3f5cdd2181a8e4f84d45772be4e51a0c09aec83c1e1c1f5d46e8b7dfdd",
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
-    "live-v211/index.js": "cdb5bf01fdead700c105a86061327de5736defc699e36a7b64cbc9957db48f40",
+    "live-v211/index.js": "c7dea7985a7af203302520df2ce70d0e41e9eb23ea00b59964a1ae8ef6817be9",
     "live-v211/core/password.js": "d0356fcd12abe75ffe39d5ef52e320861e36d01a4f98be84e11b6080633403ef",
     "live-v211/core/crypto.js": "8d4f946d9d5fe5b4456010f035f59f7c03770207126d32b00e5ec8ef6421c86f",
     "live-v211/core/http.js": "c8b90063c8bfa3d9146ba2355e124059c9faca391bd0119990a18b23272e4e8e",
@@ -19,15 +20,16 @@
     "migrations/0001_live_baseline.sql": "d77abd69132008439587dff975a5fdc44040b5a1782bf6010411657cbe8cc0b2",
     "migrations/0002_error_events.sql": "548281197f431518808b0c0983479eaf8511475efb0f4991c8e1a370f81b7fed",
     "migrations/0003_cart.sql": "b37174a827b8f9e509944bb44adf39ff837106fcc3eb42d82b9a22483bc881ad",
+    "migrations/0004_coupons.sql": "d9564ae626ac2d49db72d1589da47792e9d93c9316ca8fa87a3d2cc9d456e7f0",
     "scripts/prepare-staging.mjs": "ca7882027f1a2e557c840c1f63358a411872925cf671274ab1d3caefdee6c5cc",
     "scripts/deploy-staging.mjs": "a71632555c77abc7036833eb6c571acd8142403a3811a13043829806bc684dc1",
     "scripts/prepare-production.mjs": "64a936b1ff8a5c79f9a7599c6e439a4f78c60aead4795ea7739c372bdcde91a4",
     "scripts/deploy-production.mjs": "a26e53310f4e493edbb580ee55a513c88ebe32e15ab24381b34570886877fa76",
     "scripts/verify-migrations.mjs": "cb3a6dff6c920ab2a8f6d7f5e80af42b0d4b3ada0b3c638b484d12809314f768",
     "scripts/verify-release.mjs": "ea967319fe3822df52332adc2c355899dc5f50ab98b15cd6e93e6821aecc53d5",
-    "scripts/verify-artifact.mjs": "a1cd9565d823fedc4053619bc8b74c32bd71bccf5494216ed6f23689098ba12f",
-    "scripts/create-release-manifest.mjs": "48270424eff662efb517e4f48fae9cec6dd3fee2033df314667742a00ceef4da",
+    "scripts/verify-artifact.mjs": "c55ff435c84d466c901a21528ff3ea805b03f68ae1f589c33bc367dd8b84a128",
+    "scripts/create-release-manifest.mjs": "23a9bd239bb32790fe8b9f21f914e0e6e3153bfa5ad895ac4f66c9a6a3917614",
     "scripts/verify-manifest.mjs": "d7aa1a4bbea1a49a1343824834573fcbc10ee9ce6976d63536439ee2b8a6eb66",
-    "scripts/verify-reproducibility.mjs": "b6444286f97ee3ee26d829bab905da93b87c4c15198f90137e2cf5fa25b62b5e"
+    "scripts/verify-reproducibility.mjs": "807870caa1e09f0a7656402857901a2c1163f30c3c5009e162580c91760ff088"
   }
 }
