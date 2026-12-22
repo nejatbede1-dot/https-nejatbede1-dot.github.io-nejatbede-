@@ -28,7 +28,7 @@ const prepare = (sql) => {
 };
 
 const env = { CURSOR_SECRET: 'm'.repeat(32), ENVIRONMENT: 'test', DB: { prepare } };
-const reset = () => db.exec('DELETE FROM error_events; DELETE FROM error_notification_log; DELETE FROM error_heal_state; DELETE FROM auth_rate_limits;');
+const reset = () => db.exec('DELETE FROM error_events; DELETE FROM error_notification_log; DELETE FROM auth_rate_limits;');
 
 let passed = 0;
 const check = (condition, label) => {
@@ -328,15 +328,24 @@ check(db.prepare('SELECT COUNT(*) AS c FROM auth_rate_limits').get().c === 0, 'c
 const disabled = await mon.runSelfHeal({ ...env, AUTO_HEAL_ENABLED: 'false' }, { trigger: 'test' });
 check(disabled.skipped === true, 'AUTO_HEAL_ENABLED=false disables the whole run');
 
-// Every action lands in error_events with action_taken/action_result.
-const actionRows = db.prepare("SELECT action_taken, action_result FROM error_events WHERE event = 'auto_heal_action'").all();
-check(actionRows.length >= 4, 'each auto-fix action is logged');
-check(actionRows.every(r => r.action_taken && r.action_result), 'logged actions carry action_taken and action_result');
-check(actionRows.some(r => r.action_taken === 'purge_auth_rate_limits'), 'the purge action is logged by name');
+// A cycle that actually did something writes exactly one compact row.
+const cycleRows = db.prepare("SELECT action_taken, action_result, metadata FROM error_events WHERE event = 'auto_heal_cycle'").all();
+check(cycleRows.length >= 1, 'a meaningful cycle is logged once, not once per action');
+check(cycleRows.every(r => r.action_taken && r.action_result), 'the cycle row carries action_taken and action_result');
+check(cycleRows.some(r => r.action_taken.includes('purge_auth_rate_limits')), 'the cycle row names the action it ran');
+check(JSON.parse(cycleRows[cycleRows.length - 1].metadata).actions.length >= 1, 'the cycle row keeps per-action detail in metadata');
 
-// A scan never throws, even when the database is unusable.
-const brokenScan = await mon.scanAndAlert({ ...env, DB: { prepare() { throw new Error('down'); } } }, { trigger: 'test' });
-check(brokenScan.healed && brokenScan.alerted === 0, 'scanAndAlert survives a broken database');
+// A quiet dry-run writes nothing, so the log grows with events, not with cron ticks.
+reset();
+await mon.runSelfHealStep(env, { action: 'ensure_schema', trigger: 'test' });
+check(db.prepare("SELECT COUNT(*) AS c FROM error_events WHERE event = 'auto_heal_cycle'").get().c === 0, 'a no-op dry-run writes no row');
+
+// A single step never runs the other actions.
+reset();
+db.prepare("INSERT INTO auth_rate_limits (bucket, key_hash, window_start, request_count, expires_at) VALUES ('login', ?, 1, 1, ?)").run('d'.repeat(64), Date.now() - 60_000);
+const oneStep = await mon.runSelfHealStep({ ...env, AUTO_HEAL_DRY_RUN: 'false', AUTO_HEAL_CONFIRM: 'I_UNDERSTAND' }, { action: 'ensure_schema', trigger: 'test' });
+check(oneStep.outcome.action === 'ensure_schema', 'a step runs only the action it was given');
+check(db.prepare('SELECT COUNT(*) AS c FROM auth_rate_limits').get().c === 1, 'an unrelated action is not run by a step');
 
 // ---------------------------------------------------------------------------
 // 12. Admin routes
@@ -424,6 +433,92 @@ const indexNames = db.prepare("SELECT name FROM sqlite_master WHERE type = 'inde
 for (const name of ['idx_error_events_created', 'idx_error_events_severity', 'idx_error_events_source']) {
   check(indexNames.includes(name), `error_events index ${name} exists`);
 }
-check(mon.MONITORING_CRON === '*/15 * * * *', 'monitoring cron is every 15 minutes');
+check(mon.GUARDIAN_CRON === '*/5 * * * *', 'guardian cron runs every 5 minutes');
+
+// The sweep query is served by the partial index, not a table scan.
+const plan = db.prepare(
+  `EXPLAIN QUERY PLAN SELECT id FROM error_events
+   WHERE severity = 'critical' AND action_taken IS NULL AND created_at >= datetime('now', ?)
+   ORDER BY created_at DESC LIMIT 5`
+).all('-900 seconds').map(r => r.detail).join(' | ');
+check(plan.includes('USING INDEX'), `the sweep is served by an index (${plan})`);
+check(!/SCAN error_events(?! USING)/.test(plan), `the sweep never scans the table (${plan})`);
+
+// ---------------------------------------------------------------------------
+// 15. Guardian rotation: one job per tick, bounded queries per invocation
+// ---------------------------------------------------------------------------
+
+const BASE = Date.UTC(2026, 0, 1, 12, 0, 0); // minute 0, so phases are stable
+const ticks = [0, 1, 2, 3, 4, 5].map(k => BASE + k * 300000);
+const jobs = ticks.map(t => mon.guardianJob(t));
+
+check(new Set(jobs).size === 4, 'the rotation covers four distinct job types');
+check(jobs.filter(j => j === 'alert_sweep').length === 3, 'half the ticks are alert sweeps');
+for (const expected of ['ensure_schema', 'purge_auth_rate_limits', 'purge_error_events']) {
+  check(jobs.includes(expected), `the rotation includes ${expected}`);
+}
+check(mon.guardianJob(BASE) === mon.guardianJob(BASE), 'the job is deterministic for a given timestamp');
+
+// Every tick must stay cheap: at most a couple of statements.
+for (const t of ticks) {
+  reset();
+  const calls = [];
+  const counted = { ...env, DB: { prepare(sql) { calls.push(sql.trim().split(/\s+/)[0].toUpperCase()); return prepare(sql); } } };
+  const result = await mon.runGuardian(counted, { scheduledTime: t });
+  check(calls.length <= 3, `${result.job} issues at most 3 statements (saw ${calls.length})`);
+}
+
+// The daily security-audit retention takes over inside the 03:00 UTC window.
+const dailyTime = Date.UTC(2026, 0, 1, 3, 2, 0);
+check(mon.isDailyCleanupWindow(dailyTime) === true, '03:02 UTC is inside the daily window');
+check(mon.isDailyCleanupWindow(BASE) === false, 'midday is outside the daily window');
+let cleanupRan = 0;
+const dailyResult = await mon.runGuardian(env, { scheduledTime: dailyTime, cleanupSecurityAudit: async () => { cleanupRan += 1; return { meta: { changes: 2 } }; } });
+check(dailyResult.job === 'security_audit_cleanup' && dailyResult.deleted === 2 && cleanupRan === 1, 'the daily window runs the retention job');
+
+// Guardian failures reach the caller so a broken tick is visible in analytics.
+const sweepTime = ticks.find(t => mon.guardianJob(t) === 'alert_sweep');
+let guardianThrew = false;
+try {
+  await mon.runGuardian({ ...env, DB: { prepare() { throw new Error('down'); } } }, { scheduledTime: sweepTime });
+} catch { guardianThrew = true; }
+check(guardianThrew, 'guardian errors propagate instead of being swallowed');
+
+// ---------------------------------------------------------------------------
+// 16. Alert sweep and inline alerting
+// ---------------------------------------------------------------------------
+
+reset();
+await mon.logErrorEvent(env, { severity: 'critical', event: 'sweep_me', route: '/s' });
+const alertEnv = { ...env, ALERT_WEBHOOK_URL: 'https://hooks.example.com/y' };
+const realSweepFetch = globalThis.fetch;
+let sweepSends = 0;
+globalThis.fetch = async () => { sweepSends += 1; return new Response('{}', { status: 200 }); };
+
+try {
+  const first = await mon.sweepCriticalAlerts(alertEnv);
+  check(first.status === 'swept' && first.scanned === 1 && first.alerted === 1, 'the sweep alerts on an unhandled critical');
+  check(db.prepare("SELECT action_taken FROM error_events WHERE event = 'sweep_me'").get().action_taken === 'alert_sweep', 'the swept row is marked handled');
+
+  const second = await mon.sweepCriticalAlerts(alertEnv);
+  check(second.status === 'idle' && sweepSends === 1, 'a handled critical is never alerted twice');
+
+  // Inline alerting marks the row so the sweep has nothing to do.
+  reset();
+  const boundary = await mon.recordBoundaryError(alertEnv, { error: new Error('inline'), request: new Request('https://x.test/api/z') });
+  check(boundary.alertStatus === 'sent', 'the boundary alerts inline');
+  check(db.prepare('SELECT action_taken FROM error_events WHERE id = ?').get(boundary.id).action_taken === 'alert_inline', 'the inline alert marks the row handled');
+  check((await mon.sweepCriticalAlerts(alertEnv)).status === 'idle', 'the sweep skips an already-alerted critical');
+
+  // A dead transport must not lose the alert: the row stays for the next tick.
+  reset();
+  await mon.logErrorEvent(env, { severity: 'critical', event: 'sweep_fail', route: '/f' });
+  globalThis.fetch = async () => { throw new Error('down'); };
+  const failedSweep = await mon.sweepCriticalAlerts(alertEnv);
+  check(failedSweep.status === 'swept' && failedSweep.alerted === 0, 'a failed transport alerts nobody');
+  check(db.prepare("SELECT action_taken FROM error_events WHERE event = 'sweep_fail'").get().action_taken === null, 'a failed row stays unhandled so a later tick retries');
+} finally {
+  globalThis.fetch = realSweepFetch;
+}
 
 console.log(`error monitoring + self-healing tests: PASS (${passed} assertions)`);

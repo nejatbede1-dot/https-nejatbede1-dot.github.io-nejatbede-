@@ -171,13 +171,13 @@ if (passwordAudit?.event !== 'password_changed' || !passwordAudit.request_id) th
 // v191: scheduled security-audit retention removes stale events without exposing a public purge endpoint.
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-91 days'))").run('old-security-audit', passwordChangeUserId, 'old-request');
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-10 days'))").run('recent-security-audit', passwordChangeUserId, 'recent-request');
-await worker.scheduled({ cron: '0 3 * * *' }, env);
+await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.UTC(2026, 0, 15, 3, 0, 0) }, env);
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'old-security-audit'").get().count !== 0) throw Error('scheduled security audit retention did not remove stale event');
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'recent-security-audit'").get().count !== 1) throw Error('scheduled security audit retention removed recent event');
 env.SECURITY_AUDIT_RETENTION_DAYS = 30;
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-31 days'))").run('custom-old-security-audit', passwordChangeUserId, 'custom-old');
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-29 days'))").run('custom-recent-security-audit', passwordChangeUserId, 'custom-recent');
-await worker.scheduled({ cron: '0 3 * * *' }, env);
+await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.UTC(2026, 0, 15, 3, 0, 0) }, env);
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'custom-old-security-audit'").get().count !== 0) throw Error('custom security audit retention did not remove stale event');
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'custom-recent-security-audit'").get().count !== 1) throw Error('custom security audit retention removed recent event');
 delete env.SECURITY_AUDIT_RETENTION_DAYS;

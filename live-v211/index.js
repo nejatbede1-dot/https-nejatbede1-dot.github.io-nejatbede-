@@ -1,7 +1,7 @@
 import { allowedOrigins, apiHeaders, jsonResponse, corsHeaders, corsPreflight } from './core/http.js';
 import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64urlDecode, hmacSha256, hmacSha256Hex } from './core/crypto.js';
 import { hashPassword, verifyPassword } from './core/password.js';
-import { MONITORING_CRON, handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, scanAndAlert } from '../shared/monitoring.js';
+import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
 
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
 const makeRequestId = () => crypto.randomUUID();
@@ -485,22 +485,19 @@ const requireJsonContentType = (request) => {
 export default {
   async scheduled(event, env) {
     const startedAt = Date.now();
-    const cron = String(event?.cron || '');
+    const scheduledTime = Number(event?.scheduledTime) || Date.now();
     try {
-      const result = await cleanupSecurityAudit(env);
-      const deleted = Number(result?.meta?.changes ?? 0);
-      console.log(JSON.stringify({ event: 'security_audit_cleanup', ok: true, deleted, duration_ms: Date.now() - startedAt }));
+      const result = await runGuardian(env, { scheduledTime, cleanupSecurityAudit });
+      console.log(JSON.stringify({
+        event: 'guardian', ok: true, job: result.job, status: result.status,
+        ...(result.deleted !== undefined ? { deleted: result.deleted } : {}),
+        ...(result.scanned !== undefined ? { scanned: result.scanned, alerted: result.alerted } : {}),
+        duration_ms: Date.now() - startedAt
+      }));
     } catch (error) {
-      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'cleanup_failed';
-      console.error(JSON.stringify({ event: 'security_audit_cleanup', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
+      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'guardian_failed';
+      console.error(JSON.stringify({ event: 'guardian', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
       throw error;
-    }
-    try {
-      const scan = await scanAndAlert(env, { trigger: cron === MONITORING_CRON ? 'cron' : 'cron-legacy' });
-      console.log(JSON.stringify({ event: 'error_monitoring_scan', ok: true, cron, dry_run: scan?.healed?.dry_run ?? null, actions: scan?.healed?.actions?.length ?? 0, alerted: scan?.alerted ?? 0, duration_ms: Date.now() - startedAt }));
-    } catch (error) {
-      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'monitoring_scan_failed';
-      console.error(JSON.stringify({ event: 'error_monitoring_scan', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
     }
   },
 

@@ -55,7 +55,7 @@ recorded as a `critical` `unhandled_exception` and the client receives
 | Route | Method | Access | Purpose |
 | --- | --- | --- | --- |
 | `/api/admin/errors` | GET | admin session | list/filter errors |
-| `/api/admin/errors/self-heal` | POST | admin session | run the auto-fix set |
+| `/api/admin/errors/self-heal` | POST | admin session | run the full auto-fix set in one call |
 | `/api/health` | GET | public | includes `errors.critical_count` and `errors.last_critical_at` |
 
 Filters for the list endpoint: `severity`, `source`, `event`, `requestId`,
@@ -69,29 +69,83 @@ curl -s -b cookies.txt "https://<worker>/api/admin/errors?severity=critical&sour
 curl -s -X POST -b cookies.txt "https://<worker>/api/admin/errors/self-heal" | jq
 ```
 
+### Plan, and the CPU budget it imposes
+
+The Worker runs on the Workers **Free** plan: 10ms CPU per invocation and
+100k requests/day. The account plan cannot be read back from the API tokens in
+this repo (both get 403 on `/accounts/{id}/subscriptions`, and the legacy
+`usage_model` field now returns null), so the design assumes Free and stays
+correct if the account is later upgraded — a paid plan would simply leave
+headroom unused.
+
+On Free, a cron tick is an invocation with the same 10ms budget as a request,
+so the Guardian does **one job per tick** and nothing else.
+
 ### Cron
 
-`[triggers] crons = ["*/15 * * * *", "0 3 * * *"]` in both `worker/wrangler.toml`
-and `worker/wrangler.production.toml`.
+One trigger, in both `worker/wrangler.toml` and `worker/wrangler.production.toml`:
 
-- `*/15` — scan: run the auto-fixes, then alert on criticals from the last window.
-- `0 3` — the pre-existing security-audit retention job.
+```toml
+[triggers]
+crons = ["*/5 * * * *"]
+```
 
-Production previously had **no** cron trigger at all, so the daily cleanup never
-ran there; that is fixed by the same change.
+Production previously had **no** cron trigger at all, so the pre-existing daily
+security-audit cleanup never ran there. It now runs from the same trigger.
+
+The job for a tick is derived from `event.scheduledTime`, so deciding what to do
+costs no query and stores no state:
+
+| Tick | Job | Statements per invocation |
+| --- | --- | --- |
+| 0 | `alert_sweep` | 1 (`SEARCH ... USING INDEX idx_error_events_severity`) |
+| 1 | `ensure_schema` | 1 (`sqlite_master` lookup) |
+| 2 | `alert_sweep` | 1 |
+| 3 | `purge_auth_rate_limits` | 1 (count, or delete when armed) |
+| 4 | `alert_sweep` | 1 |
+| 5 | `purge_error_events` | 1–2 (count, or delete + delete when armed) |
+
+Over 30 minutes that is three sweeps and one run of each maintenance job. Inside
+the 03:00 UTC window the daily `security_audit_cleanup` replaces the phase job,
+so it is still one job that tick.
+
+Alert scans and self-heal never share a tick: the sweep is the only job that can
+fan out into network calls, and the purges are the only jobs that write.
+
+`test.monitoring.mjs` asserts the bound directly — it wraps `DB.prepare` with a
+counter and fails if any tick issues more than three statements.
+
+### Alerts are inline, rate-limited
+
+A critical error alerts from the request that produced it, not five minutes
+later. `recordBoundaryError` writes the row, then dispatches to the configured
+channels through the same per-event dedupe and per-channel window cap.
+
+The cron sweep is therefore a *safety net*, not the primary path: it picks up
+criticals that were never handled — because the transport failed, or because no
+channel was configured at the time. A row is marked handled only when every
+configured channel delivered or was deliberately throttled, so a dead webhook
+does not silently swallow an alert; the next sweep retries it.
 
 ### Auto-fix actions
 
-| Action | Behaviour |
+| Job | Behaviour |
 | --- | --- |
+| `alert_sweep` | Alerts on unhandled criticals (at most 5 per tick) and marks them handled |
 | `ensure_schema` | Recreates missing **monitoring** tables/indexes with `IF NOT EXISTS`; reports missing application tables as a critical `schema_drift` event but never creates them |
-| `d1_retry_probe` | Exercises `retryTransient` (exponential backoff on `D1_ERROR`, `SQLITE_BUSY`, lock and network errors) |
 | `purge_auth_rate_limits` | Deletes rows whose `expires_at` (epoch ms) has passed |
 | `purge_error_events` | Deletes events and notification rows older than the retention window |
-| `github_report` | Creates or comments on a labelled issue for a critical code error |
+| `security_audit_cleanup` | The pre-existing daily retention job, inside the 03:00 UTC window |
 
-Every action is written to `error_events` with `action_taken` and
-`action_result`, so a run is auditable even when it changed nothing.
+D1 writes go through `retryTransient`, which retries only transient failures
+(`D1_ERROR`, `SQLITE_BUSY`, lock and network errors) with exponential backoff and
+rethrows a constraint violation immediately.
+
+A cycle that actually did something writes **one** compact row (`auto_heal_cycle`)
+with `action_taken` and `action_result`, keeping per-action detail in `metadata`.
+A quiet dry-run writes nothing, so the log grows with real events rather than
+with the cron schedule. The admin endpoint still runs the full set in one call
+because it is interactive and rare.
 
 Application tables are deliberately **not** auto-created: their real definition
 lives in `migrations/`, and rebuilding them from partial DDL would be a
@@ -153,7 +207,7 @@ gates, because they are read from the environment, not from the request.
 ### Tests
 
 ```bash
-npm run test:monitoring   # 99 assertions: logging, rate limiting, every auto-fix
+npm run test:monitoring   # 128 assertions: logging, rate limiting, every auto-fix, cron budget
 ```
 
 `test.monitoring.mjs` runs against a real in-memory SQLite database built from

@@ -6,11 +6,13 @@ compatibility_date = "2026-10-01"
 ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://nejat-bede.nejatbede1.workers.dev"
 
-# */15 = error monitoring scan + self-heal; 0 3 = security-audit retention.
-# Before this, production had no cron trigger at all, so the daily cleanup
-# never ran.
+# One entry only. The Guardian picks a single job per tick from a rotation
+# derived from the cron timestamp, so each invocation stays inside the Workers
+# Free 10ms CPU budget. The daily security-audit retention runs when this
+# trigger fires in the 03:00 UTC window. Production previously had no cron
+# trigger at all, so that cleanup never ran.
 [triggers]
-crons = ["*/15 * * * *", "0 3 * * *"]
+crons = ["*/5 * * * *"]
 
 [[d1_databases]]
 binding = "DB"

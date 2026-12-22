@@ -13,7 +13,39 @@
  *    data or an external service.
  */
 
-export const MONITORING_CRON = '*/15 * * * *';
+/**
+ * Guardian cron. One entry, every 5 minutes, on the Workers Free plan where
+ * every invocation has a 10ms CPU budget. Each tick therefore runs exactly one
+ * job, chosen from a fixed rotation, so no single invocation accumulates work.
+ */
+export const GUARDIAN_CRON = '*/5 * * * *';
+
+const PHASE_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Rotation over a 30-minute cycle. Alert sweeps and maintenance never share a
+ * tick: the sweep is the only job that can fan out into network calls, and the
+ * purges are the only jobs that write, so splitting them keeps both cheap.
+ */
+const GUARDIAN_PHASES = [
+  'alert_sweep',
+  'ensure_schema',
+  'alert_sweep',
+  'purge_auth_rate_limits',
+  'alert_sweep',
+  'purge_error_events'
+];
+
+/** Deterministic from the cron timestamp, so the rotation needs no stored state. */
+export const guardianPhase = (scheduledTime) => Math.floor(Number(scheduledTime || Date.now()) / PHASE_WINDOW_MS) % GUARDIAN_PHASES.length;
+
+export const guardianJob = (scheduledTime) => GUARDIAN_PHASES[guardianPhase(scheduledTime)];
+
+/** The legacy security-audit retention job runs once a day at 03:00 UTC. */
+export const isDailyCleanupWindow = (scheduledTime) => {
+  const at = new Date(Number(scheduledTime || Date.now()));
+  return at.getUTCHours() === 3 && at.getUTCMinutes() < 5;
+};
 
 export const SEVERITIES = ['info', 'warn', 'error', 'critical'];
 export const SOURCES = ['worker', 'd1', 'github', 'cloudflare', 'client'];
@@ -242,12 +274,14 @@ export async function purgeErrorEvents(env, { dryRun = true } = {}) {
       ).bind(`-${days} days`).first();
       return { action: 'purge_error_events', status: 'dry_run', retention_days: days, would_delete: Number(row?.count ?? 0) };
     }
-    const result = await env.DB.prepare(
-      `DELETE FROM error_events WHERE created_at < datetime('now', ?)`
-    ).bind(`-${days} days`).run();
-    await env.DB.prepare(
-      `DELETE FROM error_notification_log WHERE created_at < datetime('now', ?)`
-    ).bind(`-${days} days`).run();
+    const result = await retryTransient(
+      () => env.DB.prepare(`DELETE FROM error_events WHERE created_at < datetime('now', ?)`).bind(`-${days} days`).run(),
+      { attempts: 3, baseDelayMs: 25 }
+    );
+    await retryTransient(
+      () => env.DB.prepare(`DELETE FROM error_notification_log WHERE created_at < datetime('now', ?)`).bind(`-${days} days`).run(),
+      { attempts: 3, baseDelayMs: 25 }
+    );
     return { action: 'purge_error_events', status: 'applied', retention_days: days, deleted: Number(result?.meta?.changes ?? 0) };
   } catch (error) {
     return { action: 'purge_error_events', status: 'failed', error: clip(error?.message, 200) };
@@ -327,12 +361,7 @@ const MONITORING_DDL = [
      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
    )`,
   `CREATE INDEX IF NOT EXISTS idx_error_notification_log_window ON error_notification_log(channel, created_at DESC)`,
-  `CREATE INDEX IF NOT EXISTS idx_error_notification_log_dedupe ON error_notification_log(dedupe_key, created_at DESC)`,
-  `CREATE TABLE IF NOT EXISTS error_heal_state (
-     key TEXT PRIMARY KEY,
-     value TEXT,
-     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-   )`
+  `CREATE INDEX IF NOT EXISTS idx_error_notification_log_dedupe ON error_notification_log(dedupe_key, created_at DESC)`
 ];
 
 const MONITORING_OBJECTS = [
@@ -343,8 +372,7 @@ const MONITORING_OBJECTS = [
   'idx_error_events_event',
   'error_notification_log',
   'idx_error_notification_log_window',
-  'idx_error_notification_log_dedupe',
-  'error_heal_state'
+  'idx_error_notification_log_dedupe'
 ];
 
 /** Application tables the platform cannot run without. Drift is reported only. */
@@ -418,9 +446,10 @@ export async function purgeExpiredAuthRateLimits(env, { dryRun = true, now = Dat
       ).bind(now).first();
       return { action: 'purge_auth_rate_limits', status: 'dry_run', would_delete: Number(row?.count ?? 0) };
     }
-    const result = await env.DB.prepare(
-      `DELETE FROM auth_rate_limits WHERE expires_at <= ?`
-    ).bind(now).run();
+    const result = await retryTransient(
+      () => env.DB.prepare(`DELETE FROM auth_rate_limits WHERE expires_at <= ?`).bind(now).run(),
+      { attempts: 3, baseDelayMs: 25 }
+    );
     return { action: 'purge_auth_rate_limits', status: 'applied', deleted: Number(result?.meta?.changes ?? 0) };
   } catch (error) {
     return { action: 'purge_auth_rate_limits', status: 'failed', error: clip(error?.message, 200) };
@@ -528,8 +557,16 @@ export async function dispatchNotification(env, event) {
       results.push({ channel, status: 'failed' });
     }
   }
-  return { status: results.some((r) => r.status === 'sent') ? 'sent' : 'suppressed', channels: results };
+  const sent = results.some((r) => r.status === 'sent');
+  const broken = results.some((r) => r.status === 'failed' || r.status === 'rejected');
+  return { status: sent ? 'sent' : broken ? 'failed' : 'suppressed', channels: results };
 }
+
+/** True only when every configured channel delivered or was deliberately throttled. */
+const fullyHandled = (dispatched) => {
+  const channels = dispatched?.channels || [];
+  return channels.length > 0 && channels.every((c) => c.status === 'sent' || c.status === 'suppressed');
+};
 
 /** Log a critical error and alert on it in one step. */
 export async function notifyCritical(env, event) {
@@ -633,89 +670,141 @@ export async function reportToGitHub(env, event, { dryRun = true } = {}) {
 // Self-healing orchestration
 // ---------------------------------------------------------------------------
 
-const recordAction = async (env, result, trigger) => {
-  await logErrorEvent(env, {
-    severity: result.status === 'failed' ? 'warn' : 'info',
-    source: result.action === 'ensure_schema' || result.action === 'd1_retry_probe' ? 'd1' : 'worker',
-    event: 'auto_heal_action',
-    message: `${result.action}: ${result.status}`,
-    metadata: { trigger, ...result },
-    actionTaken: result.action,
-    actionResult: result.status
+// Statuses that mean a cycle actually did or found something worth keeping.
+const MEANINGFUL_STATUSES = new Set(['applied', 'failed', 'drift_reported']);
+
+const isMeaningful = (result) =>
+  MEANINGFUL_STATUSES.has(result?.status) ||
+  (result?.status === 'dry_run' && (Number(result.would_delete) > 0 || (result.would_create?.length ?? 0) > 0));
+
+/**
+ * Persist one compact row per cycle. A quiet dry-run writes nothing, so the log
+ * grows with real events rather than with the cron schedule.
+ */
+const recordHealCycle = async (env, trigger, actions) => {
+  const meaningful = actions.filter(isMeaningful);
+  if (!meaningful.length) return null;
+  return logErrorEvent(env, {
+    severity: meaningful.some((a) => a.status === 'failed') ? 'warn' : 'info',
+    source: 'worker',
+    event: 'auto_heal_cycle',
+    message: meaningful.map((a) => `${a.action}: ${a.status}`).join(', '),
+    metadata: { trigger, actions },
+    actionTaken: meaningful.map((a) => a.action).join(','),
+    actionResult: meaningful.map((a) => a.status).join(',')
   });
 };
 
 /**
- * Run the safe auto-fix set. Every action is logged, and every action respects
- * the dry-run/confirm gates. This function never throws.
+ * Run exactly one auto-fix action.
+ *
+ * The Guardian calls this once per tick so a single invocation stays well
+ * inside the Free-plan CPU budget; four actions in one invocation is what the
+ * admin endpoint does, and that path is interactive and rare.
  */
-export async function runSelfHeal(env, { trigger = 'cron' } = {}) {
-  const summary = { trigger, dry_run: autoHealDryRun(env), confirmed: autoHealConfirmed(env), actions: [] };
-  if (!monitoringEnabled(env) || !autoHealEnabled(env)) {
-    summary.skipped = true;
-    return summary;
-  }
+export async function runSelfHealStep(env, { action, trigger = 'cron' } = {}) {
+  const result = { action, trigger, dry_run: true, status: 'skipped', outcome: null };
+  if (!monitoringEnabled(env) || !autoHealEnabled(env)) return result;
+  if (!hasDb(env)) { result.reason = 'database_not_configured'; return result; }
 
   // Executing anything requires both gates: dry-run off AND the confirm phrase.
   const dryRun = autoHealDryRun(env) || !autoHealConfirmed(env);
+  result.dry_run = dryRun;
+
+  let outcome;
+  if (action === 'ensure_schema') outcome = await ensureRequiredSchema(env, { dryRun });
+  else if (action === 'purge_auth_rate_limits') outcome = await purgeExpiredAuthRateLimits(env, { dryRun });
+  else if (action === 'purge_error_events') outcome = await purgeErrorEvents(env, { dryRun });
+  else return result;
+
+  result.status = outcome.status;
+  result.outcome = outcome;
+  await recordHealCycle(env, trigger, [outcome]);
+  return result;
+}
+
+/**
+ * Run the whole safe auto-fix set. Only the admin endpoint uses this; the cron
+ * splits the same work across ticks via runSelfHealStep.
+ */
+export async function runSelfHeal(env, { trigger = 'admin' } = {}) {
+  const summary = { trigger, dry_run: true, actions: [] };
+  if (!monitoringEnabled(env) || !autoHealEnabled(env)) { summary.skipped = true; return summary; }
+
+  const dryRun = autoHealDryRun(env) || !autoHealConfirmed(env);
   summary.dry_run = dryRun;
 
-  try {
-    summary.actions.push(await ensureRequiredSchema(env, { dryRun }));
-  } catch (error) {
-    summary.actions.push({ action: 'ensure_schema', status: 'failed', error: clip(error?.message, 200) });
-  }
-
-  try {
-    const probe = await retryTransient(() => env.DB.prepare('SELECT 1 AS ok').first(), { attempts: 2, baseDelayMs: 25 });
-    summary.actions.push({ action: 'd1_retry_probe', status: 'ok', value: probe?.ok ?? null });
-  } catch (error) {
-    summary.actions.push({ action: 'd1_retry_probe', status: 'failed', error: clip(error?.message, 200) });
-  }
-
+  summary.actions.push(await ensureRequiredSchema(env, { dryRun }));
   summary.actions.push(await purgeExpiredAuthRateLimits(env, { dryRun }));
   summary.actions.push(await purgeErrorEvents(env, { dryRun }));
 
-  for (const action of summary.actions) await recordAction(env, action, trigger);
+  await recordHealCycle(env, trigger, summary.actions);
   return summary;
 }
 
 /**
- * Cron entry point: heal, then alert on critical errors recorded since the last
- * scan. Never throws, so a failed scan cannot crash the scheduled handler.
+ * Alert on criticals that were never handled.
+ *
+ * One narrow range scan served by idx_error_events_severity (severity equality
+ * plus a created_at range, verified with EXPLAIN QUERY PLAN), capped at a
+ * handful of rows. Rows are marked handled afterwards so the next sweep does
+ * not repeat the work; rows whose transport failed stay unhandled so a later
+ * tick retries them once the channel recovers.
  */
-export async function scanAndAlert(env, { trigger = 'cron' } = {}) {
-  const result = { trigger, healed: null, alerted: 0 };
-  try {
-    result.healed = await runSelfHeal(env, { trigger });
-  } catch {
-    result.healed = { error: 'self_heal_failed' };
-  }
+export async function sweepCriticalAlerts(env, { limit = 5 } = {}) {
+  const result = { action: 'alert_sweep', status: 'skipped', scanned: 0, alerted: 0, reported: 0 };
   if (!monitoringEnabled(env) || !hasDb(env)) return result;
 
-  try {
-    const rows = await env.DB.prepare(
-      `SELECT id, environment, source, severity, event, request_id, user_id, route, message
-       FROM error_events
-       WHERE severity = 'critical' AND created_at >= datetime('now', ?)
-       ORDER BY created_at DESC, id DESC
-       LIMIT 20`
-    ).bind(`-${alertWindowSeconds(env)} seconds`).all();
+  const rows = await env.DB.prepare(
+    `SELECT id, environment, source, severity, event, request_id, user_id, route, message
+     FROM error_events
+     WHERE severity = 'critical' AND action_taken IS NULL AND created_at >= datetime('now', ?)
+     ORDER BY created_at DESC
+     LIMIT ?`
+  ).bind(`-${alertWindowSeconds(env)} seconds`, boundedInt(limit, 5, 1, 20)).all();
 
-    const githubDryRun = autoHealDryRun(env) || !autoHealConfirmed(env);
-    for (const row of rows?.results || []) {
-      const dispatched = await dispatchNotification(env, row);
-      if (dispatched.status === 'sent') result.alerted += 1;
-      const report = await reportToGitHub(env, row, { dryRun: githubDryRun });
+  const pending = rows?.results || [];
+  result.scanned = pending.length;
+  if (!pending.length) { result.status = 'idle'; return result; }
+
+  const githubDryRun = autoHealDryRun(env) || !autoHealConfirmed(env);
+  for (const row of pending) {
+    const dispatched = await dispatchNotification(env, row);
+    if (dispatched.status === 'sent') result.alerted += 1;
+    const report = await reportToGitHub(env, row, { dryRun: githubDryRun });
+    if (report.status === 'created' || report.status === 'commented') result.reported += 1;
+    if (fullyHandled(dispatched)) {
       await logAction(env, row.id, {
-        action: 'notify_and_report',
+        action: 'alert_sweep',
         result: JSON.stringify({ notify: dispatched.status, github: report.status })
       });
     }
-  } catch {
-    result.alert_error = true;
   }
+  result.status = 'swept';
   return result;
+}
+
+/**
+ * The Guardian: one cron tick, one job.
+ *
+ * The rotation is derived from the cron timestamp, so there is no state to read
+ * or write just to decide what to do. Errors propagate to the caller, which
+ * logs them and rethrows so a failed tick is visible in Cloudflare analytics.
+ */
+export async function runGuardian(env, { scheduledTime = Date.now(), cleanupSecurityAudit } = {}) {
+  const job = isDailyCleanupWindow(scheduledTime) && typeof cleanupSecurityAudit === 'function'
+    ? 'security_audit_cleanup'
+    : guardianJob(scheduledTime);
+
+  if (job === 'security_audit_cleanup') {
+    const cleanup = await cleanupSecurityAudit(env);
+    return { job, status: 'applied', deleted: Number(cleanup?.meta?.changes ?? 0) };
+  }
+  if (job === 'alert_sweep') {
+    return { job, ...(await sweepCriticalAlerts(env)) };
+  }
+  const step = await runSelfHealStep(env, { action: job, trigger: 'guardian' });
+  return { job, status: step.status, dry_run: step.dry_run, outcome: step.outcome };
 }
 
 // ---------------------------------------------------------------------------
@@ -801,6 +890,17 @@ export async function recordBoundaryError(env, { error, request, requestId, rout
   const path = route || (request ? new URL(request.url).pathname : null);
   const event = classifyError(error, { requestId, route: path, userId, severity: 'critical', event: 'unhandled_exception' });
   const id = await logErrorEvent(env, event);
-  try { await notifyCritical(env, event); } catch { /* alerting is best effort */ }
-  return { id, event };
+
+  let alertStatus = 'skipped';
+  try {
+    alertStatus = (await notifyCritical(env, event))?.status ?? 'skipped';
+  } catch { alertStatus = 'failed'; }
+
+  // Criticals alert inline, rate-limited. Marking the row handled keeps the
+  // Guardian sweep from re-alerting the same error a few minutes later; a
+  // failed transport is left unhandled so the sweep can retry it.
+  if (id && (alertStatus === 'sent' || alertStatus === 'suppressed')) {
+    await logAction(env, id, { action: 'alert_inline', result: alertStatus });
+  }
+  return { id, event, alertStatus };
 }

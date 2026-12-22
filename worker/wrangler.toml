@@ -3,7 +3,7 @@ main = "index.js"
 compatibility_date = "2026-10-01"
 
 [triggers]
-crons = ["*/15 * * * *", "0 3 * * *"]
+crons = ["*/5 * * * *"]
 
 # v131 — Production D1 binding: replace DATABASE_ID_BEFORE_DEPLOY with the real Cloudflare D1 database ID.
 # Keep this binding disabled until the real ID exists; the Worker deliberately returns

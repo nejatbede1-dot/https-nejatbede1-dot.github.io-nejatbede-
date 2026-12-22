@@ -1,11 +1,17 @@
 -- Migration 0002: error monitoring and self-healing
 --
--- Durable error log for every layer (worker, D1, GitHub, Cloudflare), the
--- notification rate-limit ledger, and small key/value state used by the
--- self-healing job (GitHub issue mapping, last scan marker).
+-- Durable error log for every layer (worker, D1, GitHub, Cloudflare) plus the
+-- notification rate-limit ledger.
 --
 -- Writes to error_events must never fail a request, so the table has no
 -- foreign keys and every non-key column except severity/source is nullable.
+--
+-- The Guardian cron runs on the Workers Free plan (10ms CPU per invocation),
+-- so every query it issues must be a small index range scan. The composite
+-- index on (severity, created_at) is what serves the alert sweep: EXPLAIN QUERY
+-- PLAN reports SEARCH ... USING INDEX idx_error_events_severity, with no table
+-- scan. A dedicated partial index was tried and dropped because the planner
+-- never chose it.
 
 PRAGMA foreign_keys = ON;
 
@@ -35,7 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_error_events_source
 CREATE INDEX IF NOT EXISTS idx_error_events_event
   ON error_events(event, created_at DESC);
 
--- One row per notification actually dispatched. The self-heal job reads this
+-- One row per notification actually dispatched. The alert path reads this
 -- table to suppress duplicate alerts and to cap alerts per window.
 CREATE TABLE IF NOT EXISTS error_notification_log (
   id TEXT PRIMARY KEY,
@@ -48,9 +54,3 @@ CREATE INDEX IF NOT EXISTS idx_error_notification_log_window
   ON error_notification_log(channel, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_error_notification_log_dedupe
   ON error_notification_log(dedupe_key, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS error_heal_state (
-  key TEXT PRIMARY KEY,
-  value TEXT,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
