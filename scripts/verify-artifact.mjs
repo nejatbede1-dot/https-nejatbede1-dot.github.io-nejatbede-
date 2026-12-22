@@ -8,7 +8,7 @@ function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 
 const requiredFiles = [
   'README.md', 'package.json', 'test.mjs', 'test.integration.mjs', 'test.monitoring.mjs',
-  'worker/index.js', 'worker/wrangler.toml', 'shared/monitoring.js',
+  'live-v211/index.js','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js', 'worker/wrangler.toml', 'shared/monitoring.js',
   'migrations/0001_live_baseline.sql', 'migrations/0002_error_events.sql',
   'scripts/prepare-staging.mjs', 'scripts/deploy-staging.mjs', 'scripts/prepare-production.mjs', 'scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs', 'scripts/verify-release.mjs', 'scripts/verify-artifact.mjs', 'scripts/create-release-manifest.mjs', 'scripts/verify-manifest.mjs', 'scripts/verify-reproducibility.mjs'
@@ -27,7 +27,7 @@ for (const rel of forbidden) {
   if (rel === 'RELEASE-MANIFEST.json' && allowManifestForDeploy) continue;
   if (fs.existsSync(path.join(root, rel))) fail(`Sensitive/generated file must not be packaged: ${rel}`);
 }
-const source = fs.readFileSync(path.join(root, 'worker/index.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'live-v211/index.js'), 'utf8');
 if (!source.includes(`version: '${expected}'`) && !source.includes(`version: "${expected}"`)) fail(`Worker version mismatch: expected ${expected}.`);
 const test = fs.readFileSync(path.join(root, 'test.mjs'), 'utf8');
 if (!test.includes(`j.version!=='${expected}'`) && !test.includes(`j.version!=="${expected}"`)) fail(`Contract test version mismatch: expected ${expected}.`);

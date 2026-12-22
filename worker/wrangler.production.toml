@@ -1,5 +1,5 @@
 name = "nejat-bede"
-main = "index.js"
+main = "../live-v211/index.js"
 compatibility_date = "2026-10-01"
 
 [vars]
@@ -19,3 +19,13 @@ binding = "DB"
 database_name = "nejat-bede"
 database_id = "82e98eeb-2e2f-4fc8-87ff-0cea7664e5dc"
 migrations_dir = "../migrations"
+
+# The live Worker serves the single-page app through an ASSETS binding, and the
+# document it returns at "/" is byte-identical to live-v211/index.html. Dropping
+# this block would delete the binding and leave the site without HTML, so it is
+# declared here too. live-v211/.assetsignore keeps the worker sources in that
+# directory from being published as downloadable files.
+[assets]
+directory = "../live-v211"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import worker from './worker/index.js';
+import worker from './live-v211/index.js';
 
 const db = new DatabaseSync(':memory:');
 for (const file of fs.readdirSync(new URL('./migrations/', import.meta.url))

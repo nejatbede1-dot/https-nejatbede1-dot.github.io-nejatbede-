@@ -1,6 +1,6 @@
 import { allowedOrigins, apiHeaders, jsonResponse, corsHeaders, corsPreflight } from './core/http.js';
 import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64urlDecode, hmacSha256, hmacSha256Hex } from './core/crypto.js';
-import { hashPassword, verifyPassword } from './core/password.js';
+import { hashPassword, needsRehash, parsePasswordHash, verifyPassword } from './core/password.js';
 import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
 
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
@@ -588,8 +588,10 @@ export default {
           request_id: requestId,
           stage: registerFailureStage,
           error_name: errorName,
-          ...(cryptoOperation ? { crypto_operation: cryptoOperation } : {})
+          ...(cryptoOperation ? { crypto_operation: cryptoOperation } : {}),
+          ...(error?.runtimeErrorName ? { runtime_error_name: error.runtimeErrorName } : {})
         }));
+        if (error?.passwordHashError) return respond({ ok: false, error: 'password_hash_unsupported' }, 500);
         return respond({ ok: false, error: 'database_query_failed' }, 503);
       }
     }
@@ -622,6 +624,17 @@ export default {
         // Keep unknown-account and wrong-password responses indistinguishable;
         // never log credential failures or account-existence information.
         if (!user) return respond({ ok: false, error: 'invalid_credentials' }, 401);
+        // The password is known-good at this point, so a stale work factor can be
+        // upgraded. A failed upgrade must not turn a valid login into an error.
+        if (needsRehash(parsePasswordHash(user.password_hash))) {
+          try {
+            const upgradedHash = await hashPassword(password);
+            await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(upgradedHash, user.id).run();
+          } catch (error) {
+            const errorName = /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(String(error?.name || '')) ? String(error.name) : 'Error';
+            console.error(JSON.stringify({ event: 'password_rehash_failed', request_id: requestId, error_name: errorName }));
+          }
+        }
         loginFailureStage = 'expired_session_cleanup';
         await cleanupExpiredSessions(env);
         const token = randomHex(32);
@@ -645,6 +658,7 @@ export default {
         const errorName = /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(String(error?.name || '')) ? String(error.name) : 'Error';
         // Never log phone, password, SQL parameters, token, or raw exception messages.
         console.error(JSON.stringify({ event: 'auth_login_failed', request_id: requestId, stage: loginFailureStage, error_name: errorName }));
+        if (error?.passwordHashError) return respond({ ok: false, error: 'password_hash_unsupported' }, 500);
         return respond({ ok: false, error: 'database_query_failed' }, 503);
       }
     }
@@ -676,7 +690,10 @@ export default {
           env.DB.prepare('INSERT INTO security_audit (id, user_id, event, request_id) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), user.id, 'password_changed', requestId)
         ]);
         return respond({ ok: true, sessions_revoked: true, reauthenticate: true }, 200, { 'Set-Cookie': clearSessionCookie() });
-      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      } catch (error) {
+        if (error?.passwordHashError) return respond({ ok: false, error: 'password_hash_unsupported' }, 500);
+        return respond({ ok: false, error: 'database_query_failed' }, 503);
+      }
     }
 
     if (url.pathname === '/api/auth/recovery-codes' && request.method === 'POST') {
@@ -780,7 +797,10 @@ export default {
           shown_once: true,
           reauthenticate: true
         }, 200, { 'Set-Cookie': clearSessionCookie(), 'Cache-Control': 'no-store' });
-      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      } catch (error) {
+        if (error?.passwordHashError) return respond({ ok: false, error: 'password_hash_unsupported' }, 500);
+        return respond({ ok: false, error: 'database_query_failed' }, 503);
+      }
     }
 
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {

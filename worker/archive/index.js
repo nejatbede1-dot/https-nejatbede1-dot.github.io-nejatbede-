@@ -1,4 +1,4 @@
-import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
+import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../../shared/monitoring.js';
 
 const allowedOrigins = (env) => String(env?.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
 

@@ -1,4 +1,4 @@
-import worker from './worker/index.js';
+import worker from './live-v211/index.js';
 const env={CURSOR_SECRET:'contract-test-secret'};
 const inputGuardEnv={DB:{prepare(){throw new Error('DB should not be reached by input guard');}}};
 async function req(method,path,body,headers={},e=env){return worker.fetch(new Request('https://example.com'+path,{method,headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined}),e)}

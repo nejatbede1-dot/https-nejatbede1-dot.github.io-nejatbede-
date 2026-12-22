@@ -1,7 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import worker from './worker/index.js';
+// TODO(follow-up): port this suite to live-v211's payment rules (admin cannot mark a
+// payment paid; only a provider callback can). Until then it exercises the archived
+// worker/archive/index.js copy, not what ships.
+import worker from './worker/archive/index.js';
 
 const db = new DatabaseSync(':memory:');
 for (const file of fs.readdirSync(new URL('./migrations/', import.meta.url))

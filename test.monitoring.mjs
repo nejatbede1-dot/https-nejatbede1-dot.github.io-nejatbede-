@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-import worker from './worker/index.js';
+import worker from './live-v211/index.js';
 import * as mon from './shared/monitoring.js';
 
 // ---------------------------------------------------------------------------

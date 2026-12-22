@@ -1,5 +1,5 @@
 name = "nejat-bede"
-main = "index.js"
+main = "../live-v211/index.js"
 compatibility_date = "2026-10-01"
 
 [triggers]
