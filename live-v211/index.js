@@ -1,6 +1,7 @@
 import { allowedOrigins, apiHeaders, jsonResponse, corsHeaders, corsPreflight } from './core/http.js';
 import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64urlDecode, hmacSha256, hmacSha256Hex } from './core/crypto.js';
 import { hashPassword, verifyPassword } from './core/password.js';
+import { MONITORING_CRON, handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, scanAndAlert } from '../shared/monitoring.js';
 
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
 const makeRequestId = () => crypto.randomUUID();
@@ -484,6 +485,7 @@ const requireJsonContentType = (request) => {
 export default {
   async scheduled(event, env) {
     const startedAt = Date.now();
+    const cron = String(event?.cron || '');
     try {
       const result = await cleanupSecurityAudit(env);
       const deleted = Number(result?.meta?.changes ?? 0);
@@ -492,6 +494,13 @@ export default {
       const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'cleanup_failed';
       console.error(JSON.stringify({ event: 'security_audit_cleanup', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
       throw error;
+    }
+    try {
+      const scan = await scanAndAlert(env, { trigger: cron === MONITORING_CRON ? 'cron' : 'cron-legacy' });
+      console.log(JSON.stringify({ event: 'error_monitoring_scan', ok: true, cron, dry_run: scan?.healed?.dry_run ?? null, actions: scan?.healed?.actions?.length ?? 0, alerted: scan?.alerted ?? 0, duration_ms: Date.now() - startedAt }));
+    } catch (error) {
+      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'monitoring_scan_failed';
+      console.error(JSON.stringify({ event: 'error_monitoring_scan', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
     }
   },
 
@@ -508,6 +517,12 @@ export default {
     if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }
+
+    try {
+      const monitoringResponse = await handleMonitoringRoutes(request, env, {
+        respond, getSessionUser, requestId, rateLimit, limit: 30
+      });
+      if (monitoringResponse) return monitoringResponse;
 
     // Reject cross-origin state changes whenever browser authentication uses the
     // HttpOnly session cookie. Authorization: Bearer integrations remain supported.
@@ -2519,6 +2534,7 @@ const attachOrderItems = async (orders) => {
         service: 'nejat-bede-api',
         version: 'v211',
         timestamp: new Date().toISOString(),
+        errors: await healthErrorSummary(env),
         ...(configError ? { error: 'configuration_not_ready' } : {})
       }, configError ? 503 : 200);
     }
@@ -2618,5 +2634,9 @@ const attachOrderItems = async (orders) => {
     if (url.pathname === '/api/db/stats') return methodNotAllowed('GET, OPTIONS');
 
     return respond({ ok: false, error: 'not_found' }, 404);
+    } catch (error) {
+      await recordBoundaryError(env, { error, request, requestId, route: url.pathname });
+      return respond({ ok: false, error: 'internal_error' }, 500);
+    }
   }
 };

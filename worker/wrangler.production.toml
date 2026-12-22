@@ -6,6 +6,12 @@ compatibility_date = "2026-10-01"
 ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://nejat-bede.nejatbede1.workers.dev"
 
+# */15 = error monitoring scan + self-heal; 0 3 = security-audit retention.
+# Before this, production had no cron trigger at all, so the daily cleanup
+# never ran.
+[triggers]
+crons = ["*/15 * * * *", "0 3 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "nejat-bede"
