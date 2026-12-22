@@ -131,6 +131,31 @@ const cleanupSecurityAudit = async (env) => {
   ).bind(days).run();
 };
 
+// Runs beside the 03:00 retention pass. Ads that outlived their window become
+// 'expired', and removed ads are purged after 90 days. A failure here is logged
+// and swallowed so it can never stop the retention job from reporting.
+const sweepClassifieds = async (env) => {
+  if (!env.DB || typeof env.DB.prepare !== 'function') return { expired: 0, purged: 0 };
+  const expired = await env.DB.prepare(
+    "UPDATE classified_ads SET status = 'expired', updated_at = CURRENT_TIMESTAMP WHERE status = 'active' AND expires_at <= CURRENT_TIMESTAMP"
+  ).run();
+  const purged = await env.DB.prepare(
+    "DELETE FROM classified_ads WHERE status = 'removed' AND updated_at <= datetime('now', '-90 days')"
+  ).run();
+  return { expired: Number(expired?.meta?.changes || 0), purged: Number(purged?.meta?.changes || 0) };
+};
+
+const dailyMaintenance = async (env) => {
+  const retention = await cleanupSecurityAudit(env);
+  try {
+    const swept = await sweepClassifieds(env);
+    console.log(JSON.stringify({ event: 'classifieds_sweep', ok: true, ...swept }));
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'classifieds_sweep', ok: false, error: String(error?.message || 'failed').slice(0, 120) }));
+  }
+  return retention;
+};
+
 const auditSecurityEvent = async (env, { userId, event, requestId }) => {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('database_not_configured');
   return env.DB.prepare(
@@ -357,7 +382,7 @@ const AUTH_RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 300;
 const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60 };
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -487,7 +512,7 @@ export default {
     const startedAt = Date.now();
     const scheduledTime = Number(event?.scheduledTime) || Date.now();
     try {
-      const result = await runGuardian(env, { scheduledTime, cleanupSecurityAudit });
+      const result = await runGuardian(env, { scheduledTime, cleanupSecurityAudit: dailyMaintenance });
       console.log(JSON.stringify({
         event: 'guardian', ok: true, job: result.job, status: result.status,
         ...(result.deleted !== undefined ? { deleted: result.deleted } : {}),
@@ -1211,9 +1236,15 @@ export default {
       if (!input) return respond({ ok: false, error: 'invalid_classified_ad' }, 400);
       const id = crypto.randomUUID();
       try {
-        await env.DB.prepare("INSERT INTO classified_ads (id,user_id,title,description,category,price,is_negotiable,location,image_urls,contact_phone,contact_visible) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(id,user.id,input.title,input.description,input.category,input.price,input.is_negotiable,input.location,input.image_urls,input.contact_phone,input.contact_visible).run();
-        return respond({ ok: true, ad: { id, user_id: user.id, ...input, image_urls: JSON.parse(input.image_urls), status: 'active' } }, 201);
+        const recent = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM classified_ads WHERE user_id = ? AND created_at >= datetime('now', '-1 day')"
+        ).bind(user.id).first();
+        if (Number(recent?.n || 0) >= 5) return respond({ ok: false, error: 'classified_daily_limit' }, 429);
+        // Moderation only gates production; staging and tests publish directly.
+        const status = env.ENVIRONMENT === 'production' ? 'pending' : 'active';
+        await env.DB.prepare("INSERT INTO classified_ads (id,user_id,title,description,category,price,is_negotiable,location,image_urls,contact_phone,contact_visible,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(id,user.id,input.title,input.description,input.category,input.price,input.is_negotiable,input.location,input.image_urls,input.contact_phone,input.contact_visible,status).run();
+        return respond({ ok: true, ad: { id, user_id: user.id, ...input, image_urls: JSON.parse(input.image_urls), status } }, 201);
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
@@ -1239,6 +1270,139 @@ export default {
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
+
+    // Classifieds moderation: user reports, an admin queue, and audited decisions.
+    const classifiedReportMatch = url.pathname.match(/^\/api\/classifieds\/([^/]+)\/report$/);
+    const classifiedModerateMatch = url.pathname.match(/^\/api\/admin\/classifieds\/([^/]+)\/moderate$/);
+    if ((classifiedReportMatch || classifiedModerateMatch || url.pathname === '/api/admin/classifieds' || url.pathname === '/api/admin/classified-reports') && request.method === 'OPTIONS') {
+      const allow = classifiedReportMatch ? 'POST, OPTIONS' : classifiedModerateMatch ? 'POST, OPTIONS' : 'GET, OPTIONS';
+      return corsPreflight(request, env, allow, 'Content-Type, Authorization', requestId);
+    }
+
+    if (classifiedReportMatch && request.method === 'POST') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      const reportLimited = rateLimit(request, 'classifiedReport', RATE_LIMITS.classifiedReport, requestId);
+      if (reportLimited) return reportLimited;
+      let adId = '';
+      try { adId = decodeURIComponent(classifiedReportMatch[1]); } catch { return respond({ ok: false, error: 'invalid_ad_id' }, 400); }
+      if (!adId || adId.includes('/')) return respond({ ok: false, error: 'invalid_ad_id' }, 400);
+      if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+      const parsed = await parseBody(request, 4096);
+      if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const reason = String(parsed.body?.reason || '').trim();
+      if (!['spam', 'fraud', 'prohibited', 'wrong_category', 'other'].includes(reason)) return respond({ ok: false, error: 'invalid_report_reason' }, 400);
+      const note = parsed.body?.note === undefined || parsed.body?.note === null ? null : String(parsed.body.note).trim();
+      if (note !== null && utf8ByteLength(note) > 500) return respond({ ok: false, error: 'invalid_report_note' }, 400);
+      try {
+        const ad = await env.DB.prepare("SELECT id, user_id FROM classified_ads WHERE id = ? AND status = 'active' AND expires_at > CURRENT_TIMESTAMP LIMIT 1").bind(adId).first();
+        if (!ad) return respond({ ok: false, error: 'ad_not_found' }, 404);
+        if (ad.user_id === user.id) return respond({ ok: false, error: 'cannot_report_own_ad' }, 400);
+        const reportId = crypto.randomUUID();
+        await env.DB.prepare('INSERT INTO classified_reports (id, ad_id, reporter_user_id, reason, note) VALUES (?, ?, ?, ?, ?)')
+          .bind(reportId, adId, user.id, reason, note).run();
+        return respond({ ok: true, report: { id: reportId, ad_id: adId, reason, status: 'open' } }, 201);
+      } catch (error) {
+        if (String(error?.message || '').includes('UNIQUE constraint failed')) return respond({ ok: false, error: 'already_reported' }, 409);
+        return respond({ ok: false, error: 'database_query_failed' }, 503);
+      }
+    }
+
+    if (url.pathname === '/api/admin/classifieds' && request.method === 'GET') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok: false, error: 'forbidden' }, 403);
+      const queueLimited = rateLimit(request, 'adminClassifiedRead', RATE_LIMITS.adminClassifiedRead, requestId);
+      if (queueLimited) return queueLimited;
+      const status = String(url.searchParams.get('status') || 'pending');
+      if (!['pending', 'active', 'rejected', 'removed', 'expired'].includes(status)) return respond({ ok: false, error: 'invalid_status_filter' }, 400);
+      const limit = Number(url.searchParams.get('limit') || 20);
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 100000) return respond({ ok: false, error: 'invalid_pagination' }, 400);
+      try {
+        const rows = await env.DB.prepare(
+          `SELECT a.id, a.user_id, a.title, a.description, a.category, a.price, a.location, a.status,
+                  a.moderation_note, a.reviewed_by, a.reviewed_at, a.created_at, a.expires_at,
+                  u.phone AS owner_phone,
+                  (SELECT COUNT(*) FROM classified_reports r WHERE r.ad_id = a.id AND r.status = 'open') AS open_reports
+           FROM classified_ads a LEFT JOIN users u ON u.id = a.user_id
+           WHERE a.status = ? ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`
+        ).bind(status, limit, offset).all();
+        return respond({ ok: true, ads: rows.results || [], pagination: { status, limit, offset } });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    if (classifiedModerateMatch && request.method === 'POST') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok: false, error: 'forbidden' }, 403);
+      const moderateLimited = rateLimit(request, 'adminClassifiedWrite', RATE_LIMITS.adminClassifiedWrite, requestId);
+      if (moderateLimited) return moderateLimited;
+      let adId = '';
+      try { adId = decodeURIComponent(classifiedModerateMatch[1]); } catch { return respond({ ok: false, error: 'invalid_ad_id' }, 400); }
+      if (!adId || adId.includes('/')) return respond({ ok: false, error: 'invalid_ad_id' }, 400);
+      if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+      const parsed = await parseBody(request, 4096);
+      if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const decision = String(parsed.body?.decision || '').trim();
+      if (!['approve', 'reject'].includes(decision)) return respond({ ok: false, error: 'invalid_decision' }, 400);
+      const note = parsed.body?.note === undefined || parsed.body?.note === null ? null : String(parsed.body.note).trim();
+      if (note !== null && utf8ByteLength(note) > 500) return respond({ ok: false, error: 'invalid_moderation_note' }, 400);
+      const nextStatus = decision === 'approve' ? 'active' : 'rejected';
+      try {
+        const ad = await env.DB.prepare('SELECT id, user_id, status FROM classified_ads WHERE id = ? LIMIT 1').bind(adId).first();
+        if (!ad) return respond({ ok: false, error: 'ad_not_found' }, 404);
+        // An admin who owns the ad must not rule on it; another admin has to.
+        if (ad.user_id === user.id) return respond({ ok: false, error: 'cannot_moderate_own_ad' }, 403);
+        // Approving only makes sense for an ad that is not already live; rejecting
+        // also covers a live ad, which is how a reported listing is taken down.
+        const moderatableFrom = decision === 'approve' ? ['pending', 'rejected'] : ['pending', 'active', 'rejected'];
+        if (!moderatableFrom.includes(ad.status)) return respond({ ok: false, error: 'ad_not_moderatable', status: ad.status }, 409);
+        const updated = await env.DB.prepare(
+          "UPDATE classified_ads SET status = ?, moderation_note = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = ?"
+        ).bind(nextStatus, note, user.id, adId, ad.status).run();
+        if (Number(updated?.meta?.changes || 0) !== 1) return respond({ ok: false, error: 'ad_not_moderatable' }, 409);
+        // The status change is committed before the audit row, so a concurrent
+        // moderator can never produce an audit record for a decision that lost.
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO classified_moderation_audit (ad_id, actor_user_id, from_status, to_status, note) VALUES (?, ?, ?, ?, ?)')
+            .bind(adId, user.id, ad.status, nextStatus, note),
+          env.DB.prepare('UPDATE classified_reports SET status = ? WHERE ad_id = ? AND status = ?')
+            .bind(decision === 'approve' ? 'dismissed' : 'actioned', adId, 'open')
+        ]);
+        return respond({ ok: true, ad: { id: adId, status: nextStatus, moderation_note: note, reviewed_by: user.id } });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    if (url.pathname === '/api/admin/classified-reports' && request.method === 'GET') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok: false, error: 'forbidden' }, 403);
+      const reportsLimited = rateLimit(request, 'adminClassifiedRead', RATE_LIMITS.adminClassifiedRead, requestId);
+      if (reportsLimited) return reportsLimited;
+      const status = String(url.searchParams.get('status') || 'open');
+      if (!['open', 'dismissed', 'actioned'].includes(status)) return respond({ ok: false, error: 'invalid_status_filter' }, 400);
+      const limit = Number(url.searchParams.get('limit') || 20);
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 100000) return respond({ ok: false, error: 'invalid_pagination' }, 400);
+      try {
+        const rows = await env.DB.prepare(
+          `SELECT r.id, r.ad_id, r.reporter_user_id, r.reason, r.note, r.status, r.created_at,
+                  a.title AS ad_title, a.status AS ad_status
+           FROM classified_reports r JOIN classified_ads a ON a.id = r.ad_id
+           WHERE r.status = ? ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?`
+        ).bind(status, limit, offset).all();
+        return respond({ ok: true, reports: rows.results || [], pagination: { status, limit, offset } });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
 
     // Social API: profile, feed, text posts, follows, likes and comments.
     const socialProfileMatch = url.pathname.match(/^\/api\/social\/profiles\/([^/]+)$/);
