@@ -357,7 +357,7 @@ const AUTH_RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 300;
 const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5 };
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -1657,6 +1657,119 @@ const attachOrderItems = async (orders) => {
   }));
 };
 
+// Shared by POST /api/orders and POST /api/cart/checkout: one place that prices
+// items, checks stock and honours Idempotency-Key, so the two paths cannot drift.
+const placeOrder = async (respond, env, user, normalized, { idempotencyKey = '', extraStatements = [] } = {}) => {
+  const requestFingerprint = idempotencyKey ? await sha256Hex(JSON.stringify(normalized)) : null;
+  try {
+    if (idempotencyKey) {
+      const existing = await env.DB.prepare(
+        `SELECT id, total_amount, status, created_at, idempotency_request_hash FROM orders WHERE customer_user_id = ? AND idempotency_key = ? LIMIT 1`
+      ).bind(user.id, idempotencyKey).first();
+      if (existing) {
+        if (existing.idempotency_request_hash !== requestFingerprint) {
+          return respond({ ok: false, error: 'idempotency_key_reused' }, 409);
+        }
+        const { id, total_amount, status, created_at } = existing;
+        return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
+      }
+    }
+    const placeholders = normalized.map(() => '?').join(',');
+    const productResult = await env.DB.prepare(
+      `SELECT p.id,p.name,p.sale_price AS base_sale_price,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN CASE WHEN dc.discount_type='percentage' THEN MAX(0,p.sale_price-CAST((p.sale_price*dc.discount_value)/100 AS INTEGER)) ELSE MAX(0,p.sale_price-dc.discount_value) END ELSE p.sale_price END AS sale_price,p.remaining,p.status,p.discount_campaign_id,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN dc.id ELSE NULL END AS campaign_id FROM products p LEFT JOIN discount_campaigns dc ON dc.id=p.discount_campaign_id WHERE p.id IN (${placeholders})`
+    ).bind(...normalized.map(x => x.productId)).all();
+    const products = new Map((productResult.results || []).map(p => [p.id, p]));
+    for (const item of normalized) {
+      const product = products.get(item.productId);
+      if (!product || product.status !== 'active') return respond({ ok: false, error: 'product_not_found', product_id: item.productId }, 404);
+      if (!Number.isSafeInteger(Number(product.remaining)) || Number(product.remaining) < 0) return respond({ ok: false, error: 'product_data_invalid' }, 503);
+      const unitPrice = Number(product.sale_price);
+      if (!Number.isSafeInteger(unitPrice) || unitPrice < 0 || unitPrice > Math.floor(Number.MAX_SAFE_INTEGER / item.quantity)) return respond({ ok: false, error: 'product_price_invalid' }, 503);
+      if (Number(product.remaining) < item.quantity) return respond({ ok: false, error: 'insufficient_stock', product_id: item.productId }, 409);
+    }
+
+    const total = normalized.reduce((sum, item) => sum + Number(products.get(item.productId).sale_price) * item.quantity, 0);
+    if (!Number.isSafeInteger(total) || total < 0) return respond({ ok: false, error: 'invalid_total' }, 400);
+    const orderId = crypto.randomUUID();
+    const deliveryCode = await makeDeliveryCode(env, orderId);
+    const deliveryCodeHash = await hashDeliveryCode(env, deliveryCode);
+    const statements = [env.DB.prepare(
+      `INSERT INTO orders (id, customer_user_id, total_amount, status, idempotency_key, idempotency_request_hash, delivery_code_hash) VALUES (?, ?, ?, 'pending', ?, ?, ?)`
+    ).bind(orderId, user.id, total, idempotencyKey || null, requestFingerprint, deliveryCodeHash)];
+    for (const item of normalized) {
+      statements.push(env.DB.prepare(
+        `INSERT INTO order_items (order_id, product_id, quantity, unit_price, original_unit_price, discount_amount, discount_campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).bind(orderId, item.productId, item.quantity, Number(products.get(item.productId).sale_price), Number(products.get(item.productId).base_sale_price), Math.max(0, Number(products.get(item.productId).base_sale_price) - Number(products.get(item.productId).sale_price)), products.get(item.productId).campaign_id || null));
+    }
+    // extraStatements lets checkout clear the cart in the same transaction as the
+    // order insert, so a failure can never leave paid-for lines behind.
+    await env.DB.batch([...statements, ...extraStatements]);
+    return respond({ ok: true, order: { id: orderId, total_amount: total, status: 'pending' } }, 201);
+  } catch (error) {
+    const message = String(error?.message || '');
+    if (idempotencyKey && (message.includes('UNIQUE constraint failed') || message.includes('orders.customer_user_id, orders.idempotency_key'))) {
+      const existing = await env.DB.prepare(
+        `SELECT id, total_amount, status, created_at, idempotency_request_hash FROM orders WHERE customer_user_id = ? AND idempotency_key = ? LIMIT 1`
+      ).bind(user.id, idempotencyKey).first();
+      if (existing) {
+        if (existing.idempotency_request_hash !== requestFingerprint) return respond({ ok: false, error: 'idempotency_key_reused' }, 409);
+        const { id, total_amount, status, created_at } = existing;
+        return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
+      }
+    }
+    if (message.includes('insufficient_stock')) return respond({ ok: false, error: 'insufficient_stock' }, 409);
+    if (message.includes('product_not_found') || message.includes('product_not_active')) return respond({ ok: false, error: 'product_not_found' }, 404);
+    if (message.includes('product_data_invalid') || message.includes('product_price_invalid')) return respond({ ok: false, error: 'product_data_invalid' }, 503);
+    return respond({ ok: false, error: 'database_query_failed' }, 503);
+  }
+};
+
+const MAX_CART_LINES = 20;
+
+// Reads the cart with live pricing. A cart row is created lazily on first add,
+// so a user who never used the cart has no row and an empty view.
+const readCartRows = async (env, userId) => {
+  const cart = await env.DB.prepare('SELECT id FROM carts WHERE user_id = ? LIMIT 1').bind(userId).first();
+  if (!cart) return { cartId: null, items: [] };
+  const result = await env.DB.prepare(
+    `SELECT ci.product_id, ci.quantity, ci.created_at, p.name, p.status, p.remaining,
+            CASE WHEN dc.id IS NOT NULL AND dc.status = 'active' AND dc.starts_at <= CURRENT_TIMESTAMP AND dc.ends_at > CURRENT_TIMESTAMP
+                 THEN CASE WHEN dc.discount_type = 'percentage' THEN MAX(0, p.sale_price - CAST((p.sale_price * dc.discount_value) / 100 AS INTEGER))
+                           ELSE MAX(0, p.sale_price - dc.discount_value) END
+                 ELSE p.sale_price END AS sale_price
+     FROM cart_items ci
+     JOIN products p ON p.id = ci.product_id
+     LEFT JOIN discount_campaigns dc ON dc.id = p.discount_campaign_id
+     WHERE ci.cart_id = ?
+     ORDER BY ci.created_at, ci.id`
+  ).bind(cart.id).all();
+  return { cartId: cart.id, items: result.results || [] };
+};
+
+const cartView = async (env, userId) => {
+  const { cartId, items } = await readCartRows(env, userId);
+  const lines = items.map((item) => {
+    const unitPrice = Number(item.sale_price);
+    const quantity = Number(item.quantity);
+    return {
+      product_id: item.product_id,
+      name: item.name,
+      quantity,
+      unit_price: unitPrice,
+      line_total: unitPrice * quantity,
+      available: Number(item.remaining),
+      status: item.status
+    };
+  });
+  return {
+    id: cartId,
+    items: lines,
+    line_count: lines.length,
+    item_count: lines.reduce((sum, line) => sum + line.quantity, 0),
+    subtotal: lines.reduce((sum, line) => sum + line.line_total, 0)
+  };
+};
+
     if (url.pathname === '/api/orders' && request.method === 'OPTIONS') {
       return corsPreflight(request, env, 'GET, POST, OPTIONS', 'Content-Type, Authorization, Idempotency-Key', requestId);
     }
@@ -1739,66 +1852,96 @@ const attachOrderItems = async (orders) => {
         normalized.push({ productId, quantity });
       }
 
-      const requestFingerprint = idempotencyKey ? await sha256Hex(JSON.stringify(normalized)) : null;
-      try {
-        if (idempotencyKey) {
-          const existing = await env.DB.prepare(
-            `SELECT id, total_amount, status, created_at, idempotency_request_hash FROM orders WHERE customer_user_id = ? AND idempotency_key = ? LIMIT 1`
-          ).bind(user.id, idempotencyKey).first();
-          if (existing) {
-            if (existing.idempotency_request_hash !== requestFingerprint) {
-              return respond({ ok: false, error: 'idempotency_key_reused' }, 409);
-            }
-            const { id, total_amount, status, created_at } = existing;
-            return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
-          }
-        }
-        const placeholders = normalized.map(() => '?').join(',');
-        const productResult = await env.DB.prepare(
-          `SELECT p.id,p.name,p.sale_price AS base_sale_price,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN CASE WHEN dc.discount_type='percentage' THEN MAX(0,p.sale_price-CAST((p.sale_price*dc.discount_value)/100 AS INTEGER)) ELSE MAX(0,p.sale_price-dc.discount_value) END ELSE p.sale_price END AS sale_price,p.remaining,p.status,p.discount_campaign_id,CASE WHEN dc.id IS NOT NULL AND dc.status='active' AND dc.starts_at<=CURRENT_TIMESTAMP AND dc.ends_at>CURRENT_TIMESTAMP THEN dc.id ELSE NULL END AS campaign_id FROM products p LEFT JOIN discount_campaigns dc ON dc.id=p.discount_campaign_id WHERE p.id IN (${placeholders})`
-        ).bind(...normalized.map(x => x.productId)).all();
-        const products = new Map((productResult.results || []).map(p => [p.id, p]));
-        for (const item of normalized) {
-          const product = products.get(item.productId);
-          if (!product || product.status !== 'active') return respond({ ok: false, error: 'product_not_found', product_id: item.productId }, 404);
-          if (!Number.isSafeInteger(Number(product.remaining)) || Number(product.remaining) < 0) return respond({ ok: false, error: 'product_data_invalid' }, 503);
-          const unitPrice = Number(product.sale_price);
-          if (!Number.isSafeInteger(unitPrice) || unitPrice < 0 || unitPrice > Math.floor(Number.MAX_SAFE_INTEGER / item.quantity)) return respond({ ok: false, error: 'product_price_invalid' }, 503);
-          if (Number(product.remaining) < item.quantity) return respond({ ok: false, error: 'insufficient_stock', product_id: item.productId }, 409);
-        }
+      return placeOrder(respond, env, user, normalized, { idempotencyKey });
+    }
 
-        const total = normalized.reduce((sum, item) => sum + Number(products.get(item.productId).sale_price) * item.quantity, 0);
-        if (!Number.isSafeInteger(total) || total < 0) return respond({ ok: false, error: 'invalid_total' }, 400);
-        const orderId = crypto.randomUUID();
-        const deliveryCode = await makeDeliveryCode(env, orderId);
-        const deliveryCodeHash = await hashDeliveryCode(env, deliveryCode);
-        const statements = [env.DB.prepare(
-          `INSERT INTO orders (id, customer_user_id, total_amount, status, idempotency_key, idempotency_request_hash, delivery_code_hash) VALUES (?, ?, ?, 'pending', ?, ?, ?)`
-        ).bind(orderId, user.id, total, idempotencyKey || null, requestFingerprint, deliveryCodeHash)];
-        for (const item of normalized) {
-          statements.push(env.DB.prepare(
-            `INSERT INTO order_items (order_id, product_id, quantity, unit_price, original_unit_price, discount_amount, discount_campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?)`
-          ).bind(orderId, item.productId, item.quantity, Number(products.get(item.productId).sale_price), Number(products.get(item.productId).base_sale_price), Math.max(0, Number(products.get(item.productId).base_sale_price) - Number(products.get(item.productId).sale_price)), products.get(item.productId).campaign_id || null));
-        }
-        await env.DB.batch(statements);
-        return respond({ ok: true, order: { id: orderId, total_amount: total, status: 'pending' } }, 201);
-      } catch (error) {
-        const message = String(error?.message || '');
-        if (idempotencyKey && (message.includes('UNIQUE constraint failed') || message.includes('orders.customer_user_id, orders.idempotency_key'))) {
-          const existing = await env.DB.prepare(
-            `SELECT id, total_amount, status, created_at, idempotency_request_hash FROM orders WHERE customer_user_id = ? AND idempotency_key = ? LIMIT 1`
-          ).bind(user.id, idempotencyKey).first();
-          if (existing) {
-            if (existing.idempotency_request_hash !== requestFingerprint) return respond({ ok: false, error: 'idempotency_key_reused' }, 409);
-            const { id, total_amount, status, created_at } = existing;
-            return respond({ ok: true, replay: true, order: { id, total_amount, status, created_at } }, 200);
-          }
-        }
-        if (message.includes('insufficient_stock')) return respond({ ok: false, error: 'insufficient_stock' }, 409);
-        if (message.includes('product_not_found') || message.includes('product_not_active')) return respond({ ok: false, error: 'product_not_found' }, 404);
-        if (message.includes('product_data_invalid') || message.includes('product_price_invalid')) return respond({ ok: false, error: 'product_data_invalid' }, 503);
-        return respond({ ok: false, error: 'database_query_failed' }, 503);
+    if ((url.pathname === '/api/cart' || url.pathname === '/api/cart/checkout') && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, url.pathname === '/api/cart' ? 'GET, POST, PATCH, DELETE, OPTIONS' : 'POST, OPTIONS', 'Content-Type, Authorization, Idempotency-Key', requestId);
+    }
+
+    if (url.pathname === '/api/cart' || url.pathname === '/api/cart/checkout') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+
+      if (url.pathname === '/api/cart' && request.method === 'GET') {
+        try { return respond({ ok: true, cart: await cartView(env, user.id) }); }
+        catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
       }
+
+      if (url.pathname === '/api/cart/checkout') {
+        if (request.method !== 'POST') return methodNotAllowed('POST, OPTIONS');
+        const checkoutLimited = rateLimit(request, 'orderWrite', RATE_LIMITS.orderWrite, requestId);
+        if (checkoutLimited) return checkoutLimited;
+        if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+        const idempotencyKey = request.headers.get('Idempotency-Key')?.trim() || '';
+        if (idempotencyKey && !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) return respond({ ok: false, error: 'invalid_idempotency_key' }, 400);
+        try {
+          const cart = await readCartRows(env, user.id);
+          if (!cart.cartId || !cart.items.length) return respond({ ok: false, error: 'cart_empty' }, 409);
+          if (cart.items.length > MAX_CART_LINES) return respond({ ok: false, error: 'invalid_items' }, 400);
+          const normalized = cart.items.map((item) => ({ productId: item.product_id, quantity: Number(item.quantity) }));
+          return await placeOrder(respond, env, user, normalized, {
+            idempotencyKey,
+            extraStatements: [env.DB.prepare('DELETE FROM cart_items WHERE cart_id = ?').bind(cart.cartId)]
+          });
+        } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      }
+
+      if (!['POST', 'PATCH', 'DELETE'].includes(request.method)) return methodNotAllowed('GET, POST, PATCH, DELETE, OPTIONS');
+      const cartLimited = rateLimit(request, 'cartWrite', RATE_LIMITS.cartWrite, requestId);
+      if (cartLimited) return cartLimited;
+
+      if (request.method === 'DELETE') {
+        // ?product_id= removes one line; without it the whole cart is cleared.
+        const removeId = String(url.searchParams.get('product_id') || '').trim();
+        if (removeId && (utf8ByteLength(removeId) > 128 || removeId.includes('/'))) return respond({ ok: false, error: 'invalid_product_id' }, 400);
+        try {
+          const cart = await readCartRows(env, user.id);
+          if (!cart.cartId) return respond({ ok: true, cart: { id: null, items: [], line_count: 0, item_count: 0, subtotal: 0 } });
+          if (removeId) {
+            await env.DB.prepare('DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?').bind(cart.cartId, removeId).run();
+          } else {
+            await env.DB.prepare('DELETE FROM cart_items WHERE cart_id = ?').bind(cart.cartId).run();
+          }
+          return respond({ ok: true, cart: await cartView(env, user.id) });
+        } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      }
+
+      if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
+      const parsed = await parseBody(request, 8 * 1024);
+      if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const productId = String(parsed.body?.product_id || '').trim();
+      if (!productId || utf8ByteLength(productId) > 128 || productId.includes('/')) return respond({ ok: false, error: 'invalid_product_id' }, 400);
+      const requestedQuantity = request.method === 'POST' && parsed.body?.quantity === undefined ? 1 : Number(parsed.body?.quantity);
+      if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > 1000) return respond({ ok: false, error: 'invalid_quantity' }, 400);
+
+      try {
+        const product = await env.DB.prepare('SELECT id, status, remaining FROM products WHERE id = ? LIMIT 1').bind(productId).first();
+        if (!product || product.status !== 'active') return respond({ ok: false, error: 'product_not_found', product_id: productId }, 404);
+        const available = Number(product.remaining);
+        if (!Number.isSafeInteger(available) || available < 0) return respond({ ok: false, error: 'product_data_invalid' }, 503);
+        const cart = await readCartRows(env, user.id);
+        const existing = cart.items.find((item) => item.product_id === productId);
+        if (request.method === 'PATCH' && !existing) return respond({ ok: false, error: 'cart_item_not_found', product_id: productId }, 404);
+        if (!existing && cart.items.length >= MAX_CART_LINES) return respond({ ok: false, error: 'cart_full' }, 409);
+        // POST increments, PATCH sets the absolute quantity; both are checked
+        // against live stock before anything is written.
+        const quantity = request.method === 'PATCH' ? requestedQuantity : Number(existing?.quantity || 0) + requestedQuantity;
+        if (quantity > available) return respond({ ok: false, error: 'insufficient_stock', product_id: productId, available }, 409);
+        const cartId = cart.cartId || crypto.randomUUID();
+        const statements = [];
+        if (!cart.cartId) {
+          statements.push(env.DB.prepare('INSERT INTO carts (id, user_id) VALUES (?, ?) ON CONFLICT(user_id) DO NOTHING').bind(cartId, user.id));
+        }
+        statements.push(env.DB.prepare(
+          `INSERT INTO cart_items (id, cart_id, product_id, quantity) VALUES (?, ?, ?, ?)
+           ON CONFLICT(cart_id, product_id) DO UPDATE SET quantity = excluded.quantity, updated_at = CURRENT_TIMESTAMP`
+        ).bind(crypto.randomUUID(), cartId, productId, quantity));
+        await env.DB.batch(statements);
+        return respond({ ok: true, cart: await cartView(env, user.id) });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
 

@@ -7,9 +7,9 @@ const expected = process.env.RELEASE_VERSION?.trim() || 'v211';
 function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 
 const requiredFiles = [
-  'README.md', 'package.json', 'test.mjs', 'test.integration.mjs', 'test.monitoring.mjs',
+  'README.md', 'package.json', 'test.mjs', 'test.integration.mjs', 'test.monitoring.mjs', 'test.cart.mjs',
   'live-v211/index.js','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js', 'worker/wrangler.toml', 'shared/monitoring.js',
-  'migrations/0001_live_baseline.sql', 'migrations/0002_error_events.sql',
+  'migrations/0001_live_baseline.sql', 'migrations/0002_error_events.sql', 'migrations/0003_cart.sql',
   'scripts/prepare-staging.mjs', 'scripts/deploy-staging.mjs', 'scripts/prepare-production.mjs', 'scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs', 'scripts/verify-release.mjs', 'scripts/verify-artifact.mjs', 'scripts/create-release-manifest.mjs', 'scripts/verify-manifest.mjs', 'scripts/verify-reproducibility.mjs'
 ];
