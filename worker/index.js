@@ -75,19 +75,80 @@ const randomHex = (length = 32) => {
   return bytesToHex(bytes);
 };
 
-const hashPassword = async (password, saltHex = randomHex(16)) => {
-  const encoder = new TextEncoder();
+const PASSWORD_HASH_ALGORITHM = 'pbkdf2_sha256';
+// Cloudflare's WebCrypto caps PBKDF2 at 100,000 iterations (workerd's
+// DEFAULT_MAX_PBKDF2_ITERATIONS); anything above throws NotSupportedError.
+const PASSWORD_HASH_ITERATIONS = 100000;
+// Stored hashes may carry an older count (for example 120000). Verification uses the
+// count embedded in the hash; the bound only rejects values that cannot be hashes we
+// ever wrote.
+const PASSWORD_HASH_MAX_ITERATIONS = 1000000;
+const PASSWORD_SALT_BYTES = 16;
+const PASSWORD_DERIVED_BITS = 256;
+const PASSWORD_HASH_PARTS = /^([0-9a-f]{32})\$([0-9a-f]{64})$/i;
+
+const passwordHashError = (operation) => Object.assign(new Error(`password_hash_unsupported: ${operation}`), {
+  name: 'PasswordHashUnsupportedError',
+  passwordCryptoOperation: operation
+});
+const isPasswordHashError = (error) => error?.name === 'PasswordHashUnsupportedError';
+
+const derivePasswordBits = async (password, salt, iterations) => {
+  let key;
+  try {
+    key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  } catch {
+    throw passwordHashError('import_key');
+  }
+  try {
+    return await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, key, PASSWORD_DERIVED_BITS);
+  } catch {
+    throw passwordHashError('derive_bits');
+  }
+};
+
+const hashPassword = async (password, saltHex = randomHex(PASSWORD_SALT_BYTES), iterations = PASSWORD_HASH_ITERATIONS) => {
   const salt = new Uint8Array(saltHex.match(/.{2}/g).map((x) => parseInt(x, 16)));
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256);
-  return `pbkdf2_sha256$120000$${saltHex}$${bytesToHex(new Uint8Array(bits))}`;
+  const bits = await derivePasswordBits(String(password), salt, iterations);
+  return `${PASSWORD_HASH_ALGORITHM}$${iterations}$${saltHex.toLowerCase()}$${bytesToHex(new Uint8Array(bits))}`;
+};
+
+const parsePasswordHash = (stored) => {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4 || parts[0] !== PASSWORD_HASH_ALGORITHM) return null;
+  const iterations = Number(parts[1]);
+  if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > PASSWORD_HASH_MAX_ITERATIONS) return null;
+  if (!PASSWORD_HASH_PARTS.test(`${parts[2]}$${parts[3]}`)) return null;
+  return { iterations, saltHex: parts[2].toLowerCase(), digest: parts[3].toLowerCase() };
+};
+
+const constantTimeEqual = (left, right) => {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let i = 0; i < left.length; i += 1) difference |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return difference === 0;
 };
 
 const verifyPassword = async (password, stored) => {
-  const parts = String(stored || '').split('$');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2_sha256') return false;
-  const candidate = await hashPassword(password, parts[2]);
-  return candidate === stored;
+  const parsed = parsePasswordHash(stored);
+  if (!parsed) return false;
+  const candidate = await hashPassword(String(password), parsed.saltHex, parsed.iterations);
+  return constantTimeEqual(candidate.split('$')[3], parsed.digest);
+};
+
+const passwordHashNeedsRehash = (stored) => {
+  const parsed = parsePasswordHash(stored);
+  return parsed !== null && parsed.iterations !== PASSWORD_HASH_ITERATIONS;
+};
+
+// Best effort: a failed upgrade must never block a valid login.
+const rehashPasswordOnLogin = async (env, user, password) => {
+  if (!passwordHashNeedsRehash(user?.password_hash)) return false;
+  const previous = String(user.password_hash);
+  const rehashed = await hashPassword(password);
+  await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
+    .bind(rehashed, user.id, previous).run();
+  return true;
 };
 
 const parseCookie = (request, name) => {
@@ -460,6 +521,13 @@ export default {
       return Response.json(body, { status, headers });
     };
     const methodNotAllowed = (allow) => respond({ ok: false, error: 'method_not_allowed' }, 405, { Allow: allow });
+    // Crypto failures are a capability problem on the runtime, not a database fault, and
+    // must be distinguishable from one in both the response and the logs.
+    const authFailureResponse = (event, error) => {
+      logRequestFailure(event, requestId, error);
+      if (isPasswordHashError(error)) return respond({ ok: false, error: 'password_hash_unsupported' }, 503);
+      return respond({ ok: false, error: 'database_query_failed' }, 503);
+    };
     if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }
@@ -493,11 +561,13 @@ export default {
         ).bind(userId, phone, passwordHash).run();
         return respond({ ok: true, user: { id: userId, phone, role: 'customer' } }, 201);
       } catch (error) {
-        logRequestFailure('auth_register_failed', requestId, error);
         // A concurrent registration with the same phone loses the UNIQUE race after the
         // pre-check; that is a client-visible conflict, not an infrastructure failure.
-        if (isUniquePhoneConflict(error)) return respond({ ok: false, error: 'phone_already_registered' }, 409);
-        return respond({ ok: false, error: 'database_query_failed' }, 503);
+        if (isUniquePhoneConflict(error)) {
+          logRequestFailure('auth_register_failed', requestId, error);
+          return respond({ ok: false, error: 'phone_already_registered' }, 409);
+        }
+        return authFailureResponse('auth_register_failed', error);
       }
     }
 
@@ -519,6 +589,20 @@ export default {
         ).bind(phone).first();
         if (!user || user.status !== 'active' || !(await verifyPassword(password, user.password_hash))) {
           return respond({ ok: false, error: 'invalid_credentials' }, 401);
+        }
+        let rehashed = false;
+        try {
+          rehashed = await rehashPasswordOnLogin(env, user, password);
+        } catch (error) {
+          logRequestFailure('auth_password_rehash_failed', requestId, error);
+        }
+        if (rehashed) {
+          console.log(JSON.stringify({
+            event: 'auth_password_rehashed',
+            user_id: user.id,
+            request_id: requestId,
+            to_iterations: PASSWORD_HASH_ITERATIONS
+          }));
         }
         await cleanupExpiredSessions(env);
         const token = randomHex(32);
@@ -543,7 +627,7 @@ export default {
              )`
         ).bind(user.id, user.id).run();
         return respond({ ok: true, token, expires_in: 2592000, user: { id: user.id, phone: user.phone, role: user.role } }, 200, { 'Set-Cookie': sessionCookie(token) });
-      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      } catch (error) { return authFailureResponse('auth_login_failed', error); }
     }
 
     if (url.pathname === '/api/auth/change-password' && request.method === 'POST') {
@@ -573,7 +657,7 @@ export default {
           env.DB.prepare('INSERT INTO security_audit (id, user_id, event, request_id) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), user.id, 'password_changed', requestId)
         ]);
         return respond({ ok: true, sessions_revoked: true, reauthenticate: true }, 200, { 'Set-Cookie': clearSessionCookie() });
-      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+      } catch (error) { return authFailureResponse('auth_change_password_failed', error); }
     }
 
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {

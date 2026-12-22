@@ -673,4 +673,58 @@ try {
 if (x.response.status !== 409 || x.json?.error !== 'phone_already_registered') throw Error('duplicate registration race must return 409');
 if (!capturedErrors.some((line) => line.includes('auth_register_failed') && line.includes(x.response.headers.get('X-Request-ID')))) throw Error('registration failure was not logged with the request id');
 
+// v212: PBKDF2 must stay under Cloudflare's 100,000-iteration ceiling, older hashes must
+// still verify and be upgraded on login, and a crypto failure must not be reported as a
+// database error.
+const passwordHashFor = (phone) => db.prepare('SELECT password_hash FROM users WHERE phone = ?').get(phone)?.password_hash;
+const iterationsFor = (phone) => Number(String(passwordHashFor(phone) || '').split('$')[1]);
+
+x = await req('POST', '/api/auth/register', { phone: '+994501237001', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.71' });
+if (x.response.status !== 201) throw Error(`iteration ceiling register failed: ${x.response.status}`);
+if (iterationsFor('+994501237001') !== 100000) throw Error(`new hashes must use 100000 iterations, got ${iterationsFor('+994501237001')}`);
+
+const legacyPassword = 'legacy-pass-123';
+const legacySalt = crypto.randomBytes(16).toString('hex');
+const legacyDigest = crypto.pbkdf2Sync(legacyPassword, Buffer.from(legacySalt, 'hex'), 120000, 32, 'sha256').toString('hex');
+db.prepare("INSERT INTO users (id, phone, role, password_hash, status) VALUES (?, ?, 'customer', ?, 'active')")
+  .run('legacy-iterations-user', '+994501237002', `pbkdf2_sha256$120000$${legacySalt}$${legacyDigest}`);
+
+x = await req('POST', '/api/auth/login', { phone: '+994501237002', password: legacyPassword }, { 'X-Forwarded-For': '198.51.100.72' });
+if (x.response.status !== 200 || !x.json?.token) throw Error(`stored iteration count must verify: ${x.response.status}`);
+if (iterationsFor('+994501237002') !== 100000) throw Error(`login must rehash legacy hashes to 100000, got ${iterationsFor('+994501237002')}`);
+
+x = await req('POST', '/api/auth/login', { phone: '+994501237002', password: 'wrong-password' }, { 'X-Forwarded-For': '198.51.100.73' });
+if (x.response.status !== 401 || x.json?.error !== 'invalid_credentials') throw Error('rehash must not weaken credential checks');
+x = await req('POST', '/api/auth/login', { phone: '+994501237002', password: legacyPassword }, { 'X-Forwarded-For': '198.51.100.74' });
+if (x.response.status !== 200) throw Error('password must still work after the rehash');
+
+const currentHash = passwordHashFor('+994501237001');
+x = await req('POST', '/api/auth/login', { phone: '+994501237001', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.75' });
+if (x.response.status !== 200) throw Error('current-iteration login failed');
+if (passwordHashFor('+994501237001') !== currentHash) throw Error('hash at the current iteration count must not be rewritten');
+
+db.prepare("INSERT INTO users (id, phone, role, password_hash, status) VALUES (?, ?, 'customer', ?, 'active')")
+  .run('unparsable-hash-user', '+994501237003', 'TEST_HASH');
+x = await req('POST', '/api/auth/login', { phone: '+994501237003', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.76' });
+if (x.response.status !== 401 || x.json?.error !== 'invalid_credentials') throw Error('unparsable stored hash must fail closed as invalid credentials');
+
+const realDeriveBits = globalThis.crypto.subtle.deriveBits;
+const cryptoFailureLogs = [];
+const originalFailureConsoleError = console.error;
+console.error = (...args) => { cryptoFailureLogs.push(args.join(' ')); };
+try {
+  globalThis.crypto.subtle.deriveBits = async () => {
+    throw Object.assign(new Error('Pbkdf2 failed: iteration counts above 100000 are not supported (requested 120000).'), { name: 'NotSupportedError' });
+  };
+  x = await req('POST', '/api/auth/register', { phone: '+994501237004', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.77' });
+  if (x.response.status !== 503 || x.json?.error !== 'password_hash_unsupported') throw Error(`register crypto failure must report password_hash_unsupported: ${x.response.status} ${x.json?.error}`);
+  x = await req('POST', '/api/auth/login', { phone: '+994501237001', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.78' });
+  if (x.response.status !== 503 || x.json?.error !== 'password_hash_unsupported') throw Error(`login crypto failure must report password_hash_unsupported: ${x.response.status} ${x.json?.error}`);
+} finally {
+  globalThis.crypto.subtle.deriveBits = realDeriveBits;
+  console.error = originalFailureConsoleError;
+}
+if (!cryptoFailureLogs.some((line) => line.includes('auth_register_failed') && line.includes('PasswordHashUnsupportedError') && line.includes('derive_bits'))) throw Error('crypto failure log must name the failing operation');
+if (db.prepare('SELECT id FROM users WHERE phone = ?').get('+994501237004')) throw Error('crypto failure registration must not create a user');
+
 console.log('v206 D1 + scheduled security-audit retention + security-event filters + bounded rate limiter + admin order list + HMAC-signed product cursor + order cursor pagination + order review + order-item lifecycle + security + idempotency integration tests: PASS');
