@@ -5,7 +5,7 @@
     "README.md": "ae0ac135bbcf9af4c5ed751718d891024cf87b411289d821b77d31a6a29b0c24",
     "package.json": "73aea1c041251901727145fae6775ba2724e4a9fce0521d9dc945c9307c2ca18",
     "test.mjs": "5cf2b5fe3535251d596425be79047eea2d98ce0ed6fd5d0d385c8fa5c3a7a092",
-    "test.integration.mjs": "7099132ca00996243c7fa60acb45a3da243e6bf9a0cec67c4a4f9d28e0d56e39",
+    "test.integration.mjs": "c142dfa3a68fe4be4b6de1171eed6a6092aee66399d7c962a3f6bb13129c5113",
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
     "worker/index.js": "172151f19736cb8756a84d39cbd96b1d3a14400fb8eaa08539f8f79f199f952f",
