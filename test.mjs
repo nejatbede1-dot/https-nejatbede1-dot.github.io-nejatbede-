@@ -41,6 +41,43 @@ r=await req('GET','/api/auth/security-events?since=bad-time'); j=await r.json();
 r=await req('GET','/api/auth/sessions'); j=await r.json(); if(r.status!==503||j.error!=='database_not_configured') throw Error('sessions readiness failed');
 r=await req('POST','/api/auth/sessions/not-a-uuid'); j=await r.json(); if(r.status!==503||j.error!=='database_not_configured') throw Error('session revoke readiness failed');
 r=await req('POST','/api/auth/logout-others'); j=await r.json(); if(r.status!==503||j.error!=='database_not_configured') throw Error('logout-others readiness failed');
+// Password hashing: new hashes must use Cloudflare's 100,000-iteration ceiling, and a
+// runtime crypto failure must surface as password_hash_unsupported instead of looking
+// like a database outage.
+const capturedSql = [];
+const hashStubEnv = {
+  CURSOR_SECRET: 'contract-test-secret',
+  DB: {
+    prepare(sql) {
+      return {
+        bind(...args) { capturedSql.push({ sql, args }); return this; },
+        async first() { return null; },
+        async run() { return { success: true, meta: { changes: 1 } }; }
+      };
+    }
+  }
+};
+r = await req('POST', '/api/auth/register', { phone: '+994501230101', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.61' }, hashStubEnv);
+j = await r.json();
+if (r.status !== 201) throw Error(`register with stubbed DB failed: ${r.status}`);
+const insertedHash = capturedSql.find((entry) => /INSERT INTO users/i.test(entry.sql))?.args?.[2];
+if (!/^pbkdf2_sha256\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(String(insertedHash))) throw Error(`password hash must use 100000 iterations: ${String(insertedHash).slice(0, 24)}`);
+
+const originalDeriveBits = crypto.subtle.deriveBits;
+const cryptoErrors = [];
+const originalCryptoConsoleError = console.error;
+console.error = (...args) => { cryptoErrors.push(args.join(' ')); };
+try {
+  crypto.subtle.deriveBits = async () => { throw Object.assign(new Error('Pbkdf2 failed: iteration counts above 100000 are not supported'), { name: 'NotSupportedError' }); };
+  r = await req('POST', '/api/auth/register', { phone: '+994501230102', password: 'password123' }, { 'X-Forwarded-For': '198.51.100.62' }, hashStubEnv);
+  j = await r.json();
+  if (r.status !== 503 || j.error !== 'password_hash_unsupported') throw Error(`crypto failure must not be reported as database_query_failed: ${r.status} ${j?.error}`);
+  if (!cryptoErrors.some((line) => line.includes('auth_register_failed') && line.includes('PasswordHashUnsupportedError'))) throw Error('crypto failure was not logged with its own error name');
+} finally {
+  crypto.subtle.deriveBits = originalDeriveBits;
+  console.error = originalCryptoConsoleError;
+}
+
 console.log('v206 security-event filters + logout rate limits + security-audit login/logout + security-audit retention + admin-order-list + HMAC-signed product cursor + order cursor pagination + security + idempotency contract tests: PASS');
 
 
