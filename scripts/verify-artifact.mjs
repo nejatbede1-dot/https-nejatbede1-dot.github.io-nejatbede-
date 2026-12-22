@@ -9,7 +9,7 @@ function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 const requiredFiles = [
   'README.md', 'package.json', 'test.mjs', 'test.integration.mjs',
   'worker/index.js', 'worker/wrangler.toml',
-  'migrations/0001_initial.sql', 'migrations/0002_auth.sql', 'migrations/0003_orders.sql','migrations/0004_order_idempotency.sql','migrations/0005_idempotency_fingerprint.sql', 'migrations/0006_session_lifecycle.sql', 'migrations/0007_session_cap.sql', 'migrations/0008_order_status_lifecycle.sql', 'migrations/0009_numeric_integrity.sql', 'migrations/0010_order_item_lifecycle.sql', 'migrations/0011_order_review_lifecycle.sql', 'migrations/0012_order_status_audit.sql', 'migrations/0013_payment_lifecycle.sql', 'migrations/0014_payment_status_audit.sql', 'migrations/0015_session_cap_db_guard.sql', 'migrations/0016_security_audit.sql',
+    'migrations/0001_live_baseline.sql',
   'scripts/prepare-staging.mjs', 'scripts/deploy-staging.mjs', 'scripts/prepare-production.mjs', 'scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs', 'scripts/verify-release.mjs', 'scripts/verify-artifact.mjs', 'scripts/create-release-manifest.mjs', 'scripts/verify-manifest.mjs', 'scripts/verify-reproducibility.mjs'
 ];

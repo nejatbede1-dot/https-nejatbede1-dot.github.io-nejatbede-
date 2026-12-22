@@ -9,7 +9,7 @@ const output = path.join(root, 'RELEASE-MANIFEST.json');
 const files = [
   'README.md','package.json','test.mjs','test.integration.mjs','scripts/verify-environment.mjs','scripts/verify-secrets.mjs',
   'worker/index.js','worker/wrangler.toml',
-  'migrations/0001_initial.sql', ...fs.readdirSync(path.join(root, 'migrations')).filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n)).sort((a,b) => Number(a.split('_')[0])-Number(b.split('_')[0]) || a.localeCompare(b)).map(n => `migrations/${n}`),
+  ...fs.readdirSync(path.join(root, 'migrations')).filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n)).sort((a,b) => Number(a.split('_')[0])-Number(b.split('_')[0]) || a.localeCompare(b)).map(n => `migrations/${n}`),
   'scripts/prepare-staging.mjs','scripts/deploy-staging.mjs','scripts/prepare-production.mjs','scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs','scripts/verify-release.mjs','scripts/verify-artifact.mjs',
   'scripts/create-release-manifest.mjs','scripts/verify-manifest.mjs','scripts/verify-reproducibility.mjs'

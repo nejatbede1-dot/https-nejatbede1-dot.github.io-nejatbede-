@@ -21,6 +21,11 @@ const files = fs.readdirSync(dir, { withFileTypes: true })
 
 if (!files.length) fail(`No numbered SQL migrations found in ${dir}.`);
 
+const BASELINE = '0001_live_baseline.sql';
+if (files[0] !== BASELINE) {
+  fail(`Migration sequence must start with ${BASELINE}; found ${files[0]}. The live baseline replaces the historical 0001-0024 chain (see migrations-archive/).`);
+}
+
 const numbers = files.map(f => Number(f.split('_')[0]));
 for (let i = 0; i < numbers.length; i++) {
   const expected = i + 1;
