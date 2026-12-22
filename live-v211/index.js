@@ -536,6 +536,20 @@ export default {
       return Response.json(body, { status, headers });
     };
     const methodNotAllowed = (allow) => respond({ ok: false, error: 'method_not_allowed' }, 405, { Allow: allow });
+
+    // PWA assets are served through the Worker so their Content-Type is explicit
+    // - the assets layer labels the manifest application/json - and so sw.js is
+    // never cached, because a stale worker would pin clients to an old shell.
+    if ((url.pathname === '/manifest.json' || url.pathname === '/sw.js') && (request.method === 'GET' || request.method === 'HEAD')) {
+      if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') return respond({ ok: false, error: 'asset_not_available' }, 503);
+      const asset = await env.ASSETS.fetch(request);
+      if (!asset.ok) return respond({ ok: false, error: 'asset_not_found' }, 404);
+      const headers = new Headers(asset.headers);
+      headers.set('Content-Type', url.pathname === '/manifest.json' ? 'application/manifest+json; charset=utf-8' : 'application/javascript; charset=utf-8');
+      headers.set('Cache-Control', 'no-cache');
+      headers.set('X-Request-ID', requestId);
+      return new Response(request.method === 'HEAD' ? null : asset.body, { status: 200, headers });
+    }
     if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }

@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="enamad" content="33132648">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="نجات بده">
 <title>نجات بده | مشتری و فروشنده | v211</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7f5;color:#18321f}
@@ -4094,6 +4101,21 @@ async function openDiscountProduct(id){
   loadAdminStats();
   loadAdminOrders(true);
  };
+})();
+</script>
+
+<script>
+// Install as an app only on the production deployment. The worker reports its
+// ENVIRONMENT at /api/health/config, so a staging or preview build never
+// registers a worker that would serve a stale shell over fresh code.
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  fetch('/api/health/config', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    .then(function (response) { return response.ok ? response.json() : null; })
+    .then(function (config) {
+      if (config && config.environment === 'production') return navigator.serviceWorker.register('/sw.js');
+    })
+    .catch(function () {});
 })();
 </script>
 
