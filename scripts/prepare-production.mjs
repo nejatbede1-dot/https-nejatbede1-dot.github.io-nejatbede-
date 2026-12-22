@@ -16,7 +16,7 @@ if (!origins.length) {
   console.error('Missing ALLOWED_ORIGINS. Production config requires at least one exact origin.');
   process.exit(2);
 }
-const config = `name = "nejat-bede-api"\nmain = "index.js"\ncompatibility_date = "2026-10-01"\n\n[vars]\nENVIRONMENT = "production"\nALLOWED_ORIGINS = "${origins.join(',').replaceAll('"', '')}"\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "${name.replaceAll('"', '')}"\ndatabase_id = "${id}"\nmigrations_dir = "../migrations"\n${account ? `\n# Account ID supplied for production preparation: ${account}\n` : ''}`;
+const config = `name = "nejat-bede"\nmain = "../live-v211/index.js"\ncompatibility_date = "2026-10-01"\n\n[vars]\nENVIRONMENT = "production"\nALLOWED_ORIGINS = "${origins.join(',').replaceAll('"', '')}"\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "${name.replaceAll('"', '')}"\ndatabase_id = "${id}"\nmigrations_dir = "../migrations"\n${account ? `\n# Account ID supplied for production preparation: ${account}\n` : ''}`;
 
 const out = path.join(root, 'worker', 'wrangler.production.toml');
 fs.writeFileSync(out, config);

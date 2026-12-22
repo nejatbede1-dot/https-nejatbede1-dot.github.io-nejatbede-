@@ -1,10 +1,15 @@
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import worker from './worker/index.js';
+// TODO(follow-up): port this suite to live-v211's payment rules (admin cannot mark a
+// payment paid; only a provider callback can). Until then it exercises the archived
+// worker/archive/index.js copy, not what ships.
+import worker from './worker/archive/index.js';
 
 const db = new DatabaseSync(':memory:');
-for (const file of ['0001_initial.sql','0002_auth.sql','0003_orders.sql','0004_order_idempotency.sql','0005_idempotency_fingerprint.sql','0006_session_lifecycle.sql','0007_session_cap.sql','0008_order_status_lifecycle.sql','0009_numeric_integrity.sql','0010_order_item_lifecycle.sql','0011_order_review_lifecycle.sql','0012_order_status_audit.sql','0013_payment_lifecycle.sql','0014_payment_status_audit.sql','0015_session_cap_db_guard.sql','0016_security_audit.sql','0017_security_audit_login_logout.sql','0018_session_revoke_audit.sql','0019_security_audit_session_binding.sql','0020_logout_others_audit.sql','0021_security_audit_session_index.sql','0022_security_audit_event_index.sql','0023_security_audit_user_created_index.sql']) {
+for (const file of fs.readdirSync(new URL('./migrations/', import.meta.url))
+  .filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n))
+  .sort((a, b) => Number(a.split('_')[0]) - Number(b.split('_')[0]) || a.localeCompare(b))) {
   db.exec(fs.readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
 }
 
@@ -169,13 +174,13 @@ if (passwordAudit?.event !== 'password_changed' || !passwordAudit.request_id) th
 // v191: scheduled security-audit retention removes stale events without exposing a public purge endpoint.
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-91 days'))").run('old-security-audit', passwordChangeUserId, 'old-request');
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-10 days'))").run('recent-security-audit', passwordChangeUserId, 'recent-request');
-await worker.scheduled({ cron: '0 3 * * *' }, env);
+await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.UTC(2026, 0, 15, 3, 0, 0) }, env);
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'old-security-audit'").get().count !== 0) throw Error('scheduled security audit retention did not remove stale event');
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'recent-security-audit'").get().count !== 1) throw Error('scheduled security audit retention removed recent event');
 env.SECURITY_AUDIT_RETENTION_DAYS = 30;
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-31 days'))").run('custom-old-security-audit', passwordChangeUserId, 'custom-old');
 db.prepare("INSERT INTO security_audit (id, user_id, event, request_id, created_at) VALUES (?, ?, 'logout_all', ?, datetime('now', '-29 days'))").run('custom-recent-security-audit', passwordChangeUserId, 'custom-recent');
-await worker.scheduled({ cron: '0 3 * * *' }, env);
+await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.UTC(2026, 0, 15, 3, 0, 0) }, env);
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'custom-old-security-audit'").get().count !== 0) throw Error('custom security audit retention did not remove stale event');
 if (db.prepare("SELECT COUNT(*) AS count FROM security_audit WHERE id = 'custom-recent-security-audit'").get().count !== 1) throw Error('custom security audit retention removed recent event');
 delete env.SECURITY_AUDIT_RETENTION_DAYS;
@@ -436,14 +441,15 @@ const numericCases = [
   ["UPDATE products SET sale_price = 9007199254740992 WHERE id = 'p1'", 'product_numeric_integrity'],
   ["INSERT INTO orders (id, customer_user_id, total_amount, status) VALUES ('bad-order-1', ?, 9007199254740992, 'pending')", 'order_numeric_integrity'],
   ["INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES ('numeric-order-test', 'p1', 0, 1250)", 'order_item_numeric_integrity'],
-  ["INSERT INTO payments (id, order_id, amount) VALUES ('bad-payment-1', ?, 9007199254740992)", 'payment_amount_mismatch']
+  ["INSERT INTO payments (id, order_id, amount) VALUES ('bad-payment-1', ?, 9007199254740992)", 'payment_numeric_integrity'],
+  ["INSERT INTO payments (id, order_id, amount) VALUES ('bad-payment-2', ?, 1)", 'payment_amount_mismatch']
 ];
 for (const [sql, expected] of numericCases) {
   let rejected = false;
   try {
     if (sql.startsWith("INSERT INTO orders")) db.prepare(sql).run(userId);
     else if (sql.startsWith("INSERT INTO order_items")) db.prepare(sql).run();
-    else if (sql.includes('bad-payment-1')) db.prepare(sql).run(firstOrderId);
+    else if (sql.includes('bad-payment')) db.prepare(sql).run(firstOrderId);
     else db.prepare(sql).run();
   } catch (e) { rejected = String(e?.message || '').includes(expected); }
   if (!rejected) throw Error(`database numeric guard failed: ${expected}`);

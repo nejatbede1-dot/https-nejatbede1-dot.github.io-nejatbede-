@@ -17,3 +17,200 @@ v209 fixes this by using an explicit allow-list serializer (`publicProductView`)
 - Production secrets (`ALLOWED_ORIGINS`, `CURSOR_SECRET`).
 - Remote migrations.
 - Real staging smoke test against Cloudflare.
+
+## Error monitoring and self-healing
+
+Every layer — worker, D1, GitHub, Cloudflare — reports into one durable D1 table,
+`error_events`, and a 15-minute cron job scans it, runs a bounded set of safe
+auto-fixes, and alerts on new critical errors.
+
+### What is recorded
+
+`migrations/0002_error_events.sql` creates `error_events`, `error_notification_log`
+and `error_heal_state`. Each error row carries:
+
+| Column | Meaning |
+| --- | --- |
+| `id` | UUID |
+| `created_at` | timestamp (defaulted by D1) |
+| `environment` | `ENVIRONMENT` var, or `unknown` |
+| `source` | `worker` \| `d1` \| `github` \| `cloudflare` \| `client` |
+| `severity` | `info` \| `warn` \| `error` \| `critical` |
+| `event` | short machine name, e.g. `unhandled_exception`, `schema_drift` |
+| `request_id`, `user_id`, `route` | correlation fields (nullable) |
+| `message`, `stack` | redacted and length-capped |
+| `metadata` | free-form JSON |
+| `action_taken`, `action_result` | filled in by auto-fix runs |
+
+Indexes exist on `created_at`, `severity`, `source` and `event`. Credentials
+(`ghp_…`, `cfut_…`, `Bearer …`, 64-hex tokens) are replaced with `[redacted]`
+before anything is written.
+
+The request handler is wrapped in an error boundary: an unexpected throw is
+recorded as a `critical` `unhandled_exception` and the client receives
+`500 {"error":"internal_error"}` instead of a stack trace.
+
+### Endpoints
+
+| Route | Method | Access | Purpose |
+| --- | --- | --- | --- |
+| `/api/admin/errors` | GET | admin session | list/filter errors |
+| `/api/admin/errors/self-heal` | POST | admin session | run the full auto-fix set in one call |
+| `/api/health` | GET | public | includes `errors.critical_count` and `errors.last_critical_at` |
+
+Filters for the list endpoint: `severity`, `source`, `event`, `requestId`,
+`since`, `until`, `limit` (1–100), `offset`.
+
+```bash
+# recent critical D1 errors
+curl -s -b cookies.txt "https://<worker>/api/admin/errors?severity=critical&source=d1&limit=20" | jq
+
+# what would the auto-fixes do right now (never mutates)
+curl -s -X POST -b cookies.txt "https://<worker>/api/admin/errors/self-heal" | jq
+```
+
+### Plan, and the CPU budget it imposes
+
+The Worker runs on the Workers **Free** plan: 10ms CPU per invocation and
+100k requests/day. The account plan cannot be read back from the API tokens in
+this repo (both get 403 on `/accounts/{id}/subscriptions`, and the legacy
+`usage_model` field now returns null), so the design assumes Free and stays
+correct if the account is later upgraded — a paid plan would simply leave
+headroom unused.
+
+On Free, a cron tick is an invocation with the same 10ms budget as a request,
+so the Guardian does **one job per tick** and nothing else.
+
+### Cron
+
+One trigger, in both `worker/wrangler.toml` and `worker/wrangler.production.toml`:
+
+```toml
+[triggers]
+crons = ["*/5 * * * *"]
+```
+
+Production previously had **no** cron trigger at all, so the pre-existing daily
+security-audit cleanup never ran there. It now runs from the same trigger.
+
+The job for a tick is derived from `event.scheduledTime`, so deciding what to do
+costs no query and stores no state:
+
+| Tick | Job | Statements per invocation |
+| --- | --- | --- |
+| 0 | `alert_sweep` | 1 (`SEARCH ... USING INDEX idx_error_events_severity`) |
+| 1 | `ensure_schema` | 1 (`sqlite_master` lookup) |
+| 2 | `alert_sweep` | 1 |
+| 3 | `purge_auth_rate_limits` | 1 (count, or delete when armed) |
+| 4 | `alert_sweep` | 1 |
+| 5 | `purge_error_events` | 1–2 (count, or delete + delete when armed) |
+
+Over 30 minutes that is three sweeps and one run of each maintenance job. Inside
+the 03:00 UTC window the daily `security_audit_cleanup` replaces the phase job,
+so it is still one job that tick.
+
+Alert scans and self-heal never share a tick: the sweep is the only job that can
+fan out into network calls, and the purges are the only jobs that write.
+
+`test.monitoring.mjs` asserts the bound directly — it wraps `DB.prepare` with a
+counter and fails if any tick issues more than three statements.
+
+### Alerts are inline, rate-limited
+
+A critical error alerts from the request that produced it, not five minutes
+later. `recordBoundaryError` writes the row, then dispatches to the configured
+channels through the same per-event dedupe and per-channel window cap.
+
+The cron sweep is therefore a *safety net*, not the primary path: it picks up
+criticals that were never handled — because the transport failed, or because no
+channel was configured at the time. A row is marked handled only when every
+configured channel delivered or was deliberately throttled, so a dead webhook
+does not silently swallow an alert; the next sweep retries it.
+
+### Auto-fix actions
+
+| Job | Behaviour |
+| --- | --- |
+| `alert_sweep` | Alerts on unhandled criticals (at most 5 per tick) and marks them handled |
+| `ensure_schema` | Recreates missing **monitoring** tables/indexes with `IF NOT EXISTS`; reports missing application tables as a critical `schema_drift` event but never creates them |
+| `purge_auth_rate_limits` | Deletes rows whose `expires_at` (epoch ms) has passed |
+| `purge_error_events` | Deletes events and notification rows older than the retention window |
+| `security_audit_cleanup` | The pre-existing daily retention job, inside the 03:00 UTC window |
+
+D1 writes go through `retryTransient`, which retries only transient failures
+(`D1_ERROR`, `SQLITE_BUSY`, lock and network errors) with exponential backoff and
+rethrows a constraint violation immediately.
+
+A cycle that actually did something writes **one** compact row (`auto_heal_cycle`)
+with `action_taken` and `action_result`, keeping per-action detail in `metadata`.
+A quiet dry-run writes nothing, so the log grows with real events rather than
+with the cron schedule. The admin endpoint still runs the full set in one call
+because it is interactive and rare.
+
+Application tables are deliberately **not** auto-created: their real definition
+lives in `migrations/`, and rebuilding them from partial DDL would be a
+destructive guess. Schema drift is reported so a human can run the migration.
+
+### Configuration
+
+Secrets (never in config files):
+
+```bash
+npx wrangler secret put ALERT_WEBHOOK_URL       # generic JSON webhook
+npx wrangler secret put ALERT_TELEGRAM_BOT_TOKEN
+npx wrangler secret put ALERT_TELEGRAM_CHAT_ID
+npx wrangler secret put ALERT_EMAIL_WEBHOOK_URL # provider bridge: {to,subject,text}
+npx wrangler secret put GITHUB_TOKEN            # issues:write on GITHUB_REPO
+```
+
+Plain vars:
+
+| Var | Default | Meaning |
+| --- | --- | --- |
+| `ENVIRONMENT` | `unknown` | stamped on every event |
+| `ERROR_MONITORING_ENABLED` | `true` | set `false` to stop all logging |
+| `ERROR_EVENT_RETENTION_DAYS` | `90` | clamped to 30–365 |
+| `AUTO_HEAL_ENABLED` | `true` | set `false` to skip every auto-fix |
+| `AUTO_HEAL_DRY_RUN` | `true` | set `false` to allow execution |
+| `AUTO_HEAL_CONFIRM` | unset | must be `I_UNDERSTAND` to execute |
+| `ALERT_RATE_WINDOW_SECONDS` | `900` | dedupe/cap window |
+| `ALERT_MAX_PER_WINDOW` | `5` | max alerts per channel per window |
+| `GITHUB_REPO` | unset | `owner/repo` for issue reporting |
+| `GITHUB_ERROR_LABEL` | `auto-error` | label applied to issues |
+
+### Disabling or enabling auto-heal
+
+Auto-heal is safe by default: dry-run **and** unconfirmed, so it only reports.
+
+```bash
+# disable entirely (logging and alerting keep working)
+npx wrangler secret put AUTO_HEAL_ENABLED   # value: false
+
+# allow execution — BOTH settings are required
+AUTO_HEAL_DRY_RUN=false  AUTO_HEAL_CONFIRM=I_UNDERSTAND
+```
+
+Setting only one of the two is not enough; `runSelfHeal` treats
+`dryRun || !confirmed` as dry-run. The HTTP endpoint can never widen these
+gates, because they are read from the environment, not from the request.
+
+### Safety guarantees
+
+- No auto-deploy, no auto-merge, no PR creation — the GitHub integration only
+  opens or comments on issues.
+- No destructive DDL or `DELETE` beyond the two bounded purges above.
+- No production data mutation unless `AUTO_HEAL_DRY_RUN=false` **and**
+  `AUTO_HEAL_CONFIRM=I_UNDERSTAND`.
+- All credentials come from Cloudflare secrets; nothing is hardcoded.
+- Notifications are rate-limited per channel and deduplicated per event+route.
+
+### Tests
+
+```bash
+npm run test:monitoring   # 128 assertions: logging, rate limiting, every auto-fix, cron budget
+```
+
+`test.monitoring.mjs` runs against a real in-memory SQLite database built from
+`migrations/`, stubs only the network, and covers each guardrail (dry-run
+default, confirm phrase, disabled mode).
+

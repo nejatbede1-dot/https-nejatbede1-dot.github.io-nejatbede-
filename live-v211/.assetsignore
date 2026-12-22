@@ -1,0 +1,3 @@
+# Worker sources live in this directory; only the page is a public asset.
+index.js
+core/

@@ -1,9 +1,9 @@
 name = "nejat-bede"
-main = "index.js"
+main = "../live-v211/index.js"
 compatibility_date = "2026-10-01"
 
 [triggers]
-crons = ["0 3 * * *"]
+crons = ["*/5 * * * *"]
 
 # v131 — Production D1 binding: replace DATABASE_ID_BEFORE_DEPLOY with the real Cloudflare D1 database ID.
 # Keep this binding disabled until the real ID exists; the Worker deliberately returns
@@ -14,6 +14,6 @@ database_name = "nejat-bede"
 database_id = "82e98eeb-2e2f-4fc8-87ff-0cea7664e5dc"
 
 [assets]
-directory = "../public"
+directory = "../live-v211"
 binding = "ASSETS"
-run_worker_first = true
+run_worker_first = ["/api/*", "/manifest.json", "/sw.js"]

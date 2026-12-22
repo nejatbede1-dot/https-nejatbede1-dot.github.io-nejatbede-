@@ -1,4 +1,4 @@
-import worker from './worker/index.js';
+import worker from './live-v211/index.js';
 const env={CURSOR_SECRET:'contract-test-secret'};
 const inputGuardEnv={DB:{prepare(){throw new Error('DB should not be reached by input guard');}}};
 async function req(method,path,body,headers={},e=env){return worker.fetch(new Request('https://example.com'+path,{method,headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined}),e)}
@@ -52,16 +52,19 @@ console.log = (...args) => scheduledLogs.push({ level: 'log', args });
 console.error = (...args) => scheduledLogs.push({ level: 'error', args });
 try {
   const db = { prepare(sql) { if (!sql.includes('DELETE FROM security_audit')) throw Error('unexpected_sql'); return { bind() { return { async run() { return { meta: { changes: 3 } }; } }; } }; } };
-  await worker.scheduled({ cron: '0 3 * * *' }, { DB: db, SECURITY_AUDIT_RETENTION_DAYS: '90' });
+  // The Guardian runs one job per tick; inside the 03:00 UTC window that job is
+  // the daily security-audit retention.
+  const dailyTick = { cron: '*/5 * * * *', scheduledTime: Date.UTC(2026, 0, 15, 3, 0, 0) };
+  await worker.scheduled(dailyTick, { DB: db, SECURITY_AUDIT_RETENTION_DAYS: '90' });
   const okEntry = scheduledLogs.find((x) => x.level === 'log');
-  if (!okEntry || !String(okEntry.args[0]).includes('"event":"security_audit_cleanup"') || !String(okEntry.args[0]).includes('"deleted":3')) throw Error('scheduled success observability failed');
+  if (!okEntry || !String(okEntry.args[0]).includes('"event":"guardian"') || !String(okEntry.args[0]).includes('"job":"security_audit_cleanup"') || !String(okEntry.args[0]).includes('"deleted":3')) throw Error('scheduled success observability failed');
 
   scheduledLogs.length = 0;
   const failingDb = { prepare() { throw new Error('secret-looking-db-error-token'); } };
   let failed = false;
-  try { await worker.scheduled({ cron: '0 3 * * *' }, { DB: failingDb }); } catch { failed = true; }
+  try { await worker.scheduled(dailyTick, { DB: failingDb }); } catch { failed = true; }
   const errEntry = scheduledLogs.find((x) => x.level === 'error');
-  if (!failed || !errEntry || String(errEntry.args[0]).includes('secret-looking-db-error-token') === true || !String(errEntry.args[0]).includes('"event":"security_audit_cleanup"')) throw Error('scheduled failure observability failed');
+  if (!failed || !errEntry || String(errEntry.args[0]).includes('secret-looking-db-error-token') === true || !String(errEntry.args[0]).includes('"event":"guardian"')) throw Error('scheduled failure observability failed');
 } finally {
   console.log = originalConsoleLog;
   console.error = originalConsoleError;

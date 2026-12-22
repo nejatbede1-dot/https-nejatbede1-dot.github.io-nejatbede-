@@ -1,13 +1,31 @@
 name = "nejat-bede"
-main = "index.js"
+main = "../live-v211/index.js"
 compatibility_date = "2026-10-01"
 
 [vars]
 ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://nejat-bede.nejatbede1.workers.dev"
 
+# One entry only. The Guardian picks a single job per tick from a rotation
+# derived from the cron timestamp, so each invocation stays inside the Workers
+# Free 10ms CPU budget. The daily security-audit retention runs when this
+# trigger fires in the 03:00 UTC window. Production previously had no cron
+# trigger at all, so that cleanup never ran.
+[triggers]
+crons = ["*/5 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "nejat-bede"
 database_id = "82e98eeb-2e2f-4fc8-87ff-0cea7664e5dc"
 migrations_dir = "../migrations"
+
+# The live Worker serves the single-page app through an ASSETS binding, and the
+# document it returns at "/" is byte-identical to live-v211/index.html. Dropping
+# this block would delete the binding and leave the site without HTML, so it is
+# declared here too. live-v211/.assetsignore keeps the worker sources in that
+# directory from being published as downloadable files.
+[assets]
+directory = "../live-v211"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/manifest.json", "/sw.js"]

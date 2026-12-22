@@ -1,3 +1,5 @@
+import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../../shared/monitoring.js';
+
 const allowedOrigins = (env) => String(env?.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
 
 const apiHeaders = (extra = {}) => ({
@@ -423,13 +425,18 @@ const requireJsonContentType = (request) => {
 export default {
   async scheduled(event, env) {
     const startedAt = Date.now();
+    const scheduledTime = Number(event?.scheduledTime) || Date.now();
     try {
-      const result = await cleanupSecurityAudit(env);
-      const deleted = Number(result?.meta?.changes ?? 0);
-      console.log(JSON.stringify({ event: 'security_audit_cleanup', ok: true, deleted, duration_ms: Date.now() - startedAt }));
+      const result = await runGuardian(env, { scheduledTime, cleanupSecurityAudit });
+      console.log(JSON.stringify({
+        event: 'guardian', ok: true, job: result.job, status: result.status,
+        ...(result.deleted !== undefined ? { deleted: result.deleted } : {}),
+        ...(result.scanned !== undefined ? { scanned: result.scanned, alerted: result.alerted } : {}),
+        duration_ms: Date.now() - startedAt
+      }));
     } catch (error) {
-      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'cleanup_failed';
-      console.error(JSON.stringify({ event: 'security_audit_cleanup', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
+      const errorCode = error && typeof error === 'object' && typeof error.code === 'string' && /^[a-z0-9_]{1,64}$/.test(error.code) ? error.code : 'guardian_failed';
+      console.error(JSON.stringify({ event: 'guardian', ok: false, error: errorCode, duration_ms: Date.now() - startedAt }));
       throw error;
     }
   },
@@ -448,7 +455,11 @@ export default {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }
 
-
+    try {
+      const monitoringResponse = await handleMonitoringRoutes(request, env, {
+        respond, getSessionUser, requestId, rateLimit, limit: 30
+      });
+      if (monitoringResponse) return monitoringResponse;
 
     if (url.pathname.startsWith('/api/auth/') && request.method === 'OPTIONS') {
       return corsPreflight(request, env, 'GET, POST, OPTIONS', 'Content-Type, Authorization, Idempotency-Key', requestId);
@@ -1488,6 +1499,7 @@ export default {
         service: 'nejat-bede-api',
         version: 'v211',
         timestamp: new Date().toISOString(),
+        errors: await healthErrorSummary(env),
         ...(configError ? { error: 'configuration_not_ready' } : {})
       }, configError ? 503 : 200);
     }
@@ -1571,5 +1583,9 @@ export default {
     if (url.pathname === '/api/db/stats') return methodNotAllowed('GET, OPTIONS');
 
     return respond({ ok: false, error: 'not_found' }, 404);
+    } catch (error) {
+      await recordBoundaryError(env, { error, request, requestId, route: url.pathname });
+      return respond({ ok: false, error: 'internal_error' }, 500);
+    }
   }
 };

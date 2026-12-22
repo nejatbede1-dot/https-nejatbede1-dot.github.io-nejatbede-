@@ -7,9 +7,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const expected = process.env.RELEASE_VERSION?.trim() || 'v211';
 const output = path.join(root, 'RELEASE-MANIFEST.json');
 const files = [
-  'README.md','package.json','test.mjs','test.integration.mjs','scripts/verify-environment.mjs','scripts/verify-secrets.mjs',
-  'worker/index.js','worker/wrangler.toml',
-  'migrations/0001_initial.sql', ...fs.readdirSync(path.join(root, 'migrations')).filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n)).sort((a,b) => Number(a.split('_')[0])-Number(b.split('_')[0]) || a.localeCompare(b)).map(n => `migrations/${n}`),
+  'README.md','package.json','test.mjs','test.integration.mjs','test.cart.mjs','test.coupons.mjs','test.classifieds.mjs','test.pwa.mjs','scripts/verify-environment.mjs','scripts/verify-secrets.mjs',
+  'live-v211/index.js','live-v211/index.html','live-v211/manifest.json','live-v211/sw.js','live-v211/icons/icon-192.png','live-v211/icons/icon-512.png','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js','worker/wrangler.toml','shared/monitoring.js','test.monitoring.mjs',
+  ...fs.readdirSync(path.join(root, 'migrations')).filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n)).sort((a,b) => Number(a.split('_')[0])-Number(b.split('_')[0]) || a.localeCompare(b)).map(n => `migrations/${n}`),
   'scripts/prepare-staging.mjs','scripts/deploy-staging.mjs','scripts/prepare-production.mjs','scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs','scripts/verify-release.mjs','scripts/verify-artifact.mjs',
   'scripts/create-release-manifest.mjs','scripts/verify-manifest.mjs','scripts/verify-reproducibility.mjs'
