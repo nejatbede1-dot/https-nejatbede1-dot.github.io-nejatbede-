@@ -11,6 +11,10 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 const RELEASE_VERSION = 'v213';
 const SW_RELEASE = 'v213.0';
 const RELEASE_DATE = '2026-12-25';
+// A carousel post may carry this many images and videos combined, matching what
+// Instagram allows. The 50 MB total below still bounds the upload, so the item
+// count is a UX limit rather than a storage guarantee.
+const SOCIAL_MAX_MEDIA_ITEMS = 20;
 
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
 const makeRequestId = () => crypto.randomUUID();
@@ -1530,7 +1534,8 @@ export default {
         const content = String(form.get('content') || '').trim();
         const visibility = String(form.get('visibility') || 'public');
         const files = form.getAll('media').filter(file => file && typeof file !== 'string' && typeof file.arrayBuffer === 'function' && file.size > 0);
-        if (!['public','followers','private'].includes(visibility) || utf8ByteLength(content)>2000 || (!content && !files.length) || files.length>4) return respond({ok:false,error:'invalid_post'},400);
+        if (!['public','followers','private'].includes(visibility) || utf8ByteLength(content)>2000 || (!content && !files.length)) return respond({ok:false,error:'invalid_post'},400);
+        if (files.length > SOCIAL_MAX_MEDIA_ITEMS) return respond({ok:false,error:'too_many_media',limit:SOCIAL_MAX_MEDIA_ITEMS},400);
         const media = [];
         let totalBytes = 0;
         for (const file of files) {
@@ -1538,7 +1543,7 @@ export default {
           const isImage = ['image/jpeg','image/png','image/webp'].includes(type);
           const isVideo = ['video/mp4','video/webm'].includes(type);
           const max = isVideo ? 50*1024*1024 : 10*1024*1024;
-          if ((!isImage && !isVideo) || file.size>max || (isVideo && files.length!==1)) return respond({ok:false,error:'unsupported_media'},400);
+          if ((!isImage && !isVideo) || file.size>max) return respond({ok:false,error:'unsupported_media'},400);
           totalBytes += file.size;
           if (totalBytes > 50*1024*1024) return respond({ok:false,error:'body_too_large'},413);
           const bytes = await file.arrayBuffer();
@@ -1558,7 +1563,9 @@ export default {
             await env.SOCIAL_MEDIA.put(item.key,item.bytes,{httpMetadata:{contentType:item.mime}});
             stored.push(item.key);
           }
-          const id=crypto.randomUUID(), postType=media.length ? (media[0].type==='video'?'video':'image') : 'text';
+          const id=crypto.randomUUID();
+          const kinds=new Set(media.map(item=>item.type));
+          const postType=media.length ? (kinds.size>1 ? 'mixed' : (kinds.has('video') ? 'video' : 'image')) : 'text';
           const statements=[
             env.DB.prepare("INSERT INTO profiles (id,user_id,display_name) VALUES (?,?,'کاربر نجات بده') ON CONFLICT(user_id) DO NOTHING").bind(crypto.randomUUID(),user.id),
             env.DB.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published) VALUES (?,?,?,?,?,1)").bind(id,user.id,content||null,postType,visibility),

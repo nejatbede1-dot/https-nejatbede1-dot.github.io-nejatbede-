@@ -317,6 +317,91 @@ check(r.status === 404 && r.json?.error === 'profile_not_found', 'an unknown pro
 r = await req('PATCH', '/api/social/profiles/%E0%A4%A', { display_name: 'کاربر تنظیمات', bio: '', website: '', is_private: false }, auth);
 check(r.status === 400 && r.json?.error === 'invalid_profile_target', 'a malformed profile id must be refused');
 
+// --- a carousel post may carry up to 20 media items ----------------------
+const mediaStore = new Map();
+const mediaEnv = {
+  ...env,
+  SOCIAL_MEDIA: {
+    async put(key, bytes) { mediaStore.set(key, bytes.byteLength ?? bytes.length); },
+    async delete(key) { mediaStore.delete(key); },
+    async get() { return null; }
+  }
+};
+function png(name) {
+  return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])], name, { type: 'image/png' });
+}
+function mp4(name) {
+  return new File([new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])], name, { type: 'video/mp4' });
+}
+async function postFiles(files, content = 'پست رسانه‌ای تنظیمات', targetEnv = mediaEnv) {
+  const form = new FormData();
+  form.append('content', content);
+  form.append('visibility', 'public');
+  for (const file of files) form.append('media', file, file.name);
+  const response = await worker.fetch(new Request('https://example.com/api/social/posts', { method: 'POST', headers: { ...auth }, body: form }), targetEnv);
+  const text = await response.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  return { status: response.status, json };
+}
+
+let mediaRun = await postFiles(Array.from({ length: 20 }, (_, index) => png(`photo-${index}.png`)));
+check(mediaRun.status === 201, 'a post with 20 photos must be accepted');
+check(mediaRun.json?.post?.media?.length === 20, 'all 20 media items must be stored on the post');
+const twentyId = mediaRun.json.post.id;
+check(db.prepare('SELECT COUNT(*) AS n FROM post_media WHERE post_id = ?').get(twentyId).n === 20, 'the carousel must persist 20 post_media rows');
+check(db.prepare('SELECT COUNT(DISTINCT sort_order) AS n FROM post_media WHERE post_id = ?').get(twentyId).n === 20, 'every carousel item must keep its own sort order');
+check(db.prepare('SELECT post_type FROM posts WHERE id = ?').get(twentyId).post_type === 'image', 'an all-photo carousel must be typed image');
+check(mediaStore.size === 20, 'each carousel item must be written to the media bucket once');
+
+mediaRun = await postFiles(Array.from({ length: 21 }, (_, index) => png(`overflow-${index}.png`)));
+check(mediaRun.status === 400 && mediaRun.json?.error === 'too_many_media', 'a post with 21 media items must be refused');
+check(mediaRun.json?.limit === 20, 'the refusal must publish the 20 item limit');
+check(mediaStore.size === 20, 'a refused upload must not leave objects in the media bucket');
+
+mediaRun = await postFiles([...Array.from({ length: 19 }, (_, index) => png(`mixed-${index}.png`)), mp4('clip.mp4')]);
+check(mediaRun.status === 201, 'a carousel may mix photos and one video');
+check(db.prepare('SELECT post_type FROM posts WHERE id = ?').get(mediaRun.json.post.id).post_type === 'mixed', 'a mixed carousel must be typed mixed');
+check(mediaRun.json?.post?.media?.filter((item) => item.media_type === 'video').length === 1, 'the video must keep its media type');
+
+mediaRun = await postFiles([new File([new Uint8Array([0x47, 0x49, 0x46, 0x38])], 'x.gif', { type: 'image/gif' })]);
+check(mediaRun.status === 400 && mediaRun.json?.error === 'unsupported_media', 'an unsupported media type must still be refused');
+
+const workerLimit = Number(read('live-v211/index.js').match(/const SOCIAL_MAX_MEDIA_ITEMS = (\d+);/)?.[1]);
+check(workerLimit === 20, 'the worker limit must be 20');
+const pageLimit = Number(read('live-v211/index.html').match(/var SOCIAL_MAX_MEDIA_ITEMS=(\d+);/)?.[1]);
+check(pageLimit === workerLimit, 'the picker limit must match the worker limit');
+check(read('live-v211/index.html').includes('data-max-items'), 'the picker must advertise the limit to the page');
+check(!read('live-v211/index.html').includes('files.length>4'), 'no four item check may be left in the page');
+check(/حداکثر ۲۰ مورد/.test(read('live-v211/index.html')), 'the composer label must state the 20 item limit');
+
+// --- listings are horizontal snap rails on small screens ------------------
+const markup = read('live-v211/index.html');
+check(/scroll-snap-type:x mandatory/.test(markup), 'the rails must snap horizontally');
+check(/scroll-snap-align:start/.test(markup), 'every rail card must snap to the start edge');
+check(/scroll-snap-stop:always/.test(markup), 'a swipe must stop on the next card instead of skipping');
+for (const id of ['customerList', 'publicDiscountsList', 'onlineShopsList', 'classifiedFeed', 'socialFeed', 'sellerList', 'shopProfilePackages']) {
+  check(new RegExp(`id="${id}"[^>]*data-rail`).test(markup), `#${id} must be a rail track`);
+}
+check(/id="socialFeed"[^>]*hrail--full/.test(markup), 'the feed must show one post per screen');
+check(/\.hrail--full\{gap:0;padding:2px 0 10px\}/.test(markup), 'the feed rail must be full-bleed so a card matches the viewport');
+check(markup.includes("if(track.classList.contains('hrail--full'))track.before(nav);"), 'the feed pager must sit above the card so it stays visible');
+check(markup.includes("nav.setAttribute('data-rail-nav'"), 'the pager must be findable by rail id');
+check((markup.match(/hrail--full/g) || []).length >= 2 && !/id="(customerList|classifiedFeed)"[^>]*hrail--full/.test(markup), 'only the feed may take a full screen per card');
+check(/@media\(min-width:900px\)\{\s*\.hrail:not\(\.hrail--full\)\{display:grid/.test(markup), 'cards must return to a grid above 900px');
+check(/@media\(max-width:520px\)\{\.hrail:not\(\.hrail--full\)>\*\{flex-basis:88%/.test(markup), 'a phone must show one card with a peek of the next');
+check(/prefers-reduced-motion:reduce\)\{\.hrail\{scroll-behavior:auto/.test(markup), 'reduced motion must drop smooth scrolling');
+check(markup.includes("event.key==='ArrowRight'") && markup.includes("event.key==='ArrowLeft'"), 'arrow keys must step the rail');
+check(markup.includes('PageDown') && markup.includes("event.key==='Home'"), 'page and home/end keys must step the rail');
+check(/INPUT\|TEXTAREA\|SELECT\|BUTTON\|A/.test(markup), 'the rail must not steal arrow keys from inputs and buttons');
+check(markup.includes("event.pointerType==='touch'"), 'mouse drag must leave touch scrolling to the browser');
+check(markup.includes('setPointerCapture'), 'mouse drag must keep tracking outside the track');
+check(markup.includes('MutationObserver'), 'rails filled by a render must be wired on the fly');
+check(/if\(hrailWired\.has\(track\)\)hrailStatus\(track\)/.test(markup), 'a re-rendered rail must refresh its counter');
+check(markup.includes("aria-roledescription','carousel'"), 'the rail must announce itself as a carousel');
+check(markup.includes('decoding="async"'), 'rail images must decode off the main thread');
+check(!/swiper|embla|keen-slider|splide/i.test(read('package.json')), 'no carousel library may be added');
+
 // --- the social tab opens the in-app feed, not a page that never existed --
 r = await req('GET', '/social/');
 check(r.status === 308 && r.headers.get('Location') === '/#social', 'the legacy /social/ path must redirect to the feed tab');

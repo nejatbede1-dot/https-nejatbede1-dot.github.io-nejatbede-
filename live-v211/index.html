@@ -478,6 +478,46 @@ html[data-theme="dark"] .theme-option.active{background:var(--n-accent-soft);col
 html[data-theme="dark"] .settings-row{background:transparent;color:var(--n-text)}
 html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n-text);border:1px solid var(--n-border)}
 @media(max-width:520px){.settings-row{padding:12px}.settings-profile{flex-wrap:wrap}.theme-option{min-width:88px}}
+/* ---- Horizontal snap rails ------------------------------------------------
+   Every listing is a scroll-snap track, so the browser moves the cards itself
+   (touch swipe, trackpad, shift-wheel). The script below only adds what CSS
+   cannot: arrow keys, mouse drag and the "۳/۷" counter. No library involved. */
+.hrail{
+  display:flex;flex-wrap:nowrap;align-items:stretch;
+  gap:15px;padding:2px 2px 10px;
+  overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;
+  scroll-behavior:smooth;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  cursor:grab;
+  scrollbar-width:thin;scrollbar-color:var(--border,#cbd5d1) transparent;
+}
+.hrail>*{flex:0 0 clamp(240px,31%,320px);min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.hrail>.notice,.hrail>.empty{flex:0 0 100%;scroll-snap-align:start}
+.hrail:focus-visible{outline:2px solid var(--accent,#2f7d4f);outline-offset:3px;border-radius:16px}
+.hrail.is-dragging{scroll-behavior:auto;scroll-snap-type:none;cursor:grabbing}
+.hrail::-webkit-scrollbar{height:8px}
+.hrail::-webkit-scrollbar-thumb{background:var(--border,#cbd5d1);border-radius:99px}
+/* One card per screen: the reel-style social feed. */
+/* Full-bleed: no inline padding, so a card is exactly one viewport wide. */
+.hrail--full{gap:0;padding:2px 0 10px}
+.hrail--full>*{flex:0 0 100%;min-height:calc(100dvh - 240px);margin:0!important;display:flex;flex-direction:column;justify-content:flex-start;gap:8px}
+.hrail-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.hrail-count{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted,#64766f)}
+.hrail-nav .hrail-buttons{display:flex;gap:8px}
+.hrail-nav button[disabled]{opacity:.45;cursor:default}
+/* Above 900px the same cards are a grid again: a rail there hides most of the
+   catalogue behind a scrollbar and makes prices harder to compare. The feed is
+   the exception and keeps one card per screen at every width. */
+@media(min-width:900px){
+  .hrail:not(.hrail--full){display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;scroll-snap-type:none;scroll-behavior:auto;padding:0;cursor:auto}
+  .hrail:not(.hrail--full)>*{flex:none;scroll-snap-align:none}
+  .hrail:not(.hrail--full)+.hrail-nav{display:none}
+}
+@media(max-width:520px){.hrail:not(.hrail--full)>*{flex-basis:88%}}
+@media(prefers-reduced-motion:reduce){.hrail{scroll-behavior:auto}}
+
 </style>
 </head>
 <body>
@@ -832,19 +872,19 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
     <div id="shopProfileReviews" class="shop-profile-list"></div>
     <div id="shopProfileReviewForm" class="card" style="margin-top:12px;display:none"></div>
     <h3 style="margin-top:18px">📦 بسته‌های نجات این فروشگاه</h3>
-    <div id="shopProfilePackages" class="shop-profile-list"></div>
+    <div id="shopProfilePackages" class="shop-profile-list hrail" data-rail data-rail-label="بسته‌های این فروشگاه"></div>
   </div>
 </section>
 
 <section id="onlineShops" class="section hidden">
 <div class="hero"><h2>🏬 آنلاین‌شاپ‌های نجات بده</h2><div class="muted">فروشگاه‌های فعال و کالاهای موجود را از بازارگاه پیدا کن.</div></div>
 <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="onlineShopSearch" placeholder="جستجوی نام فروشگاه یا شهر" oninput="renderOnlineShops()" style="flex:1;min-width:180px"><button class="btn secondary" onclick="loadOnlineShops()">🔄 تازه‌سازی</button></div></div>
-<div id="onlineShopsList" class="grid"><div class="notice">برای دریافت فهرست فروشگاه‌ها آماده است.</div></div>
+<div id="onlineShopsList" class="grid hrail" data-rail data-rail-label="فروشگاه‌های آنلاین"><div class="notice">برای دریافت فهرست فروشگاه‌ها آماده است.</div></div>
 </section>
 <section id="discounts" class="section hidden">
 <div class="hero"><h2>🏷️ تخفیفات و قیمت نجات بده</h2><div class="muted">کمپین‌های فعال فروشندگان با قیمت محاسبه‌شده در سرور.</div></div>
 <div class="card"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="muted">فقط تخفیف‌های فعال و کالاهای موجود نمایش داده می‌شوند.</span><button class="btn secondary" onclick="loadPublicDiscounts()">🔄 تازه‌سازی تخفیف‌ها</button></div></div>
-<div id="publicDiscountsList" class="grid"><div class="notice">برای دریافت تخفیف‌های فعال آماده است.</div></div>
+<div id="publicDiscountsList" class="grid hrail" data-rail data-rail-label="تخفیف‌های فعال"><div class="notice">برای دریافت تخفیف‌های فعال آماده است.</div></div>
 </section>
 
 <section id="customer">
@@ -893,7 +933,7 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 </div>
 <div class="card"><div class="search"><input id="search" placeholder="جستجوی غذا، فروشگاه یا دسته‌بندی..." oninput="renderCustomer()"><button class="btn secondary" onclick="clearCustomerSearch()">پاک کردن</button></div><div class="customer-tools"><select id="customerSort" onchange="renderCustomer()"><option value="newest">جدیدترین بسته‌ها</option><option value="discount">بیشترین تخفیف</option><option value="priceLow">ارزان‌ترین قیمت</option><option value="priceHigh">گران‌ترین قیمت</option><option value="stock">بیشترین موجودی</option></select><label style="display:flex;align-items:center;gap:7px;margin:0"><input id="availableOnly" type="checkbox" checked onchange="renderCustomer()"> فقط بسته‌های موجود</label><div id="customerResultCount" class="result-count"></div></div></div>
 <div id="onlineShopFilterNotice" class="notice hidden"></div>
-<div id="customerList" class="grid"></div>
+<div id="customerList" class="grid hrail" data-rail data-rail-label="بسته‌های نجات"></div>
 <div class="card"><h3>🛒 سبد رزرو</h3><div id="cart"></div></div>
 </section>
 
@@ -1269,12 +1309,12 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <section id="social" class="hidden">
 <div class="hero"><h2>🌐 شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
-<div class="card"><h3>📰 فید</h3><div id="socialFeed" class="social-feed"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()">🔄 تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')">🔗 پیوند مستقیم این صفحه</a></div></div>
+<div class="card"><h3>📰 فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()">🔄 تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')">🔗 پیوند مستقیم این صفحه</a></div></div>
 <div class="card hidden" id="socialGuestNote"><h3>👋 حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')">🔐 ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')">⚙️ تنظیمات حساب</button></div></div>
 <div class="card" id="socialComposerCard"><h3>✍️ پست تازه</h3><div class="formgrid">
 <div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
 <div><label for="socialPostVisibility">نمایش برای</label><select id="socialPostVisibility"><option value="public">همه</option><option value="followers">دنبال‌کننده‌ها</option><option value="private">خصوصی</option></select></div>
-<div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۴ عکس یا یک ویدئو)</label><input id="socialPostMedia" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></div>
+<div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۲۰ مورد، ترکیب هر دو آزاد)</label><input id="socialPostMedia" type="file" multiple data-max-items="20" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onchange="updateSocialMediaCount()"><div id="socialMediaCount" class="muted" style="font-size:12px" role="status" aria-live="polite">۰ از ۲۰ مورد انتخاب شده</div></div>
 <div class="full"><button class="btn primary" type="button" onclick="createSocialPost()">انتشار پست</button></div>
 </div></div>
 <div class="card" id="socialProfileCard"><h3>👤 پروفایل من</h3><div class="formgrid">
@@ -1301,7 +1341,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div><label><input id="classifiedNegotiable" type="checkbox" style="width:auto"> قیمت قابل مذاکره</label><label><input id="classifiedContactVisible" type="checkbox" style="width:auto"> نمایش عمومی شماره تماس</label></div>
 <div class="full"><button class="btn primary" onclick="createClassifiedAd()">ثبت آگهی</button><div id="classifiedStatus" class="muted"></div></div>
 </div></div>
-<div class="card"><div class="row"><h3>🔎 آگهی‌ها</h3><button class="btn secondary" onclick="loadClassifiedAds()">به‌روزرسانی</button></div><div class="row"><input id="classifiedSearch" placeholder="جست‌وجو در عنوان و توضیحات"><input id="classifiedFilterLocation" placeholder="شهر یا محدوده"></div><div id="classifiedFeed"><div class="empty">برای مشاهده آگهی‌ها، به‌روزرسانی را بزنید.</div></div></div>
+<div class="card"><div class="row"><h3>🔎 آگهی‌ها</h3><button class="btn secondary" onclick="loadClassifiedAds()">به‌روزرسانی</button></div><div class="row"><input id="classifiedSearch" placeholder="جست‌وجو در عنوان و توضیحات"><input id="classifiedFilterLocation" placeholder="شهر یا محدوده"></div><div id="classifiedFeed" class="hrail" data-rail data-rail-label="آگهی‌ها"><div class="empty">برای مشاهده آگهی‌ها، به‌روزرسانی را بزنید.</div></div></div>
 </section>
 
 <section id="seller" class="hidden">
@@ -1332,7 +1372,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 </div>
 <div class="card"><h3>📊 خلاصه فروشگاه</h3><div class="stats"><div class="stat">بسته‌های فعال<strong id="active">0</strong></div><div class="stat">فروخته‌شده<strong id="sold">0</strong></div><div class="stat">درآمد<strong id="income">0</strong></div><div class="stat">غذای نجات‌یافته<strong id="rescued">0</strong></div></div></div>
 <div class="card"><h3>📋 سفارش‌های فروشگاه من</h3><div class="muted" style="margin-bottom:10px">فقط سفارش‌هایی نمایش داده می‌شوند که حداقل یک بسته از فروشگاه شما داشته باشند.</div><div id="sellerOrdersList"></div></div>
-<div class="card"><h3>📦 بسته‌های من</h3><div id="sellerList"></div></div>
+<div class="card"><h3>📦 بسته‌های من</h3><div id="sellerList" class="hrail" data-rail data-rail-label="بسته‌های فروشگاه من"></div></div>
 </section>
 <div class="site-footer">♻️ «نجات بده»؛ کمک به کاهش دورریز و خرید اقتصادی‌تر <br><span>سامانه نجات بده · پرداخت آنلاین پس از اتصال درگاه رسمی فعال می‌شود.</span></div>
 </div>
@@ -4191,18 +4231,161 @@ async function loadSocialFeed(){
  try{
   const d=await apiJson('/api/social/feed?limit=30'),posts=Array.isArray(d.posts)?d.posts:[];
   if(!posts.length){box.innerHTML='<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';return;}
-  box.innerHTML=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">❤️ '+Number(p.like_count||0)+' · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button></div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
+  box.innerHTML=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">❤️ '+Number(p.like_count||0)+' · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button></div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
  }catch(e){box.innerHTML='<div class="notice">دریافت فید ناموفق بود: '+esc(e.message)+'</div>';}
+}
+/* ---- Horizontal rails ---------------------------------------------------
+   scroll-snap moves the cards; this wires the parts CSS cannot: arrow keys,
+   mouse drag and the "۳/۷" counter. Rails are re-rendered by innerHTML all
+   over the page, so wiring is per element and idempotent, and a
+   MutationObserver picks up rails that a render just filled in. */
+var HRAIL_SELECTOR='[data-rail]';
+var hrailWired=new WeakSet();
+function hrailItems(track){
+ return Array.prototype.filter.call(track.children,function(el){return el.nodeType===1&&!el.classList.contains('hrail-nav');});
+}
+/* The page is RTL, so scrollLeft is zero at the first card and grows negative
+   as later cards come into view. Both helpers therefore work from card edges
+   instead of scroll offsets, which stays correct in either direction. */
+function hrailIsRtl(track){return getComputedStyle(track).direction==='rtl';}
+function hrailIndex(track){
+ var items=hrailItems(track);
+ if(!items.length)return 0;
+ var rtl=hrailIsRtl(track),rect=track.getBoundingClientRect(),edge=rtl?rect.right:rect.left;
+ var best=0,bestDistance=Infinity;
+ items.forEach(function(item,index){
+  var itemRect=item.getBoundingClientRect(),distance=Math.abs((rtl?itemRect.right:itemRect.left)-edge);
+  if(distance<bestDistance){bestDistance=distance;best=index;}
+ });
+ return best;
+}
+function hrailGo(track,index){
+ var items=hrailItems(track);
+ if(!items.length)return;
+ var target=items[Math.max(0,Math.min(items.length-1,index))];
+ var rtl=hrailIsRtl(track),rect=track.getBoundingClientRect(),targetRect=target.getBoundingClientRect();
+ var delta=rtl?targetRect.right-rect.right:targetRect.left-rect.left;
+ track.scrollBy({left:delta,behavior:'smooth'});
+}
+function hrailNavBar(track){
+ var prev=track.previousElementSibling,next=track.nextElementSibling;
+ if(prev&&prev.classList&&prev.classList.contains('hrail-nav'))return prev;
+ if(next&&next.classList&&next.classList.contains('hrail-nav'))return next;
+ var nav=document.createElement('div');
+ nav.className='hrail-nav';
+ nav.setAttribute('data-rail-nav',track.id||'');
+ nav.innerHTML='<span class="hrail-count" role="status" aria-live="polite"></span><span class="hrail-buttons"><button type="button" class="btn secondary" data-rail-prev aria-label="قبلی">‹</button><button type="button" class="btn secondary" data-rail-next aria-label="بعدی">›</button></span>';
+ nav.querySelector('[data-rail-prev]').addEventListener('click',function(){hrailGo(track,hrailIndex(track)-1);});
+ nav.querySelector('[data-rail-next]').addEventListener('click',function(){hrailGo(track,hrailIndex(track)+1);});
+ /* A card that fills the screen would push a trailing pager below the fold, so
+    the feed gets its counter above the track. */
+ if(track.classList.contains('hrail--full'))track.before(nav);
+ else track.after(nav);
+ return nav;
+}
+function hrailStatus(track){
+ var nav=hrailNavBar(track),count=hrailItems(track).length,index=hrailIndex(track);
+ var label=nav.querySelector('.hrail-count');
+ if(label)label.textContent=toPersianDigitsV213(index+1)+'/'+toPersianDigitsV213(count);
+ var prev=nav.querySelector('[data-rail-prev]'),next=nav.querySelector('[data-rail-next]');
+ if(prev)prev.disabled=index<=0;
+ if(next)next.disabled=index>=count-1;
+}
+function hrailKeydown(track,event){
+ var tag=event.target&&event.target.tagName;
+ if(event.target&&(event.target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(tag)))return;
+ var forward=event.key==='ArrowRight'||event.key==='PageDown',back=event.key==='ArrowLeft'||event.key==='PageUp';
+ if(forward||back){event.preventDefault();hrailGo(track,hrailIndex(track)+(forward?1:-1));}
+ else if(event.key==='Home'){event.preventDefault();hrailGo(track,0);}
+ else if(event.key==='End'){event.preventDefault();hrailGo(track,1e6);}
+}
+function hrailPointer(track){
+ // Touch is left to the browser: a synthetic drag on top of native scrolling
+ // fights the compositor. Only mouse pointers are dragged here.
+ var startX=0,startLeft=0,moved=0,dragging=false,pointerId=null;
+ track.addEventListener('pointerdown',function(event){
+  if(event.pointerType==='touch'||event.button!==0)return;
+  dragging=true;moved=0;startX=event.clientX;startLeft=track.scrollLeft;pointerId=event.pointerId;
+  track.classList.add('is-dragging');
+  try{track.setPointerCapture(pointerId);}catch(e){}
+ },{passive:true});
+ track.addEventListener('pointermove',function(event){
+  if(!dragging||event.pointerId!==pointerId)return;
+  var dx=event.clientX-startX;
+  moved=Math.max(moved,Math.abs(dx));
+  if(moved>4)track.scrollLeft=startLeft-dx;
+ },{passive:true});
+ function finish(event){
+  if(!dragging||(pointerId!==null&&event.pointerId!==pointerId))return;
+  dragging=false;
+  track.classList.remove('is-dragging');
+  try{track.releasePointerCapture(pointerId);}catch(e){}
+  pointerId=null;
+  if(moved>4)hrailGo(track,hrailIndex(track));
+ }
+ track.addEventListener('pointerup',finish,{passive:true});
+ track.addEventListener('pointercancel',finish,{passive:true});
+ // A drag that started on a card must not also open the card.
+ track.addEventListener('click',function(event){
+  if(moved>4){event.preventDefault();event.stopPropagation();moved=0;}
+ },true);
+}
+function wireHRail(track){
+ if(!track||hrailWired.has(track))return;
+ hrailWired.add(track);
+ if(!track.hasAttribute('tabindex'))track.tabIndex=0;
+ if(!track.hasAttribute('role'))track.setAttribute('role','region');
+ track.setAttribute('aria-roledescription','carousel');
+ if(!track.hasAttribute('aria-label'))track.setAttribute('aria-label',track.getAttribute('data-rail-label')||'کاروسل');
+ hrailNavBar(track);
+ track.addEventListener('keydown',function(event){hrailKeydown(track,event);});
+ var settle=null;
+ track.addEventListener('scroll',function(){
+  clearTimeout(settle);
+  settle=setTimeout(function(){hrailStatus(track);},90);
+ },{passive:true});
+ hrailPointer(track);
+ hrailStatus(track);
+}
+function upgradeHRails(root){
+ /* A render may replace the children of an already wired track, so refresh the
+    counter and the pager instead of skipping it. */
+ (root||document).querySelectorAll(HRAIL_SELECTOR).forEach(function(track){
+  if(hrailWired.has(track))hrailStatus(track);
+  else wireHRail(track);
+ });
+}
+document.addEventListener('DOMContentLoaded',function(){
+ upgradeHRails(document);
+ if(typeof MutationObserver!=='function')return;
+ var queued=false;
+ new MutationObserver(function(){
+  if(queued)return;
+  queued=true;
+  setTimeout(function(){queued=false;upgradeHRails(document);},80);
+ }).observe(document.body,{childList:true,subtree:true});
+});
+// Matches SOCIAL_MAX_MEDIA_ITEMS in live-v211/index.js; the server is the
+// authority, this only keeps the picker from sending an upload it will refuse.
+var SOCIAL_MAX_MEDIA_ITEMS=20;
+function toPersianDigitsV213(value){return String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);}
+function updateSocialMediaCount(){
+ const picker=document.getElementById('socialPostMedia'),label=document.getElementById('socialMediaCount');
+ if(!picker||!label)return;
+ const picked=(picker.files||[]).length;
+ label.textContent=toPersianDigitsV213(picked)+' از '+toPersianDigitsV213(SOCIAL_MAX_MEDIA_ITEMS)+' مورد انتخاب شده';
+ label.style.color=picked>SOCIAL_MAX_MEDIA_ITEMS?'var(--danger,#b91c1c)':(picked===SOCIAL_MAX_MEDIA_ITEMS?'var(--accent)':'');
+ label.setAttribute('data-over-limit',picked>SOCIAL_MAX_MEDIA_ITEMS?'1':'0');
 }
 async function createSocialPost(){
  const content=document.getElementById('socialPostContent').value.trim(),visibility=document.getElementById('socialPostVisibility').value;
  const picker=document.getElementById('socialPostMedia'),files=Array.from(picker.files||[]);
  if(!content&&!files.length){toast('متن یا فایل رسانه‌ای انتخاب کنید.');return}
- if(files.length>4||(files.some(f=>f.type.startsWith('video/'))&&files.length!==1)){toast('حداکثر ۴ عکس یا فقط یک ویدئو انتخاب کنید.');return}
+ if(files.length>SOCIAL_MAX_MEDIA_ITEMS){toast('حداکثر '+toPersianDigitsV213(SOCIAL_MAX_MEDIA_ITEMS)+' فایل رسانه‌ای می‌توانید در یک پست بگذارید.');return}
  try{
   if(files.length){const form=new FormData();form.append('content',content);form.append('visibility',visibility);files.forEach(file=>form.append('media',file));await apiForm('/api/social/posts',form);}
   else await apiJson('/api/social/posts',{method:'POST',body:JSON.stringify({content,visibility})});
-  document.getElementById('socialPostContent').value='';picker.value='';toast('پست منتشر شد.');await loadSocialFeed();
+  document.getElementById('socialPostContent').value='';picker.value='';updateSocialMediaCount();toast('پست منتشر شد.');await loadSocialFeed();
  }catch(e){toast('انتشار پست انجام نشد: '+e.message);}
 }
 async function toggleSocialLike(id,liked){
@@ -4257,7 +4440,7 @@ async function loadClassifiedAds(){
   const params=new URLSearchParams({limit:'30',q,location});
   const d=await apiJson('/api/classifieds?'+params.toString()),ads=Array.isArray(d.ads)?d.ads:[];
   if(!ads.length){box.innerHTML='<div class="empty">آگهی فعالی پیدا نشد.</div>';return;}
-  box.innerHTML=ads.map(a=>'<article class="product" style="margin:10px 0">'+(a.image_urls&&a.image_urls[0]?'<img src="'+esc(a.image_urls[0])+'" alt="" loading="lazy" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:12px">':'')+'<div class="row"><b>'+esc(a.title)+'</b><span class="pill">'+esc(a.category)+'</span></div><p style="white-space:pre-wrap">'+esc(a.description)+'</p><div class="muted">📍 '+esc(a.location)+' · '+(a.price===null?'قیمت توافقی':money(a.price)+' تومان')+(Number(a.is_negotiable)?' · قابل مذاکره':'')+'</div>'+(a.contact_phone?'<div>☎️ '+esc(a.contact_phone)+'</div>':'')+'<small class="muted">'+esc(a.created_at||'')+'</small></article>').join('');
+  box.innerHTML=ads.map(a=>'<article class="product" style="margin:10px 0">'+(a.image_urls&&a.image_urls[0]?'<img src="'+esc(a.image_urls[0])+'" alt="" loading="lazy" decoding="async" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:12px">':'')+'<div class="row"><b>'+esc(a.title)+'</b><span class="pill">'+esc(a.category)+'</span></div><p style="white-space:pre-wrap">'+esc(a.description)+'</p><div class="muted">📍 '+esc(a.location)+' · '+(a.price===null?'قیمت توافقی':money(a.price)+' تومان')+(Number(a.is_negotiable)?' · قابل مذاکره':'')+'</div>'+(a.contact_phone?'<div>☎️ '+esc(a.contact_phone)+'</div>':'')+'<small class="muted">'+esc(a.created_at||'')+'</small></article>').join('');
  }catch(e){box.innerHTML='<div class="notice">دریافت آگهی‌ها ناموفق بود: '+esc(e.message)+'</div>';}
 }
 async function createClassifiedAd(){

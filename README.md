@@ -47,6 +47,12 @@ v213 is based directly on v212. No earlier versions are being rebuilt.
   community-rules, support-hours) and is idempotent on the new `posts.seed_key`
   (migrations `0006`/`0007`), so re-running it heals a deleted or edited post
   instead of duplicating it. `test.seed.mjs` proves that against real SQLite.
+- Listings are horizontal scroll-snap rails below 900px (one post per screen in the
+  feed, with a `۱/۷` pager) and a three-column grid above it. Swipe, mouse drag,
+  arrow keys and Home/End all step one card; no carousel library is used.
+- A post carries up to 20 media items (photos, videos, or a mix), matching Instagram's
+  carousel limit; the endpoint answers `too_many_media` with `limit: 20` above that and
+  the composer counts the selection. The 50 MB total upload cap is unchanged.
 - The social feed lives in the app at `#social`; the old `/social/` links now get a
   308 redirect to `/#social` instead of a `not_found` JSON body, and the tab itself
   renders the feed, composer, profile and follow requests.
