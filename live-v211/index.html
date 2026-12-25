@@ -922,9 +922,11 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
     <button class="ai-btn" onclick="refreshManagerAlertsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> بررسی هشدارها</button>
     <button class="ai-btn" onclick="markAllManagerAlertsReadV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> خواندن همه</button>
     <button class="ai-btn" onclick="clearReadManagerAlertsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک کردن خوانده‌شده‌ها</button>
+    <button class="ai-btn" type="button" onclick="sendManagerAlertsToWhatsAppV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg> ارسال به واتساپ</button>
   </div>
+  <p class="ai-alert-note" id="managerAlertWhatsAppNote" role="status" aria-live="polite"></p>
   <div class="notice" style="margin-top:12px">
-    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-smartphone"/></svg> <b>ارسال واقعی SMS/واتساپ/ایمیل</b> در مرحله اتصال سرور فعال می‌شود. این نسخه فقط صف هشدار خصوصی را آماده می‌کند و وانمود نمی‌کند که پیام واقعی ارسال شده است.
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-smartphone"/></svg> <b>ارسال خودکار واتساپ</b> به اعتبارنامهٔ سرور (Meta/Twilio) نیاز دارد و هنوز وصل نیست. تا آن زمان دکمهٔ «ارسال به واتساپ» هشدارها را آماده در واتساپ باز می‌کند و یک ضربه می‌فرستد. این نسخه بیشتر از این، صف هشدار خصوصی را آماده می‌کند و وانمود نمی‌کند که پیام واقعی ارسال شده است.
   </div>
 </div>
 
@@ -3125,6 +3127,48 @@ function refreshManagerAlertsV1() {
   if (typeof window.refreshAdminDashboardV1 === 'function') window.refreshAdminDashboardV1();
   return state;
 }
+/* Automated WhatsApp delivery needs a provider token the platform does not have
+   yet, so the owner sends from their own WhatsApp in one tap. The number never
+   lives in this file: it is asked from the server, which holds it as a secret. */
+function managerAlertsWhatsAppTextV1(alerts) {
+  var fa = typeof toPersianDigitsV213 === 'function' ? toPersianDigitsV213 : String;
+  var lines = alerts.map(function (alert, index) {
+    var plain = String(alert.message || '').replace(/<[^>]*>/g, ' ')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return fa(index + 1) + '. ' + (alert.severity === 'high' ? 'مهم' : 'اطلاع') + ' — ' + plain;
+  });
+  return ['هشدار «نجات بده»', 'زمان: ' + new Date().toLocaleString('fa-IR'), '', lines.join('\n'), '', 'https://nejatbede.ir/#admin'].join('\n');
+}
+function managerAlertWhatsAppSayV1(text) {
+  var note = document.getElementById('managerAlertWhatsAppNote');
+  if (note) note.textContent = text;
+  return text;
+}
+async function sendManagerAlertsToWhatsAppV1() {
+  var list = readManagerAlertsV1();
+  var unread = list.filter(function (alert) { return !alert.read; });
+  var picked = (unread.length ? unread : list).slice(0, 8);
+  if (!picked.length) return managerAlertWhatsAppSayV1('هنوز هشداری ثبت نشده است؛ چیزی برای فرستادن نیست.');
+  var data;
+  try {
+    var res = await fetch('/api/admin/alert-recipient', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+    if (res.status === 401) return managerAlertWhatsAppSayV1('برای ارسال، با حساب مدیر وارد شوید.');
+    if (res.status === 403) return managerAlertWhatsAppSayV1('ارسال هشدار فقط برای مدیر مجاز است.');
+    if (!res.ok) return managerAlertWhatsAppSayV1('سرور شمارهٔ واتساپ را برنگرداند (کد ' + res.status + ').');
+    data = await res.json();
+  } catch (error) {
+    return managerAlertWhatsAppSayV1('ارتباط با سرور برقرار نشد: ' + (error && error.message ? error.message : 'خطای شبکه'));
+  }
+  if (!data || !data.configured || !data.wa_number) {
+    return managerAlertWhatsAppSayV1('شمارهٔ واتساپ روی سرور تنظیم نشده است (ALERT_WHATSAPP_TO).');
+  }
+  var text = managerAlertsWhatsAppTextV1(picked);
+  window.open('https://wa.me/' + data.wa_number + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  return managerAlertWhatsAppSayV1('واتساپ با ' + (data.name || 'شمارهٔ مدیر') + ' باز شد؛ ' + (typeof toPersianDigitsV213 === 'function' ? toPersianDigitsV213(picked.length) : picked.length) + ' هشدار آمادهٔ ارسال است.');
+}
+window.sendManagerAlertsToWhatsAppV1 = sendManagerAlertsToWhatsAppV1;
 function markAllManagerAlertsReadV1() {
   writeManagerAlertsV1(readManagerAlertsV1().map(function (alert) { alert.read = true; return alert; }));
   return renderManagerAlertsV1();

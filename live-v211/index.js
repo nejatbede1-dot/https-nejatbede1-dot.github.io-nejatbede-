@@ -108,6 +108,15 @@ const cleanupExpiredSessions = async (env) => {
   await env.DB.prepare('DELETE FROM sessions WHERE expires_at <= CURRENT_TIMESTAMP').run();
 };
 
+// wa.me wants country-coded digits only: a local 09… number becomes 989…, and
+// anything that cannot be a phone number returns '' so callers can hide the
+// feature instead of opening a broken link.
+const whatsappTargetDigits = (value) => {
+  const digits = String(value || '').replace(/\D/g, '');
+  const normalised = digits.startsWith('0') ? '98' + digits.slice(1) : digits;
+  return /^\d{10,15}$/.test(normalised) ? normalised : '';
+};
+
 const getSessionUser = async (request, env) => {
   const token = authTokenFromRequest(request);
   if (!token || !env.DB || typeof env.DB.prepare !== 'function') return null;
@@ -1046,6 +1055,25 @@ export default {
         const items = rows.results || [];
         return respond({ ok: true, items, pagination: { limit, event: normalizedEvent || null, session_id: sessionId || null, since: since || null, until: until || null, has_more: Boolean(nextCursor || nextOffset !== null), cursor: rawCursor || null, next_cursor: nextCursor, offset: rawOffset === null || rawOffset === '' ? 0 : Number(rawOffset), next_offset: nextOffset } });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    // The owner's WhatsApp number is a Worker secret, never a file in the public
+    // repository, so the alert button has to ask the server who to message.
+    if (url.pathname === '/api/admin/alert-recipient' && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, 'GET, OPTIONS', 'Content-Type, Authorization', requestId);
+    }
+
+    if (url.pathname === '/api/admin/alert-recipient') {
+      if (request.method !== 'GET') return methodNotAllowed('GET, OPTIONS');
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      const noStore = { 'Cache-Control': 'no-store' };
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401, noStore);
+      if (user.role !== 'admin') return respond({ ok: false, error: 'forbidden' }, 403, noStore);
+      const name = String(env.ALERT_OWNER_NAME || '').trim();
+      const digits = whatsappTargetDigits(env.ALERT_WHATSAPP_TO);
+      if (!digits) return respond({ ok: true, configured: false, name }, 200, noStore);
+      return respond({ ok: true, configured: true, name, wa_number: digits }, 200, noStore);
     }
 
     if (url.pathname === '/api/admin/orders' && request.method === 'OPTIONS') {
