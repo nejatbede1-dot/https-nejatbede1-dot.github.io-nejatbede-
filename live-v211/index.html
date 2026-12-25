@@ -18,6 +18,11 @@
 
 <style>
 *{box-sizing:border-box}
+.ic{width:1em;height:1em;display:inline-block;vertical-align:-.145em;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-sprite{display:none}
+/* Headings carry a lot of text, so their icon steps back instead of
+   floating at full size next to a wrapped line. */
+h2 .ic,h3 .ic,h4 .ic{width:.85em;height:.85em;opacity:.8;vertical-align:-.06em}
 /* A sideways drag on the page body is Chrome's history swipe, and it was
    throwing people out of the site instead of turning a page. */
 html{overscroll-behavior-x:none}
@@ -76,7 +81,7 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .brand-mark .leaf{width:38px;height:38px;border-radius:13px;background:#fff;color:#176b3a;display:grid;place-items:center;flex:0 0 auto;box-shadow:0 3px 10px #0002}
 .brand-mark .leaf svg{width:26px;height:26px;display:block}
 .hero-home{position:relative;overflow:hidden;background:linear-gradient(135deg,#d8f3e2 0%,#fff 62%,#eef9f1 100%);border:1px solid #d7eadc}
-.hero-home:after{content:'🌱';position:absolute;left:22px;bottom:-18px;font-size:90px;opacity:.11;transform:rotate(-12deg)}
+.hero-home:after{content:'<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sprout"/></svg>';position:absolute;left:22px;bottom:-18px;font-size:90px;opacity:.11;transform:rotate(-12deg)}
 .hero-kicker{display:inline-block;background:#176b3a;color:#fff;padding:6px 11px;border-radius:999px;font-size:12px;margin-bottom:10px}
 .hero-home h2{max-width:720px;font-size:31px}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
@@ -128,7 +133,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .ai-issue-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .ai-mini{border:1px solid #d5dfd8;background:#f7faf8;border-radius:9px;padding:6px 9px;cursor:pointer;font:inherit}
 
-
 /* Private manager alerts - v99 */
 .ai-manager-alert{border:1px solid #f0c36a;background:#fffaf0;border-radius:16px;padding:16px;margin-top:16px}
 .ai-manager-alert h3{margin-top:0}
@@ -139,7 +143,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .ai-alert-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .ai-alert-note{font-size:12px;line-height:1.9;color:#68766d}
 
-
 /* Site Watchdog - v110 */
 .site-watchdog{border:1px solid #cfe3d5;background:#f7fcf8;border-radius:16px;padding:16px;margin-top:16px}
 .watchdog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
@@ -149,7 +152,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .watchdog-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .watchdog-note{font-size:12px;line-height:1.9;color:#66736b}
 .watchdog-code{font-family:monospace;direction:ltr;text-align:left;background:#f1f4f2;border-radius:8px;padding:8px;display:block;overflow:auto}
-
 
 /* v110 - server watchdog integration */
 .server-watchdog-box{margin-top:14px;padding:16px;border:1px solid #dfe5ef;border-radius:16px;background:#fff}
@@ -171,7 +173,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .server-watchdog-event .event-time{opacity:.65;font-size:11px}
 .server-watchdog-guide{margin-top:12px;padding:12px;border-radius:12px;background:#f7f9fc;line-height:1.8;font-size:13px}
 @media(max-width:620px){.server-watchdog-form{grid-template-columns:1fr}.server-watchdog-actions button{flex:1 1 100%}}
-
 
 <style>
 /* v110 - Backend connection preparation */
@@ -301,7 +302,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .review-report{color:#9a2c2c;font-size:12px;cursor:pointer}
 .review-empty{padding:16px;text-align:center;color:#6d7883;background:#f7f9fb;border-radius:12px}
 
-
 /* ===== Messaging v110 ===== */
 .msg-panel{margin-top:24px;padding:20px;border:1px solid #dbe4ee;border-radius:18px;background:#fff}
 .msg-grid{display:grid;grid-template-columns:280px 1fr;gap:16px;margin-top:15px}
@@ -325,7 +325,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .msg-note{font-size:12px;color:#66717c;line-height:1.8;margin-top:12px}
 @media(max-width:700px){.msg-grid{grid-template-columns:1fr}.msg-chat{min-height:320px}}
 
-
 /* ===== Notifications v110 ===== */
 .notif-panel{margin-top:24px;padding:20px;border:1px solid #dbe4ee;border-radius:18px;background:#fff}
 .notif-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -345,7 +344,6 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 .notif-setting{padding:12px;border:1px solid #e2e8ee;border-radius:11px;background:#f9fbfd}
 .notif-setting label{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .notif-note{font-size:12px;color:#66717c;line-height:1.8;margin-top:12px}
-
 
 /* ===== Access Control & Security v110 ===== */
 .sec-panel{margin-top:24px;padding:20px;border:1px solid #dbe4ee;border-radius:18px;background:#fff}
@@ -553,72 +551,151 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 </style>
 </head>
 <body>
-<header><div class="brand-mark"><div class="leaf"><svg class="brand-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.22 27.21A18.5 18.5 0 1 1 32.68 7.66" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><path d="M37.98 10.46 30.8 11.19 34.56 4.13Z" fill="currentColor"/><path d="M14.5 31.5C15.5 20.5 21 14.8 32.5 13.8 31.5 24.8 26 30.8 14.5 31.5Z" fill="currentColor"/><path d="M14.5 31.5 11.6 34.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 29.1C21 25.8 25.4 21.4 29.4 17.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg></div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="showTab('social')">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
+<!-- Icons: Lucide v1.96.0 (ISC). Inlined once as symbols so every mark
+     inherits the surrounding colour and never depends on emoji fonts. -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><symbol id="i-apple" viewBox="0 0 24 24"><path d="M12 6.528V3a1 1 0 0 1 1-1" /> <path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21" /></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1" /> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /> <path d="M10 12h4" /></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M4.929 4.929 19.07 19.071" /></symbol>
+<symbol id="i-banknote" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2" /> <circle cx="12" cy="12" r="2" /> <path d="M6 12h.01M18 12h.01" /></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" /></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="m11 10 3 3" /> <path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z" /> <path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031" /></symbol>
+<symbol id="i-cake-slice" viewBox="0 0 24 24"><path d="M16 13H3" /> <path d="M16 17H3" /> <path d="m7.2 7.9-3.388 2.5A2 2 0 0 0 3 12.01V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8.654c0-2-2.44-6.026-6.44-8.026a1 1 0 0 0-1.082.057L10.4 5.6" /> <circle cx="9" cy="7" r="2" /></symbol>
+<symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol>
+<symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /></symbol>
+<symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m15 9-6 6" /> <path d="m9 9 6 6" /></symbol>
+<symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2" /> <path d="M14 2v2" /> <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /> <path d="M6 2v2" /></symbol>
+<symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /> <path d="M6 14h2" /></symbol>
+<symbol id="i-croissant" viewBox="0 0 24 24"><path d="M10.2 18H4.774a1.5 1.5 0 0 1-1.352-.97 11 11 0 0 1 .132-6.487" /> <path d="M18 10.2V4.774a1.5 1.5 0 0 0-.97-1.352 11 11 0 0 0-6.486.132" /> <path d="M18 5a4 3 0 0 1 4 3 2 2 0 0 1-2 2 10 10 0 0 0-5.139 1.42" /> <path d="M5 18a3 4 0 0 0 3 4 2 2 0 0 0 2-2 10 10 0 0 1 1.42-5.14" /> <path d="M8.709 2.554a10 10 0 0 0-6.155 6.155 1.5 1.5 0 0 0 .676 1.626l9.807 5.42a2 2 0 0 0 2.718-2.718l-5.42-9.807a1.5 1.5 0 0 0-1.626-.676" /></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /> <path d="M5 21h14" /></symbol>
+<symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5v14a9 3 0 0 0 18 0V5" /> <path d="M3 12a9 3 0 0 0 18 0" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-factory" viewBox="0 0 24 24"><path d="M12 16h.01" /> <path d="M16 16h.01" /> <path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z" /> <path d="M8 16h.01" /></symbol>
+<symbol id="i-flower-2" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" /> <circle cx="12" cy="8" r="2" /> <path d="M12 10v12" /> <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5" /> <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5" /></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9" /> <path d="m18 15 4-4" /> <path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5" /></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" /> <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" /> <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></symbol>
+<symbol id="i-handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3" /> <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /> <path d="m21 3 1 11h-2" /> <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /> <path d="M3 4h8" /></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="m2 21 9.6-9.6" /> <path d="m7.5 15.5 2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19" /> <circle cx="15.5" cy="7.5" r="5.5" /></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" /> <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" /> <path d="m9 15 6-6" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol>
+<symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /> <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" /> <path d="M8 6v8" /></symbol>
+<symbol id="i-milk" viewBox="0 0 24 24"><path d="M8 2h8" /> <path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2" /> <path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0" /></symbol>
+<symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol>
+<symbol id="i-pen-line" viewBox="0 0 24 24"><path d="M13 21h8" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5" /> <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-recycle" viewBox="0 0 24 24"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.79 1.79 0 0 1-.004-1.784L7.196 9.5" /> <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.78 1.78 0 0 0 0-1.775l-1.226-2.12" /> <path d="m14 16-3 3 3 3" /> <path d="M8.293 13.596 7.196 9.5 3.1 10.598" /> <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.78 1.78 0 0 1 1.546.888l3.943 6.843" /> <path d="m13.378 9.633 4.096 1.098 1.097-4.096" /></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol>
+<symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" /> <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" /> <path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" /> <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" /></symbol>
+<symbol id="i-sandwich" viewBox="0 0 24 24"><path d="m2.37 11.223 8.372-6.777a2 2 0 0 1 2.516 0l8.371 6.777" /> <path d="M21 15a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5.25" /> <path d="M3 15a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h9" /> <path d="m6.67 15 6.13 4.6a2 2 0 0 0 2.8-.4l3.15-4.2" /> <rect width="20" height="4" x="2" y="11" rx="1" /></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
+<symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23" /></symbol>
+<symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol>
+<symbol id="i-shopping-cart" viewBox="0 0 24 24"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6" /> <path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" /> <path d="M21 12h1" /> <path d="M18.5 4.5 18 5" /> <path d="M2 12h1" /> <path d="M12 2v1" /> <path d="m4.929 4.929.707.707" /> <path d="M12 12v6" /></symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol>
+<symbol id="i-soup" viewBox="0 0 24 24"><path d="M11.248 3c.273.1.808.53.747 1.36-.05.83-.938 1.2-.989 2.02-.06.78.333 1.24.727 1.62" /> <path d="M16.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.725 1.62" /> <path d="M19.5 12 22 6" /> <path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z" /> <path d="M6.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.735 1.62" /> <path d="M7 21h10" /></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></symbol>
+<symbol id="i-spray-can" viewBox="0 0 24 24"><path d="m12 19 8-3" /> <path d="M14 6h-2" /> <path d="M18 8.172V5a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.172" /> <path d="m20 11-8 3" /> <path d="M20 20a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3z" /> <path d="M4 10h.01" /> <path d="M4 2h.01" /> <path d="M4 6h.01" /> <path d="M8 4h.01" /> <path d="M8 8h.01" /></symbol>
+<symbol id="i-sprout" viewBox="0 0 24 24"><path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" /> <path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" /> <path d="M5 21h14" /></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol>
+<symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M11 2v2" /> <path d="M5 2v2" /> <path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1" /> <path d="M8 15a6 6 0 0 0 12 0v-3" /> <circle cx="20" cy="10" r="2" /></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" /> <path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244" /> <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" /></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /> <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+<symbol id="i-test-tube" viewBox="0 0 24 24"><path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5s-2.5-1.1-2.5-2.5V2" /> <path d="M8.5 2h7" /> <path d="M14.5 16h-5" /></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></symbol>
+<symbol id="i-toolbox" viewBox="0 0 24 24"><path d="M16 12v4" /> <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" /> <path d="M17 6a2 2 0 0 1 1.414.586l3 3A2 2 0 0 1 22 11v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 .586-1.414l3-3A2 2 0 0 1 7 6z" /> <path d="M2 14h20" /> <path d="M8 12v4" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-trending-up" viewBox="0 0 24 24"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol>
+<symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7" /></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+
+<symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14" /> <path d="M5 2h14" /> <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /> <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol>
+
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" /> <rect x="2" y="4" width="20" height="16" rx="2" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M15 18h-5" /> <path d="M18 14h-8" /> <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2" /> <rect width="8" height="4" x="10" y="6" rx="1" /></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M12 17V7" /> <path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol></svg>
+<header><div class="brand-mark"><div class="leaf"><svg class="brand-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.22 27.21A18.5 18.5 0 1 1 32.68 7.66" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><path d="M37.98 10.46 30.8 11.19 34.56 4.13Z" fill="currentColor"/><path d="M14.5 31.5C15.5 20.5 21 14.8 32.5 13.8 31.5 24.8 26 30.8 14.5 31.5Z" fill="currentColor"/><path d="M14.5 31.5 11.6 34.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 29.1C21 25.8 25.4 21.4 29.4 17.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg></div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-cart"/></svg> بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg> تخفیفات</button><button id="socialTab" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-megaphone"/></svg> دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-crown"/></svg> مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg> اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bot"/></svg> دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-handshake"/></svg> ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات</button></div></header>
 
 <div class="deck-bar" id="deckBar"><span class="deck-count" id="deckCount" role="status" aria-live="polite"></span><span class="deck-dots" id="deckDots"></span><span class="deck-nav"><button class="btn secondary" type="button" data-deck-prev aria-label="صفحه قبل">›</button><button class="btn secondary" type="button" data-deck-next aria-label="صفحه بعد">‹</button></span></div>
 <div class="wrap">
 <section id="assistant" class="section hidden">
-<div class="hero"><h2>🤖 دستیار هوشمند «نجات بده»</h2><div class="muted">مرکز بررسی، گزارش خطا و راهنمایی مدیر سایت</div></div>
-<div class="card"><div class="ai-status"><span id="aiDot" class="ai-dot"></span><span id="aiStatusText">آماده بررسی</span></div><p class="ai-permission">🔐 دسترسی دستیار محدود طراحی شده است. در این نسخه، دستیار فقط وضعیت همین صفحه و داده‌های محلی را بررسی می‌کند و بدون اجازه، تغییری در حساب یا اطلاعات سایت انجام نمی‌دهد.</p><button class="ai-btn" onclick="runAssistantCheck()">🔍 بررسی سریع سایت</button></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bot"/></svg> دستیار هوشمند «نجات بده»</h2><div class="muted">مرکز بررسی، گزارش خطا و راهنمایی مدیر سایت</div></div>
+<div class="card"><div class="ai-status"><span id="aiDot" class="ai-dot"></span><span id="aiStatusText">آماده بررسی</span></div><p class="ai-permission"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> دسترسی دستیار محدود طراحی شده است. در این نسخه، دستیار فقط وضعیت همین صفحه و داده‌های محلی را بررسی می‌کند و بدون اجازه، تغییری در حساب یا اطلاعات سایت انجام نمی‌دهد.</p><button class="ai-btn" onclick="runAssistantCheck()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> بررسی سریع سایت</button></div>
 <div class="ai-assistant-grid">
-<div class="ai-card"><h3>🩺 سلامت صفحه</h3><div id="aiPageHealth">هنوز بررسی نشده</div></div>
-<div class="ai-card"><h3>🛒 سبد خرید</h3><div id="aiCartHealth">هنوز بررسی نشده</div></div>
-<div class="ai-card"><h3>💾 ذخیره اطلاعات</h3><div id="aiStorageHealth">هنوز بررسی نشده</div></div>
-<div class="ai-card"><h3>🚨 گزارش مشکل</h3><div id="aiIssueBox">مشکلی ثبت نشده</div></div>
+<div class="ai-card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stethoscope"/></svg> سلامت صفحه</h3><div id="aiPageHealth">هنوز بررسی نشده</div></div>
+<div class="ai-card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-cart"/></svg> سبد خرید</h3><div id="aiCartHealth">هنوز بررسی نشده</div></div>
+<div class="ai-card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-database"/></svg> ذخیره اطلاعات</h3><div id="aiStorageHealth">هنوز بررسی نشده</div></div>
+<div class="ai-card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-siren"/></svg> گزارش مشکل</h3><div id="aiIssueBox">مشکلی ثبت نشده</div></div>
 </div>
-<div class="card" style="margin-top:16px"><h3>📋 گزارش آخرین بررسی</h3><div id="aiLog" class="ai-log">هنوز بررسی‌ای انجام نشده است.</div></div>
+<div class="card" style="margin-top:16px"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> گزارش آخرین بررسی</h3><div id="aiLog" class="ai-log">هنوز بررسی‌ای انجام نشده است.</div></div>
 <div class="card" style="margin-top:16px">
-  <h3>🚨 سابقه خطاها و مشکلات</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-siren"/></svg> سابقه خطاها و مشکلات</h3>
   <p class="ai-permission">خطاهای جاوااسکریپت و درخواست‌های ناموفق در همین مرورگر ثبت می‌شوند. اطلاعات حساس یا رمز عبور در گزارش ذخیره نمی‌شود.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-    <button class="ai-btn" onclick="refreshIssueLog()">🔄 به‌روزرسانی</button>
-    <button class="ai-btn" onclick="clearResolvedIssues()">🧹 پاک کردن حل‌شده‌ها</button>
+    <button class="ai-btn" onclick="refreshIssueLog()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> به‌روزرسانی</button>
+    <button class="ai-btn" onclick="clearResolvedIssues()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک کردن حل‌شده‌ها</button>
   </div>
   <div id="aiIssueHistory" class="ai-log">هنوز خطایی ثبت نشده است.</div>
 </div>
 
 <div class="card" style="margin-top:16px">
-  <h3>🔐 سطح دسترسی دستیار</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> سطح دسترسی دستیار</h3>
   <div class="ai-assistant-grid" style="margin-top:10px">
-    <div class="ai-card"><b>👁️ مشاهده وضعیت</b><div style="margin-top:6px">مجاز</div></div>
-    <div class="ai-card"><b>📝 ثبت گزارش</b><div style="margin-top:6px">مجاز</div></div>
-    <div class="ai-card"><b>✏️ تغییر اطلاعات حساس</b><div style="margin-top:6px">غیرفعال</div></div>
-    <div class="ai-card"><b>💳 پرداخت و حساب</b><div style="margin-top:6px">غیرفعال</div></div>
+    <div class="ai-card"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg> مشاهده وضعیت</b><div style="margin-top:6px">مجاز</div></div>
+    <div class="ai-card"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pen-line"/></svg> ثبت گزارش</b><div style="margin-top:6px">مجاز</div></div>
+    <div class="ai-card"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg> تغییر اطلاعات حساس</b><div style="margin-top:6px">غیرفعال</div></div>
+    <div class="ai-card"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg> پرداخت و حساب</b><div style="margin-top:6px">غیرفعال</div></div>
   </div>
   <div class="notice" style="margin-top:12px">برای نسخه واقعی، این محدودیت‌ها باید در سرور و احراز هویت هم enforce شوند؛ مخفی کردن دکمه در مرورگر به‌تنهایی امنیت ایجاد نمی‌کند.</div>
 </div>
 
-
-
 <div class="site-watchdog">
-  <h3>🛡️ نگهبان سایت</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg> نگهبان سایت</h3>
   <p class="watchdog-note">
     نگهبان برای بررسی سلامت سایت و آماده‌سازی اتصال به سرور طراحی شده است.
     <b>در این نسخه بررسی از داخل مرورگر انجام می‌شود؛ پایش ۲۴ساعته واقعی بعد از اتصال سرور فعال خواهد شد.</b>
   </p>
   <div class="watchdog-grid">
-    <div class="watchdog-card"><div>وضعیت فعلی</div><div id="watchdogStatus" class="watchdog-value watchdog-warn">⏳ هنوز بررسی نشده</div></div>
+    <div class="watchdog-card"><div>وضعیت فعلی</div><div id="watchdogStatus" class="watchdog-value watchdog-warn"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg> هنوز بررسی نشده</div></div>
     <div class="watchdog-card"><div>آخرین بررسی</div><div id="watchdogLastCheck" class="watchdog-value">—</div></div>
     <div class="watchdog-card"><div>اتصال سرور</div><div id="watchdogServer" class="watchdog-value">آماده اتصال</div></div>
     <div class="watchdog-card"><div>هشدار فعال</div><div id="watchdogAlerts" class="watchdog-value">۰</div></div>
   </div>
   <div id="watchdogDetails" class="ai-log">هنوز بررسی‌ای انجام نشده است.</div>
   <div class="watchdog-actions">
-    <button class="ai-btn" type="button" onclick="runSiteWatchdogV1()">🩺 بررسی سلامت الآن</button>
-    <button class="ai-btn" type="button" onclick="simulateWatchdogFailureV1()">🧪 شبیه‌سازی خرابی</button>
-    <button class="ai-btn" type="button" onclick="simulateWatchdogRecoveryV1()">🟢 شبیه‌سازی رفع مشکل</button>
+    <button class="ai-btn" type="button" onclick="runSiteWatchdogV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stethoscope"/></svg> بررسی سلامت الآن</button>
+    <button class="ai-btn" type="button" onclick="simulateWatchdogFailureV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-test-tube"/></svg> شبیه‌سازی خرابی</button>
+    <button class="ai-btn" type="button" onclick="simulateWatchdogRecoveryV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> شبیه‌سازی رفع مشکل</button>
   </div>
   <div class="notice" style="margin-top:12px">
-    🔐 <b>امنیت:</b> شماره خصوصی مدیر و کلیدهای SMS/واتساپ/ایمیل داخل این فایل قرار نمی‌گیرند.
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> <b>امنیت:</b> شماره خصوصی مدیر و کلیدهای SMS/واتساپ/ایمیل داخل این فایل قرار نمی‌گیرند.
     برای نسخه واقعی، سرور به‌صورت دوره‌ای یک مسیر سلامت مانند
     <span class="watchdog-code">/api/health</span>
     را بررسی می‌کند و در صورت خرابی، هشدار را از سمت سرور ارسال می‌کند.
   </div>
 </div>
 
-
 <div class="server-watchdog-box">
-  <h4>🌐 اتصال منطقی به سرور</h4>
+  <h4><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> اتصال منطقی به سرور</h4>
   <div class="ai-permission">
     این بخش فقط برای آماده‌سازی اتصال است. تا وقتی مسیر API واقعی روی سرور ساخته نشده باشد،
     بررسی سرور با خطا یا عدم اتصال روبه‌رو می‌شود و این موضوع به‌معنای خرابی سایت نیست.
@@ -627,7 +704,7 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 
   <div class="server-watchdog-form">
     <input id="watchdogApiEndpointV1" value="/api/health" aria-label="آدرس API سلامت سرور">
-    <button class="ai-btn" type="button" onclick="runServerHealthCheckV1()">🌐 بررسی سرور</button>
+    <button class="ai-btn" type="button" onclick="runServerHealthCheckV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> بررسی سرور</button>
   </div>
 
   <div class="server-watchdog-meta">
@@ -650,8 +727,8 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 
   <div class="server-watchdog-actions">
-    <button type="button" class="ai-btn" onclick="clearServerWatchdogHistoryV1()">🧹 پاک‌کردن تاریخچه</button>
-    <button type="button" class="ai-btn" onclick="renderServerWatchdogV1()">🔄 تازه‌سازی</button>
+    <button type="button" class="ai-btn" onclick="clearServerWatchdogHistoryV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک‌کردن تاریخچه</button>
+    <button type="button" class="ai-btn" onclick="renderServerWatchdogV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button>
   </div>
 
   <div class="server-watchdog-history" id="serverWatchdogHistoryV1"></div>
@@ -666,9 +743,8 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 </div>
 
-
 <div class="backend-plan">
-  <h4>🗄️ آماده‌سازی اتصال امن به سرور و پایگاه‌داده</h4>
+  <h4><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-archive"/></svg> آماده‌سازی اتصال امن به سرور و پایگاه‌داده</h4>
   <div class="ai-permission">
     این پنل نقشه اتصال نسخه فعلی را مشخص می‌کند. فعلاً هیچ پایگاه‌داده یا حساب واقعی
     به این فایل متصل نشده است. اتصال واقعی در سمت سرور انجام خواهد شد.
@@ -702,8 +778,8 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 
   <div class="backend-actions">
-    <button type="button" class="ai-btn" onclick="runBackendReadinessCheckV1()">🔍 بررسی آمادگی</button>
-    <button type="button" class="ai-btn" onclick="clearBackendLogV1()">🧹 پاک‌کردن گزارش</button>
+    <button type="button" class="ai-btn" onclick="runBackendReadinessCheckV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> بررسی آمادگی</button>
+    <button type="button" class="ai-btn" onclick="clearBackendLogV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک‌کردن گزارش</button>
   </div>
 
   <div class="backend-log" id="backendReadinessLogV1"></div>
@@ -722,11 +798,10 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 </div>
 
-
 <div class="card"><h3>وضعیت ابزارهای مدیریتی</h3><div class="notice">پنل‌های قدیمیِ سفارش، پرداخت و آمار آزمایشی از نمایش خارج شده‌اند؛ چون داده‌های محلی و ساختگی هستند. عملیات واقعی فقط از مسیرهای سروریِ احراز هویت‌شده قابل ارائه است. پرداخت خارجی و تسویه هنوز متصل نیست.</div></div>
 
 <div class="admin-plan">
-  <h4>👨‍💼 پنل مدیریت «نجات بده»</h4>
+  <h4><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پنل مدیریت «نجات بده»</h4>
   <div class="ai-permission">
     این پنل فعلاً نمونه رابط مدیریت است. اطلاعات زیر آزمایشی هستند و از سرور یا حساب واقعی
     خوانده نمی‌شوند. پس از اتصال بک‌اند، فقط مدیر احراز‌شده باید بتواند داده‌های واقعی را ببیند.
@@ -740,9 +815,9 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 
   <div class="admin-actions">
-    <button type="button" class="ai-btn" onclick="refreshAdminDashboardV1()">🔄 تازه‌سازی</button>
-    <button type="button" class="ai-btn" onclick="addDemoAdminDataV1()">➕ داده آزمایشی</button>
-    <button type="button" class="ai-btn" onclick="clearDemoAdminDataV1()">🧹 پاک‌کردن داده آزمایشی</button>
+    <button type="button" class="ai-btn" onclick="refreshAdminDashboardV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button>
+    <button type="button" class="ai-btn" onclick="addDemoAdminDataV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> داده آزمایشی</button>
+    <button type="button" class="ai-btn" onclick="clearDemoAdminDataV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک‌کردن داده آزمایشی</button>
   </div>
 
   <div class="admin-table-wrap">
@@ -783,9 +858,8 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 </div>
 
-
 <div class="order-plan">
-  <h4>📦 سیستم سفارش «نجات بده»</h4>
+  <h4><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> سیستم سفارش «نجات بده»</h4>
   <div class="ai-permission">
     این بخش گردش سفارش را به‌صورت آزمایشی نشان می‌دهد. سفارش واقعی، پرداخت و اطلاعات
     مشتری/فروشنده تا زمان اتصال امن به سرور از این فایل انجام نمی‌شود.
@@ -817,8 +891,8 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
       <textarea id="orderNoteV1" placeholder="توضیحات سفارش"></textarea>
     </div>
     <div class="order-actions">
-      <button class="ai-btn" type="submit">🛒 ایجاد سفارش آزمایشی</button>
-      <button class="ai-btn" type="button" onclick="clearDemoOrdersV1()">🧹 پاک‌کردن سفارش‌های آزمایشی</button>
+      <button class="ai-btn" type="submit"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-cart"/></svg> ایجاد سفارش آزمایشی</button>
+      <button class="ai-btn" type="button" onclick="clearDemoOrdersV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک‌کردن سفارش‌های آزمایشی</button>
     </div>
     <div class="order-status" id="orderStatusV1">
       وضعیت: هنوز سفارشی ثبت نشده است.
@@ -834,11 +908,10 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </div>
 </div>
 
-
 <!-- Mock payment administration panel removed: no real gateway is connected. -->
 
 <div class="ai-manager-alert">
-  <h3>🔔 هشدار خصوصی مدیر</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg> هشدار خصوصی مدیر</h3>
   <div id="managerAlertStatus"><span class="ai-alert-badge">هشدارهای مهم: ۰</span></div>
   <p class="ai-alert-note">
     اگر دستیار یک مشکل مهم پیدا کند، یک هشدار داخلی برای مدیر ثبت می‌شود.
@@ -846,38 +919,37 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
   </p>
   <div id="managerAlertList" class="ai-log">هنوز هشدار مهمی ثبت نشده است.</div>
   <div class="ai-alert-actions">
-    <button class="ai-btn" onclick="refreshManagerAlertsV1()">🔄 بررسی هشدارها</button>
-    <button class="ai-btn" onclick="markAllManagerAlertsReadV1()">✅ خواندن همه</button>
-    <button class="ai-btn" onclick="clearReadManagerAlertsV1()">🧹 پاک کردن خوانده‌شده‌ها</button>
+    <button class="ai-btn" onclick="refreshManagerAlertsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> بررسی هشدارها</button>
+    <button class="ai-btn" onclick="markAllManagerAlertsReadV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> خواندن همه</button>
+    <button class="ai-btn" onclick="clearReadManagerAlertsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-brush"/></svg> پاک کردن خوانده‌شده‌ها</button>
   </div>
   <div class="notice" style="margin-top:12px">
-    📱 <b>ارسال واقعی SMS/واتساپ/ایمیل</b> در مرحله اتصال سرور فعال می‌شود. این نسخه فقط صف هشدار خصوصی را آماده می‌کند و وانمود نمی‌کند که پیام واقعی ارسال شده است.
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-smartphone"/></svg> <b>ارسال واقعی SMS/واتساپ/ایمیل</b> در مرحله اتصال سرور فعال می‌شود. این نسخه فقط صف هشدار خصوصی را آماده می‌کند و وانمود نمی‌کند که پیام واقعی ارسال شده است.
   </div>
 </div>
 
 </section>
 
-
 <section id="marketplace" class="section">
 <div class="hero">
-  <h2>🛍️ بازارچه «نجات بده»</h2>
+  <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-bag"/></svg> بازارچه «نجات بده»</h2>
   <div class="muted">صنف موردنظرت را انتخاب کن و بسته‌های نجات همان دسته را پیدا کن.</div>
 </div>
 <div class="market-category-grid">
-  <button type="button" class="market-cat" onclick="filterMarketCategory('همه')">🛍️ همه کالاها</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('غذای آماده')">🍽️ غذای آماده</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('فست‌فود')">🍔 فست‌فود</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('شیرینی و نان')">🥖 شیرینی و نان</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('میوه و سبزی')">🍎 میوه و سبزی</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('لبنیات و پروتئینی')">🥛 لبنیات و پروتئینی</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('پوشاک و کیف و کفش')">👕 پوشاک و کفش</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('آرایشی و بهداشتی')">🧴 آرایشی و بهداشتی</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('گل و گیاه')">🌷 گل و گیاه</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('خانه و آشپزخانه')">🏠 خانه و آشپزخانه</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('ابزار و تجهیزات')">🛠️ ابزار و تجهیزات</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('کالای صنعتی')">🏭 کالای صنعتی</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('کتاب و لوازم‌التحریر')">📚 کتاب و لوازم‌التحریر</button>
-  <button type="button" class="market-cat" onclick="filterMarketCategory('سایر')">📦 سایر کالاها</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('همه')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-bag"/></svg> همه کالاها</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('غذای آماده')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg> غذای آماده</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('فست‌فود')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sandwich"/></svg> فست‌فود</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('شیرینی و نان')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-croissant"/></svg> شیرینی و نان</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('میوه و سبزی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-apple"/></svg> میوه و سبزی</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('لبنیات و پروتئینی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-milk"/></svg> لبنیات و پروتئینی</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('پوشاک و کیف و کفش')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shirt"/></svg> پوشاک و کفش</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('آرایشی و بهداشتی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-spray-can"/></svg> آرایشی و بهداشتی</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('گل و گیاه')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-flower-2"/></svg> گل و گیاه</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('خانه و آشپزخانه')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-house"/></svg> خانه و آشپزخانه</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('ابزار و تجهیزات')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hammer"/></svg> ابزار و تجهیزات</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('کالای صنعتی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-factory"/></svg> کالای صنعتی</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('کتاب و لوازم‌التحریر')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-book-open"/></svg> کتاب و لوازم‌التحریر</button>
+  <button type="button" class="market-cat" onclick="filterMarketCategory('سایر')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> سایر کالاها</button>
 </div>
 <div class="card" style="margin-top:16px;">
   <div id="marketCategoryTitle"><b>همه بسته‌های نجات</b></div>
@@ -888,77 +960,77 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 <section id="shopProfile" class="section shop-profile">
   <div class="card">
     <div class="shop-profile-head">
-      <div><div id="shopProfileTitle"><h2 style="margin:0">🏪 فروشگاه</h2></div><div id="shopProfileBadge" style="margin-top:7px"></div></div>
-      <button class="btn secondary" onclick="closeShopProfile()">✖️ بستن پروفایل</button>
+      <div><div id="shopProfileTitle"><h2 style="margin:0"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> فروشگاه</h2></div><div id="shopProfileBadge" style="margin-top:7px"></div></div>
+      <button class="btn secondary" onclick="closeShopProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg> بستن پروفایل</button>
     </div>
     <div id="shopProfileDescription" class="muted" style="margin-top:10px"></div>
-    <div style="margin-top:12px"><a id="shopProfileCallBtn" class="btn secondary" href="#" style="display:none">📞 تماس با فروشگاه</a></div>
+    <div style="margin-top:12px"><a id="shopProfileCallBtn" class="btn secondary" href="#" style="display:none"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg> تماس با فروشگاه</a></div>
     <div class="shop-profile-grid">
-      <div class="shop-info"><b>📍 شهر</b><div id="shopProfileCity" class="muted" style="margin-top:5px">—</div></div>
-      <div class="shop-info"><b>📌 آدرس</b><div id="shopProfileAddress" class="muted" style="margin-top:5px">—</div></div>
-      <div class="shop-info"><b>🏷️ دسته‌بندی</b><div id="shopProfileCategory" class="muted" style="margin-top:5px">—</div></div>
-      <div class="shop-info"><b>📞 تماس</b><div id="shopProfilePhone" class="muted" style="margin-top:5px">—</div></div>
-      <div class="shop-info"><b>🕐 ساعت کاری</b><div id="shopProfileHours" class="muted" style="margin-top:5px">—</div></div>
-      <div class="shop-info"><b>🟢 وضعیت</b><div id="shopProfileOpenStatus" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-map-pin"/></svg> شهر</b><div id="shopProfileCity" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg> آدرس</b><div id="shopProfileAddress" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg> دسته‌بندی</b><div id="shopProfileCategory" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg> تماس</b><div id="shopProfilePhone" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg> ساعت کاری</b><div id="shopProfileHours" class="muted" style="margin-top:5px">—</div></div>
+      <div class="shop-info"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> وضعیت</b><div id="shopProfileOpenStatus" class="muted" style="margin-top:5px">—</div></div>
     </div>
-    <h3 style="margin-top:18px">⭐ امتیاز و نظر مشتریان</h3>
+    <h3 style="margin-top:18px"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg> امتیاز و نظر مشتریان</h3>
     <div id="shopProfileRating" class="shop-rating-box"></div>
     <div id="shopProfileReviews" class="shop-profile-list"></div>
     <div id="shopProfileReviewForm" class="card" style="margin-top:12px;display:none"></div>
-    <h3 style="margin-top:18px">📦 بسته‌های نجات این فروشگاه</h3>
+    <h3 style="margin-top:18px"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> بسته‌های نجات این فروشگاه</h3>
     <div id="shopProfilePackages" class="shop-profile-list hrail" data-rail data-rail-label="بسته‌های این فروشگاه"></div>
   </div>
 </section>
 
 <section id="onlineShops" class="section hidden">
-<div class="hero"><h2>🏬 آنلاین‌شاپ‌های نجات بده</h2><div class="muted">فروشگاه‌های فعال و کالاهای موجود را از بازارگاه پیدا کن.</div></div>
-<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="onlineShopSearch" placeholder="جستجوی نام فروشگاه یا شهر" oninput="renderOnlineShops()" style="flex:1;min-width:180px"><button class="btn secondary" onclick="loadOnlineShops()">🔄 تازه‌سازی</button></div></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> آنلاین‌شاپ‌های نجات بده</h2><div class="muted">فروشگاه‌های فعال و کالاهای موجود را از بازارگاه پیدا کن.</div></div>
+<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="onlineShopSearch" placeholder="جستجوی نام فروشگاه یا شهر" oninput="renderOnlineShops()" style="flex:1;min-width:180px"><button class="btn secondary" onclick="loadOnlineShops()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button></div></div>
 <div id="onlineShopsList" class="grid hrail" data-rail data-rail-label="فروشگاه‌های آنلاین"><div class="notice">برای دریافت فهرست فروشگاه‌ها آماده است.</div></div>
 </section>
 <section id="discounts" class="section hidden">
-<div class="hero"><h2>🏷️ تخفیفات و قیمت نجات بده</h2><div class="muted">کمپین‌های فعال فروشندگان با قیمت محاسبه‌شده در سرور.</div></div>
-<div class="card"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="muted">فقط تخفیف‌های فعال و کالاهای موجود نمایش داده می‌شوند.</span><button class="btn secondary" onclick="loadPublicDiscounts()">🔄 تازه‌سازی تخفیف‌ها</button></div></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg> تخفیفات و قیمت نجات بده</h2><div class="muted">کمپین‌های فعال فروشندگان با قیمت محاسبه‌شده در سرور.</div></div>
+<div class="card"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="muted">فقط تخفیف‌های فعال و کالاهای موجود نمایش داده می‌شوند.</span><button class="btn secondary" onclick="loadPublicDiscounts()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی تخفیف‌ها</button></div></div>
 <div id="publicDiscountsList" class="grid hrail" data-rail data-rail-label="تخفیف‌های فعال"><div class="notice">برای دریافت تخفیف‌های فعال آماده است.</div></div>
 </section>
 
 <section id="customer">
 <div class="hero hero-home">
-  <span class="hero-kicker">♻️ نجات غذا، کمک به زمین</span>
-  <h2>غذای خوب را نجات بده، ارزان‌تر بخر 🌱</h2>
+  <span class="hero-kicker"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات غذا، کمک به زمین</span>
+  <h2>غذای خوب را نجات بده، ارزان‌تر بخر <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sprout"/></svg></h2>
   <div class="muted">بسته‌های مازاد فروشگاه‌ها را با قیمت کمتر پیدا کن و قبل از پایان زمان دریافت رزرو کن.</div>
   <div class="hero-actions">
-    <button class="btn primary" onclick="document.getElementById('search').focus();document.getElementById('customer').scrollIntoView({behavior:'smooth'})">🔎 پیدا کردن بسته نجات</button>
-    <button class="btn secondary" onclick="showTab('sellerRegisterSection')">🏪 ثبت فروشگاه</button>
+    <button class="btn primary" onclick="document.getElementById('search').focus();document.getElementById('customer').scrollIntoView({behavior:'smooth'})"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> پیدا کردن بسته نجات</button>
+    <button class="btn secondary" onclick="showTab('sellerRegisterSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> ثبت فروشگاه</button>
   </div>
 </div>
 
 <div class="home-features">
-  <div class="feature-box"><div class="icon">💸</div><h3>خرید اقتصادی</h3><p>بسته‌های مازاد با قیمت مناسب‌تر در دسترس مشتری قرار می‌گیرند.</p></div>
-  <div class="feature-box"><div class="icon">♻️</div><h3>کاهش دورریز</h3><p>غذای سالم و قابل استفاده قبل از هدررفت به دست مشتری می‌رسد.</p></div>
-  <div class="feature-box"><div class="icon">🏪</div><h3>کمک به فروشگاه‌ها</h3><p>فروشگاه‌ها می‌توانند بخشی از مازاد روزانه خود را عرضه کنند.</p></div>
+  <div class="feature-box"><div class="icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg></div><h3>خرید اقتصادی</h3><p>بسته‌های مازاد با قیمت مناسب‌تر در دسترس مشتری قرار می‌گیرند.</p></div>
+  <div class="feature-box"><div class="icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg></div><h3>کاهش دورریز</h3><p>غذای سالم و قابل استفاده قبل از هدررفت به دست مشتری می‌رسد.</p></div>
+  <div class="feature-box"><div class="icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg></div><h3>کمک به فروشگاه‌ها</h3><p>فروشگاه‌ها می‌توانند بخشی از مازاد روزانه خود را عرضه کنند.</p></div>
 </div>
 
 <div class="trust-strip">
   <div><strong>۱</strong><span>پیدا کن</span></div>
   <div><strong>۲</strong><span>رزرو کن</span></div>
   <div><strong>۳</strong><span>دریافت کن</span></div>
-  <div><strong>🌱</strong><span>دورریز کمتر</span></div>
+  <div><strong><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sprout"/></svg></strong><span>دورریز کمتر</span></div>
 </div>
 
 <div class="card">
-  <h3>🍽️ دسته‌بندی‌ها</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-utensils"/></svg> دسته‌بندی‌ها</h3>
   <div class="category-strip">
-    <button class="category-chip" onclick="document.getElementById('search').value='غذا';renderCustomer()">🍲 غذا</button>
-    <button class="category-chip" onclick="filterMarketCategory('فست‌فود')">🍔 فست‌فود</button>
-    <button class="category-chip" onclick="filterMarketCategory('کافه')">☕ کافه</button>
-    <button class="category-chip" onclick="filterMarketCategory('نانوایی')">🥖 نانوایی</button>
-    <button class="category-chip" onclick="filterMarketCategory('قنادی و شیرینی‌فروشی')">🍰 شیرینی</button>
-    <button class="category-chip" onclick="filterMarketCategory('همه')">✨ همه</button>
+    <button class="category-chip" onclick="document.getElementById('search').value='غذا';renderCustomer()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-soup"/></svg> غذا</button>
+    <button class="category-chip" onclick="filterMarketCategory('فست‌فود')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sandwich"/></svg> فست‌فود</button>
+    <button class="category-chip" onclick="filterMarketCategory('کافه')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-coffee"/></svg> کافه</button>
+    <button class="category-chip" onclick="filterMarketCategory('نانوایی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-croissant"/></svg> نانوایی</button>
+    <button class="category-chip" onclick="filterMarketCategory('قنادی و شیرینی‌فروشی')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-cake-slice"/></svg> شیرینی</button>
+    <button class="category-chip" onclick="filterMarketCategory('همه')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg> همه</button>
   </div>
 </div>
 
 <div class="card steps-card">
-  <h3>💚 چطور کار می‌کند؟</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg> چطور کار می‌کند؟</h3>
   <div class="steps">
     <div class="step"><div class="step-num">۱</div><b>بسته را پیدا کن</b><p class="site-note">غذا یا فروشگاه موردنظرت را جستجو کن و جزئیات بسته را ببین.</p></div>
     <div class="step"><div class="step-num">۲</div><b>ثبت درخواست</b><p class="site-note">بسته را به سبد اضافه کن و درخواست سفارش را ثبت کن.</p></div>
@@ -968,25 +1040,23 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 <div class="card"><div class="search"><input id="search" placeholder="جستجوی غذا، فروشگاه یا دسته‌بندی..." oninput="renderCustomer()"><button class="btn secondary" onclick="clearCustomerSearch()">پاک کردن</button></div><div class="customer-tools"><select id="customerSort" onchange="renderCustomer()"><option value="newest">جدیدترین بسته‌ها</option><option value="discount">بیشترین تخفیف</option><option value="priceLow">ارزان‌ترین قیمت</option><option value="priceHigh">گران‌ترین قیمت</option><option value="stock">بیشترین موجودی</option></select><label style="display:flex;align-items:center;gap:7px;margin:0"><input id="availableOnly" type="checkbox" checked onchange="renderCustomer()"> فقط بسته‌های موجود</label><div id="customerResultCount" class="result-count"></div></div></div>
 <div id="onlineShopFilterNotice" class="notice hidden"></div>
 <div id="customerList" class="grid hrail" data-rail data-rail-label="بسته‌های نجات"></div>
-<div class="card"><h3>🛒 سبد رزرو</h3><div id="cart"></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-cart"/></svg> سبد رزرو</h3><div id="cart"></div></div>
 </section>
 
-
 <section id="orders" class="hidden">
-<div class="hero"><h2>📋 سفارش‌های من</h2><div class="muted">شناسه پیگیری درخواست را برای پیگیری نزد خود نگه دار.</div></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> سفارش‌های من</h2><div class="muted">شناسه پیگیری درخواست را برای پیگیری نزد خود نگه دار.</div></div>
 <div class="card"><div id="orderAccountStatus" class="notice"></div><div id="ordersList"></div></div>
 </section>
 
-
 <section id="subscription" class="hidden">
-<div class="hero"><h2>💳 اشتراک فروشگاه</h2><div class="muted">مدیریت اشتراک پس از اتصال پرداخت معتبر فعال می‌شود.</div></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg> اشتراک فروشگاه</h2><div class="muted">مدیریت اشتراک پس از اتصال پرداخت معتبر فعال می‌شود.</div></div>
 <div class="card">
 <h3>اشتراک فروشگاه فعلاً غیرفعال است</h3>
 <div class="notice">درگاه بانکی و تأیید سروری پرداخت هنوز به این بخش متصل نشده است. بنابراین در حال حاضر هیچ پلن، مبلغ، رسید یا فعال‌سازی اشتراکی از این صفحه ارائه نمی‌شود. پس از تکمیل اتصال رسمی، تعرفه‌ها و وضعیت اشتراک از سرور خوانده خواهند شد.</div>
 <p class="muted">ثبت درخواست فروشگاه و فعال‌سازی اولیه فروشنده از این محدودیت جداست و طبق فرایند ثبت فروشگاه انجام می‌شود.</p>
 </div>
 </section>
-<section id="sellerApplicationsAdmin" class="section" style="display:none;"><div class="card"><h2>📨 درخواست‌های فروشگاه‌ها</h2><p>مدیر می‌تواند درخواست‌ها را بررسی و فروشگاه را تأیید یا رد کند.</p><div id="sellerApplicationsList"></div></div></section><script>async function renderSellerApplications(){
+<section id="sellerApplicationsAdmin" class="section" style="display:none;"><div class="card"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های فروشگاه‌ها</h2><p>مدیر می‌تواند درخواست‌ها را بررسی و فروشگاه را تأیید یا رد کند.</p><div id="sellerApplicationsList"></div></div></section><script>async function renderSellerApplications(){
  if(!isAdmin())return;
  const box=document.getElementById('sellerApplicationsList');if(!box)return;
  box.innerHTML='<div class="notice">در حال دریافت درخواست‌ها از سرور...</div>';
@@ -1042,20 +1112,20 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 
 </script><section id="admin" class="hidden">
 <div class="card" id="adminDashboardCard" style="display:none">
-  <h3>📊 داشبورد مدیریتی «نجات بده»</h3>
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg> داشبورد مدیریتی «نجات بده»</h3>
   <div class="grid" style="margin-top:12px;">
-    <div class="product"><b>📦 بسته‌های فعال</b><div id="dashPackages" style="font-size:24px;margin-top:6px">۰</div></div>
-    <div class="product"><b>💰 فروش تحویل‌شده</b><div id="dashRevenue" style="font-size:20px;margin-top:6px">۰ تومان</div></div>
-    <div class="product"><b>⏳ در انتظار دریافت</b><div id="dashPending" style="font-size:24px;margin-top:6px">۰</div></div>
-    <div class="product"><b>🚫 لغوشده</b><div id="dashCancelled" style="font-size:24px;margin-top:6px">۰</div></div>
+    <div class="product"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> بسته‌های فعال</b><div id="dashPackages" style="font-size:24px;margin-top:6px">۰</div></div>
+    <div class="product"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg> فروش تحویل‌شده</b><div id="dashRevenue" style="font-size:20px;margin-top:6px">۰ تومان</div></div>
+    <div class="product"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg> در انتظار دریافت</b><div id="dashPending" style="font-size:24px;margin-top:6px">۰</div></div>
+    <div class="product"><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ban"/></svg> لغوشده</b><div id="dashCancelled" style="font-size:24px;margin-top:6px">۰</div></div>
   </div>
   <div class="notice" id="dashUpdated" style="margin-top:12px">آخرین به‌روزرسانی: —</div>
 </div>
 
-<div class="hero"><h2>👑 پنل مدیریت «نجات بده»</h2><div class="muted">مرکز کنترل فروشگاه‌ها، سفارش‌ها، گزارش‌ها و وضعیت پلتفرم.</div></div>
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-crown"/></svg> پنل مدیریت «نجات بده»</h2><div class="muted">مرکز کنترل فروشگاه‌ها، سفارش‌ها، گزارش‌ها و وضعیت پلتفرم.</div></div>
 
 <div class="card">
-<h3>📊 داشبورد</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg> داشبورد</h3>
 <div class="stats">
 <div class="stat">کاربران ثبت‌شده<strong id="aUsers">—</strong></div>
 <div class="stat">درخواست‌های فروشگاه<strong id="aApplications">—</strong></div>
@@ -1068,12 +1138,12 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 </div>
 
 <div class="card" style="display:none">
-<h3>🏪 فروشگاه‌ها</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> فروشگاه‌ها</h3>
 <div id="adminShops"></div>
 </div>
 
 <div class="card">
-<h3>📦 مدیریت سفارش‌ها</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> مدیریت سفارش‌ها</h3>
 <p class="muted">فهرست خلاصه سفارش‌ها از سرور دریافت می‌شود؛ جستجو فقط در صفحه فعلی است. جزئیات اقلام و زمان تحویل هنوز از API مدیریت ارائه نمی‌شود.</p>
 <div class="grid2" style="margin-bottom:10px">
 <input id="adminOrderSearch" class="input" placeholder="جستجو در سفارش‌های همین صفحه" oninput="filterAdminOrders()">
@@ -1088,7 +1158,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 </div>
 
 <div class="card" style="display:none">
-<h3>🧰 مدیریت بسته‌ها</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-toolbox"/></svg> مدیریت بسته‌ها</h3>
 <p class="muted">مدیر می‌تواند بسته‌های ثبت‌شده را بررسی کند و در صورت نیاز یک بسته را از بازار حذف کند.</p>
 <div class="row" style="gap:8px;flex-wrap:wrap">
 <input id="adminPackageSearch" class="input" placeholder="جستجوی نام بسته یا فروشگاه" oninput="renderAdminPackages()">
@@ -1100,7 +1170,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 </div>
 
 <div class="card" style="display:none">
-<h3>📈 گزارش کامل پلتفرم</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trending-up"/></svg> گزارش کامل پلتفرم</h3>
 <p class="muted">آمار بر اساس سفارش‌های ثبت‌شده و بسته‌های موجود در همین مرورگر محاسبه می‌شود.</p>
 <div class="stats">
 <div class="stat">بسته‌های نجات‌داده‌شده<strong id="rSoldUnits">0</strong></div>
@@ -1113,35 +1183,33 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 <div id="adminDailyReport" style="margin-top:16px"></div>
 </div>
 
-
 <div class="card" style="display:none">
-<h3>⭐ مدیریت امتیازها و نظرها</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg> مدیریت امتیازها و نظرها</h3>
 <p class="muted">مدیر می‌تواند نظرهای ثبت‌شده را بررسی و در صورت نیاز از نمایش عمومی خارج کند.</p>
 <div id="adminReviews"></div>
 </div>
 
 <div class="card" style="display:none">
-<h3>🛡️ گزارش امنیتی</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg> گزارش امنیتی</h3>
 <div class="notice">در نسخه واقعی، ورود ادمین باید با احراز هویت امن، نشست سروری، محدودیت تلاش ورود و ترجیحاً احراز هویت دومرحله‌ای انجام شود.</div>
 <div id="adminSecurity"></div>
 </div>
 
 <div class="card" style="display:none">
-<h3>💾 پشتیبان اطلاعات</h3>
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-database"/></svg> پشتیبان اطلاعات</h3>
 <p class="muted">برای جلوگیری از از دست رفتن اطلاعات نسخه آزمایشی، می‌توانی اطلاعات همین مرورگر را به‌صورت فایل ذخیره و بعداً بازیابی کنی.</p>
 <div class="notice">این پشتیبان شامل اطلاعات محلی همین نسخه است و جایگزین دیتابیس و پشتیبان‌گیری سروری در نسخه واقعی نیست.</div>
 <div style="margin-top:12px">
-<button class="btn" onclick="exportSiteBackup()">⬇️ دانلود پشتیبان</button>
-<label class="btn secondary" style="display:inline-block;cursor:pointer">⬆️ بازیابی پشتیبان<input id="siteBackupFile" type="file" accept="application/json,.json" onchange="importSiteBackup(this)" style="display:none"></label>
+<button class="btn" onclick="exportSiteBackup()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> دانلود پشتیبان</button>
+<label class="btn secondary" style="display:inline-block;cursor:pointer"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg> بازیابی پشتیبان<input id="siteBackupFile" type="file" accept="application/json,.json" onchange="importSiteBackup(this)" style="display:none"></label>
 </div>
 <div id="backupStatus" class="muted" style="margin-top:10px"></div>
 </div>
 </section>
 
-
 <section id="accountsSection" class="section" style="display:none;">
   <div class="card">
-    <h2>🔐 ورود یا ساخت حساب مشتری</h2>
+    <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب مشتری</h2>
     <p class="muted">برای دیدن فروشگاه‌ها و تخفیف‌ها نیازی به ورود ندارید؛ برای ثبت سفارش یا مدیریت حساب وارد شوید.</p>
       <div id="guestBanner" class="guest-banner hidden" role="status" aria-live="polite"></div>
     <div class="auth-plan">
@@ -1165,7 +1233,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
               aria-label="نمایش رمز عبور" aria-pressed="false"
               onclick="toggleAuthPasswordVisibilityV1()"
               style="position:absolute;left:7px;top:50%;transform:translateY(-50%);width:42px;height:38px;min-height:38px;padding:0;border:0;border-radius:9px;background:#edf7f0;color:#176b3a;cursor:pointer;font-size:19px"
-              title="نمایش یا پنهان کردن رمز">👁</button>
+              title="نمایش یا پنهان کردن رمز"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg></button>
           </div>
         </div>
         <button class="auth-submit ai-btn" id="authSubmitV1" type="submit">ورود به حساب</button>
@@ -1176,15 +1244,15 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
         <button class="auth-submit ai-btn" id="authLogoutV1" type="button" onclick="logoutAuthV1()" hidden>خروج از حساب</button>
       </form>
       <p class="site-note">اگر حساب ندارید، گزینه «ساخت حساب مشتری» را انتخاب کنید. اشتباه بودن رمز عبور باعث ساخت خودکار حساب جدید نمی‌شود.</p>
-      <div class="guest-entry"><button class="btn secondary" type="button" id="guestLoginV1" onclick="startGuestSessionV1()">👋 ورود به‌عنوان مهمان</button><button class="btn danger" type="button" id="guestLogoutV1" onclick="endGuestSessionV1()" hidden>خروج از حالت مهمان</button></div>
+      <div class="guest-entry"><button class="btn secondary" type="button" id="guestLoginV1" onclick="startGuestSessionV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> ورود به‌عنوان مهمان</button><button class="btn danger" type="button" id="guestLogoutV1" onclick="endGuestSessionV1()" hidden>خروج از حالت مهمان</button></div>
       <p class="site-note">حالت مهمان فقط برای دیدن بازار، فروشگاه‌ها، تخفیف‌ها و آگهی‌هاست؛ سفارش، پنل فروشنده و مدیریت نیاز به ورود واقعی دارند.</p>
-      <p class="site-note"><a href="/password-recovery.html">🔑 فراموشی رمز عبور و کدهای بازیابی</a></p>
+      <p class="site-note"><a href="/password-recovery.html"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-key"/></svg> فراموشی رمز عبور و کدهای بازیابی</a></p>
     </div>
   </div>
   <div class="card" id="accountProfileCard" style="margin-top:14px;">
-    <h3>👤 حساب فعلی</h3>
+    <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> حساب فعلی</h3>
     <div id="accountProfile" class="info-box">برای مشاهده اطلاعات حساب، وارد شوید.</div>
-    <button class="btn primary" style="margin-top:12px" onclick="openMyOrders()">📋 سفارش‌های من</button>
+    <button class="btn primary" style="margin-top:12px" onclick="openMyOrders()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> سفارش‌های من</button>
   </div>
 </section>
 
@@ -1192,7 +1260,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
   <div class="settings-shell">
     <div id="settingsHub">
       <div class="settings-profile">
-        <div class="settings-avatar" id="settingsAvatar" aria-hidden="true">👤</div>
+        <div class="settings-avatar" id="settingsAvatar" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg></div>
         <div style="flex:1;min-width:0">
           <div class="settings-profile-name" id="settingsName">مهمان</div>
           <div class="settings-note" id="settingsHandle">بدون ورود واقعی؛ فقط مشاهدهٔ بازار</div>
@@ -1251,7 +1319,6 @@ function openMyOrders(){
   renderOrders();
 }
 
-
 </script>
 
 <script>
@@ -1270,7 +1337,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <section id="sellerRegisterSection" class="section" style="display:none;">
   <div class="card">
-    <h2>🏪 ثبت فروشگاه در «نجات بده»</h2>
+    <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> ثبت فروشگاه در «نجات بده»</h2>
     <p>اگر صاحب رستوران، فست‌فود، نانوایی، کافه یا فروشگاه مواد غذایی هستید، درخواست همکاری خود را ثبت کنید.</p>
 
     <form id="sellerRegisterForm" onsubmit="registerSeller(event)">
@@ -1324,14 +1391,14 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
         <textarea id="regDescription" rows="3" placeholder="مثلاً معمولاً چه محصولاتی برای فروش باقی می‌ماند؟"></textarea>
       </label>
 
-      <button type="submit" class="primary-btn" style="margin-top:16px;">📨 ارسال درخواست همکاری</button>
+      <button type="submit" class="primary-btn" style="margin-top:16px;"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> ارسال درخواست همکاری</button>
     </form>
 
     <div id="sellerRegisterMsg" style="margin-top:16px;"></div>
   </div>
 
   <div class="card">
-    <h3>🔐 روند فعال‌سازی فروشگاه</h3>
+    <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> روند فعال‌سازی فروشگاه</h3>
     <ol>
       <li>اطلاعات ضروری فروشگاه را ثبت می‌کنید؛ برای ثبت‌نام عادی مدرک هویتی یا جواز کسب بارگذاری نمی‌کنید.</li>
       <li>سیستم اطلاعات را بررسی می‌کند و فروشگاه‌های کم‌ریسک را خودکار فعال می‌کند.</li>
@@ -1342,29 +1409,29 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 </section>
 
 <section id="social" class="hidden">
-<div class="hero"><h2>🌐 شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
-<div class="card"><h3>📰 فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()">🔄 تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')">🔗 پیوند مستقیم این صفحه</a></div></div>
-<div class="card hidden" id="socialGuestNote"><h3>👋 حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')">🔐 ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')">⚙️ تنظیمات حساب</button></div></div>
-<div class="card" id="socialComposerCard"><h3>✍️ پست تازه</h3><div class="formgrid">
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
+<div class="card hidden" id="socialGuestNote"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات حساب</button></div></div>
+<div class="card" id="socialComposerCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pen-line"/></svg> پست تازه</h3><div class="formgrid">
 <div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
 <div><label for="socialPostVisibility">نمایش برای</label><select id="socialPostVisibility"><option value="public">همه</option><option value="followers">دنبال‌کننده‌ها</option><option value="private">خصوصی</option></select></div>
 <div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۲۰ مورد، ترکیب هر دو آزاد)</label><input id="socialPostMedia" type="file" multiple data-max-items="20" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onchange="updateSocialMediaCount()"><div id="socialMediaCount" class="muted" style="font-size:12px" role="status" aria-live="polite">۰ از ۲۰ مورد انتخاب شده</div></div>
 <div class="full"><button class="btn primary" type="button" onclick="createSocialPost()">انتشار پست</button></div>
 </div></div>
-<div class="card" id="socialProfileCard"><h3>👤 پروفایل من</h3><div class="formgrid">
+<div class="card" id="socialProfileCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل من</h3><div class="formgrid">
 <div><label for="socialDisplayName">نام نمایشی</label><input id="socialDisplayName" maxlength="80"></div>
 <div><label for="socialWebsite">وب‌سایت</label><input id="socialWebsite" maxlength="200" placeholder="https://…"></div>
 <div class="full"><label for="socialBio">دربارهٔ من</label><textarea id="socialBio" maxlength="300" rows="2"></textarea></div>
 <div class="full"><label><input id="socialPrivate" type="checkbox" style="width:auto"> پروفایل خصوصی (پست‌ها فقط برای دنبال‌کننده‌های تأییدشده)</label></div>
 <div class="full"><button class="btn primary" type="button" onclick="saveSocialProfile()">ذخیرهٔ پروفایل</button><div id="socialStatus" class="muted" role="status" aria-live="polite"></div></div>
 </div></div>
-<div class="card" id="socialFollowCard"><h3>➕ دنبال‌کردن کاربر</h3><div class="row"><input id="socialFollowUserId" maxlength="64" placeholder="شناسهٔ کاربر"><button class="btn primary" type="button" onclick="followSocialUser()">دنبال‌کردن</button></div></div>
-<div class="card" id="socialRequestsCard"><h3>📨 درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
+<div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> دنبال‌کردن کاربر</h3><div class="row"><input id="socialFollowUserId" maxlength="64" placeholder="شناسهٔ کاربر"><button class="btn primary" type="button" onclick="followSocialUser()">دنبال‌کردن</button></div></div>
+<div class="card" id="socialRequestsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
 </section>
 
 <section id="classifieds" class="hidden">
-<div class="hero"><h2>📢 دیوار و آگهی‌های نجات بده</h2><div class="muted">خریدوفروش کالاهای مجاز در شهر شما؛ ثبت آگهی و مدیریت مستقیم توسط صاحب آگهی.</div></div>
-<div class="card"><h3>➕ ثبت آگهی</h3><div class="formgrid">
+<div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-megaphone"/></svg> دیوار و آگهی‌های نجات بده</h2><div class="muted">خریدوفروش کالاهای مجاز در شهر شما؛ ثبت آگهی و مدیریت مستقیم توسط صاحب آگهی.</div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> ثبت آگهی</h3><div class="formgrid">
 <div class="full"><label>عنوان آگهی</label><input id="classifiedTitle" maxlength="120" placeholder="مثلاً دوچرخه شهری سالم"></div>
 <div class="full"><label>توضیحات</label><textarea id="classifiedDescription" maxlength="4000" rows="3"></textarea></div>
 <div><label>دسته‌بندی</label><select id="classifiedCategory"><option>وسایل نقلیه</option><option>موبایل و دیجیتال</option><option>خانه و آشپزخانه</option><option>ابزار و تجهیزات</option><option>پوشاک و کیف و کفش</option><option>آرایشی و بهداشتی</option><option>گل و گیاه</option><option>کالای صنعتی</option><option>کتاب و لوازم‌التحریر</option><option>سایر کالاهای مجاز</option></select></div>
@@ -1375,18 +1442,18 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div><label><input id="classifiedNegotiable" type="checkbox" style="width:auto"> قیمت قابل مذاکره</label><label><input id="classifiedContactVisible" type="checkbox" style="width:auto"> نمایش عمومی شماره تماس</label></div>
 <div class="full"><button class="btn primary" onclick="createClassifiedAd()">ثبت آگهی</button><div id="classifiedStatus" class="muted"></div></div>
 </div></div>
-<div class="card"><div class="row"><h3>🔎 آگهی‌ها</h3><button class="btn secondary" onclick="loadClassifiedAds()">به‌روزرسانی</button></div><div class="row"><input id="classifiedSearch" placeholder="جست‌وجو در عنوان و توضیحات"><input id="classifiedFilterLocation" placeholder="شهر یا محدوده"></div><div id="classifiedFeed" class="hrail" data-rail data-rail-label="آگهی‌ها"><div class="empty">برای مشاهده آگهی‌ها، به‌روزرسانی را بزنید.</div></div></div>
+<div class="card"><div class="row"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> آگهی‌ها</h3><button class="btn secondary" onclick="loadClassifiedAds()">به‌روزرسانی</button></div><div class="row"><input id="classifiedSearch" placeholder="جست‌وجو در عنوان و توضیحات"><input id="classifiedFilterLocation" placeholder="شهر یا محدوده"></div><div id="classifiedFeed" class="hrail" data-rail data-rail-label="آگهی‌ها"><div class="empty">برای مشاهده آگهی‌ها، به‌روزرسانی را بزنید.</div></div></div>
 </section>
 
 <section id="seller" class="hidden">
 <div class="hero"><h2>ثبت غذای مازاد، در کمتر از یک دقیقه</h2><div class="muted">فروشنده بسته را ثبت می‌کند و همان بسته بلافاصله در بخش مشتری نمایش داده می‌شود.</div></div>
-<div class="card"><h3>🏪 اطلاعات فروشگاه</h3><div class="formgrid">
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> اطلاعات فروشگاه</h3><div class="formgrid">
 <div class="full"><label>نام فروشگاه</label><input id="shop" placeholder="مثلاً کافه سبز"></div>
 <div><label>شماره تماس</label><input id="phone" placeholder="09xxxxxxxxx" inputmode="tel" oninput="renderSellerApprovalStatus()"></div>
 <div><label>دسته‌بندی</label><select id="cat"><option>رستوران</option><option>فست‌فود</option><option>کافه</option><option>نانوایی</option><option>قنادی و شیرینی‌فروشی</option><option>قصابی و پروتئینی</option><option>مرغ و ماهی</option><option>لبنیاتی</option><option>میوه و سبزی</option><option>سوپرمارکت و فروشگاه مواد غذایی</option><option>آجیل و خشکبار</option><option>آبمیوه و بستنی</option><option>کترینگ و تهیه غذا</option><option>محصولات غذایی بسته‌بندی</option><option>تولیدکننده و کارگاه غذایی</option><option>غذاهای سالم و رژیمی</option><option>سایر</option></select></div>
 <div class="full"><label>آدرس</label><input id="address" placeholder="آدرس فروشگاه"></div></div></div>
-<div class="card"><h3>🛡️ وضعیت همکاری فروشگاه</h3><div id="sellerApprovalStatus" class="notice">برای بررسی وضعیت، شماره موبایل فروشگاه را وارد کنید.</div></div>
-<div class="card"><h3>➕ ثبت بسته نجات</h3><div id="msg" class="notice hidden"></div><div class="formgrid">
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg> وضعیت همکاری فروشگاه</h3><div id="sellerApprovalStatus" class="notice">برای بررسی وضعیت، شماره موبایل فروشگاه را وارد کنید.</div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> ثبت بسته نجات</h3><div id="msg" class="notice hidden"></div><div class="formgrid">
 <div class="full"><label>نام غذا / بسته</label><input id="name" placeholder="مثلاً بسته نجات شام"></div>
 <div><label>قیمت اصلی (تومان)</label><input id="original" type="number" min="0" placeholder="200000"></div>
 <div><label>قیمت نجات (تومان)</label><input id="sale" type="number" min="0" placeholder="120000"></div>
@@ -1395,27 +1462,27 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div><label>پایان دریافت</label><input id="to" type="time" value="21:00"></div>
 <div><label>دسته محصول</label><select id="foodcat"><option>غذای آماده</option><option>فست‌فود</option><option>شیرینی و نان</option><option>میوه و سبزی</option><option>لبنیات و پروتئینی</option><option>پوشاک و کیف و کفش</option><option>آرایشی و بهداشتی</option><option>گل و گیاه</option><option>خانه و آشپزخانه</option><option>ابزار و تجهیزات</option><option>کالای صنعتی</option><option>کتاب و لوازم‌التحریر</option><option>سایر</option></select></div>
 <div class="full"><label>توضیحات</label><textarea id="desc" placeholder="محتویات بسته، شرایط نگهداری یا نکته مهم..."></textarea></div>
-<div class="full"><button class="btn primary" onclick="publishWithApproval()">🚀 انتشار بسته نجات</button></div></div></div>
+<div class="full"><button class="btn primary" onclick="publishWithApproval()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-rocket"/></svg> انتشار بسته نجات</button></div></div></div>
 
-<div class="card"><h3>🎟️ تأیید تحویل سفارش</h3>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ticket"/></svg> تأیید تحویل سفارش</h3>
 <div class="formgrid">
 <div><label>کد تحویل مشتری</label><input id="deliveryInput" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="کد ۸ رقمی مشتری"></div>
-<div style="display:flex;align-items:end"><button class="btn primary" style="width:100%" onclick="verifyDelivery()">✅ تأیید تحویل</button></div>
+<div style="display:flex;align-items:end"><button class="btn primary" style="width:100%" onclick="verifyDelivery()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> تأیید تحویل</button></div>
 </div>
 <div id="deliveryMsg" class="notice hidden" style="margin-top:12px"></div>
 </div>
-<div class="card"><h3>📊 خلاصه فروشگاه</h3><div class="stats"><div class="stat">بسته‌های فعال<strong id="active">0</strong></div><div class="stat">فروخته‌شده<strong id="sold">0</strong></div><div class="stat">درآمد<strong id="income">0</strong></div><div class="stat">غذای نجات‌یافته<strong id="rescued">0</strong></div></div></div>
-<div class="card"><h3>📋 سفارش‌های فروشگاه من</h3><div class="muted" style="margin-bottom:10px">فقط سفارش‌هایی نمایش داده می‌شوند که حداقل یک بسته از فروشگاه شما داشته باشند.</div><div id="sellerOrdersList"></div></div>
-<div class="card"><h3>📦 بسته‌های من</h3><div id="sellerList" class="hrail" data-rail data-rail-label="بسته‌های فروشگاه من"></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg> خلاصه فروشگاه</h3><div class="stats"><div class="stat">بسته‌های فعال<strong id="active">0</strong></div><div class="stat">فروخته‌شده<strong id="sold">0</strong></div><div class="stat">درآمد<strong id="income">0</strong></div><div class="stat">غذای نجات‌یافته<strong id="rescued">0</strong></div></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> سفارش‌های فروشگاه من</h3><div class="muted" style="margin-bottom:10px">فقط سفارش‌هایی نمایش داده می‌شوند که حداقل یک بسته از فروشگاه شما داشته باشند.</div><div id="sellerOrdersList"></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-package"/></svg> بسته‌های من</h3><div id="sellerList" class="hrail" data-rail data-rail-label="بسته‌های فروشگاه من"></div></div>
 </section>
-<div class="site-footer">♻️ «نجات بده»؛ کمک به کاهش دورریز و خرید اقتصادی‌تر <br><span>سامانه نجات بده · پرداخت آنلاین پس از اتصال درگاه رسمی فعال می‌شود.</span></div>
+<div class="site-footer"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> «نجات بده»؛ کمک به کاهش دورریز و خرید اقتصادی‌تر <br><span>سامانه نجات بده · پرداخت آنلاین پس از اتصال درگاه رسمی فعال می‌شود.</span></div>
 </div>
 
 <section id="smartSupportPanel" class="card" style="margin:18px 0;border:1px solid #d9e7dc;border-radius:16px;padding:18px;background:#fbfffc">
-  <h2 style="margin-top:0">🤖 دستیار هوشمند «نجات بده»</h2>
+  <h2 style="margin-top:0"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bot"/></svg> دستیار هوشمند «نجات بده»</h2>
   <p>مرکز بررسی وضعیت سایت، ثبت خطا و راهنمایی مدیر. دستیار بدون اجازه، اطلاعات یا تنظیمات حساس را تغییر نمی‌دهد.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
-    <button type="button" onclick="runSmartCheck()">🔎 بررسی سریع سایت</button>
+    <button type="button" onclick="runSmartCheck()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> بررسی سریع سایت</button>
     <button type="button" onclick="clearSmartReport()">پاک کردن گزارش</button>
   </div>
   <div id="smartReport" style="background:#fff;border-radius:12px;padding:12px;min-height:60px">
@@ -1423,16 +1490,15 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   </div>
 </section>
 
-
 <!-- ===== Ratings & Reviews v110 ===== -->
 <section class="review-panel" id="reviews" hidden>
-  <h2>⭐ امتیازدهی و نظرات «نجات بده»</h2>
+  <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg> امتیازدهی و نظرات «نجات بده»</h2>
   <p class="review-note">این نسخه فعلاً نمایشی و محلی است. در نسخه واقعی، نظر فقط به حساب کاربری و سفارش تکمیل‌شده متصل می‌شود.</p>
 
   <div class="review-summary">
     <div>
       <div class="review-average" id="reviewAverageV1">۰٫۰</div>
-      <div id="reviewAverageStarsV1">☆☆☆☆☆</div>
+      <div id="reviewAverageStarsV1"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></div>
     </div>
     <div class="review-note" id="reviewCountV1">۰ نظر ثبت شده</div>
   </div>
@@ -1472,18 +1538,17 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   </div>
 
   <div class="review-btns">
-    <button class="review-btn secondary" onclick="refreshReviewsV1()">🔄 تازه‌سازی</button>
-    <button class="review-btn secondary" onclick="publishAllDemoReviewsV1()">✅ انتشار نظرات نمایشی</button>
-    <button class="review-btn secondary" onclick="clearReviewsV1()">🗑️ پاک کردن داده نمایشی</button>
+    <button class="review-btn secondary" onclick="refreshReviewsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button>
+    <button class="review-btn secondary" onclick="publishAllDemoReviewsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg> انتشار نظرات نمایشی</button>
+    <button class="review-btn secondary" onclick="clearReviewsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash-2"/></svg> پاک کردن داده نمایشی</button>
   </div>
 
   <div id="reviewListV1" class="review-list"></div>
 </section>
 
-
 <!-- ===== Secure Messaging v110 ===== -->
 <section class="msg-panel" id="messages" hidden>
-  <h2>💬 پیام‌رسان امن «نجات بده»</h2>
+  <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg> پیام‌رسان امن «نجات بده»</h2>
   <p class="msg-note">این نسخه برای طراحی و تست رابط کاربری است. پیام‌های واقعی باید در سرور، با احراز هویت و کنترل دسترسی ذخیره شوند.</p>
 
   <div class="msg-grid">
@@ -1503,27 +1568,26 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   </div>
 
   <div class="review-btns">
-    <button class="msg-btn secondary" onclick="addDemoConversationV1()">➕ گفتگوی نمایشی</button>
-    <button class="msg-btn secondary" onclick="refreshMessagesV1()">🔄 تازه‌سازی</button>
-    <button class="msg-btn secondary" onclick="clearMessagesV1()">🗑️ پاک کردن داده نمایشی</button>
+    <button class="msg-btn secondary" onclick="addDemoConversationV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> گفتگوی نمایشی</button>
+    <button class="msg-btn secondary" onclick="refreshMessagesV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button>
+    <button class="msg-btn secondary" onclick="clearMessagesV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash-2"/></svg> پاک کردن داده نمایشی</button>
   </div>
 
   <div class="msg-note">
-    🔒 در نسخه واقعی: فقط طرفین سفارش مجاز به دیدن گفتگو هستند؛
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> در نسخه واقعی: فقط طرفین سفارش مجاز به دیدن گفتگو هستند؛
     احراز هویت، مجوز دسترسی، ثبت گزارش امنیتی و محدودیت ارسال پیام باید در سمت سرور انجام شود.
     رمز عبور، توکن و اطلاعات حساس نباید داخل فایل HTML ذخیره شوند.
   </div>
 </section>
 
-
 <!-- ===== Notifications v110 ===== -->
 <section class="notif-panel" id="notifications" hidden>
   <div class="notif-top">
     <div>
-      <h2>🔔 سیستم اعلان‌های «نجات بده»</h2>
+      <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg> سیستم اعلان‌های «نجات بده»</h2>
       <p class="notif-note">اعلان‌ها در این نسخه به‌صورت محلی و نمایشی هستند. ارسال واقعی پیامک، ایمیل یا پوش نوتیفیکیشن بعد از اتصال سرور انجام می‌شود.</p>
     </div>
-    <div class="notif-bell">🔔<span class="notif-count" id="notifCountV1">۰</span></div>
+    <div class="notif-bell"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="notif-count" id="notifCountV1">۰</span></div>
   </div>
 
   <div class="notif-settings">
@@ -1533,31 +1597,30 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   </div>
 
   <div class="notif-actions">
-    <button class="notif-btn primary" onclick="addDemoNotificationsV1()">➕ اعلان‌های نمایشی</button>
-    <button class="notif-btn secondary" onclick="markAllNotificationsReadV1()">✓ همه خوانده شد</button>
-    <button class="notif-btn secondary" onclick="refreshNotificationsV1()">🔄 تازه‌سازی</button>
-    <button class="notif-btn secondary" onclick="clearNotificationsV1()">🗑️ پاک کردن</button>
+    <button class="notif-btn primary" onclick="addDemoNotificationsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> اعلان‌های نمایشی</button>
+    <button class="notif-btn secondary" onclick="markAllNotificationsReadV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg> همه خوانده شد</button>
+    <button class="notif-btn secondary" onclick="refreshNotificationsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی</button>
+    <button class="notif-btn secondary" onclick="clearNotificationsV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash-2"/></svg> پاک کردن</button>
   </div>
 
   <div id="notifListV1" class="notif-list"></div>
 
   <div class="notif-note">
-    🛡️ نسخه واقعی باید ترجیحات اعلان را در حساب کاربر ذخیره کند، دسترسی را سمت سرور کنترل کند،
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg> نسخه واقعی باید ترجیحات اعلان را در حساب کاربر ذخیره کند، دسترسی را سمت سرور کنترل کند،
     و برای پیامک/ایمیل/پوش از سرویس معتبر استفاده کند. اطلاعات حساس و کلیدهای سرویس نباید داخل HTML قرار بگیرند.
   </div>
 </section>
 
-
 <!-- ===== Access Control & Security v110 ===== -->
 <section class="sec-panel" id="security" hidden>
-  <h2>🔐 امنیت و کنترل دسترسی «نجات بده»</h2>
+  <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> امنیت و کنترل دسترسی «نجات بده»</h2>
   <p class="sec-note">این بخش برای طراحی و تست سیاست دسترسی است. امنیت واقعی باید در سرور اجرا شود و مخفی‌کردن دکمه‌ها در HTML به‌تنهایی امنیت محسوب نمی‌شود.</p>
 
   <div class="sec-role" id="secRolesV1">
-    <button class="active" onclick="setSecurityRoleV1('customer',this)">👤 مشتری</button>
-    <button onclick="setSecurityRoleV1('seller',this)">🛍️ فروشنده</button>
-    <button onclick="setSecurityRoleV1('admin',this)">👨‍💼 مدیر</button>
-    <button onclick="setSecurityRoleV1('support',this)">🛠️ پشتیبان</button>
+    <button class="active" onclick="setSecurityRoleV1('customer',this)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> مشتری</button>
+    <button onclick="setSecurityRoleV1('seller',this)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-bag"/></svg> فروشنده</button>
+    <button onclick="setSecurityRoleV1('admin',this)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> مدیر</button>
+    <button onclick="setSecurityRoleV1('support',this)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hammer"/></svg> پشتیبان</button>
   </div>
 
   <div class="sec-grid">
@@ -1580,17 +1643,17 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
       <tr><th>بخش</th><th>مشتری</th><th>فروشنده</th><th>مدیر</th><th>پشتیبان</th></tr>
     </thead>
     <tbody>
-      <tr><td>مشاهده سفارش‌های خود</td><td class="sec-yes">✓</td><td class="sec-yes">✓</td><td class="sec-yes">✓</td><td class="sec-yes">✓</td></tr>
-      <tr><td>مدیریت سفارش‌های دیگران</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-yes">✓</td><td class="sec-no">✕</td></tr>
-      <tr><td>مدیریت کاربران</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-yes">✓</td><td class="sec-no">✕</td></tr>
-      <tr><td>پشتیبانی و بررسی خطا</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-yes">✓</td><td class="sec-yes">✓</td></tr>
-      <tr><td>تغییر اطلاعات مالی حساس</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-yes">✓*</td><td class="sec-no">✕</td></tr>
-      <tr><td>مشاهده رمز عبور</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-no">✕</td><td class="sec-no">✕</td></tr>
+      <tr><td>مشاهده سفارش‌های خود</td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td></tr>
+      <tr><td>مدیریت سفارش‌های دیگران</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td></tr>
+      <tr><td>مدیریت کاربران</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td></tr>
+      <tr><td>پشتیبانی و بررسی خطا</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></td></tr>
+      <tr><td>تغییر اطلاعات مالی حساس</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-yes"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>*</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td></tr>
+      <tr><td>مشاهده رمز عبور</td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td><td class="sec-no"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></td></tr>
     </tbody>
   </table>
 
   <div class="sec-card" style="margin-top:14px">
-    <h4>🧪 تست سیاست دسترسی</h4>
+    <h4><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-test-tube"/></svg> تست سیاست دسترسی</h4>
     <button class="sec-btn primary" onclick="runSecurityCheckV1()">اجرای بررسی</button>
     <button class="sec-btn secondary" onclick="clearSecurityLogV1()">پاک کردن گزارش</button>
     <div id="secCheckResultV1" class="sec-note">هنوز بررسی انجام نشده است.</div>
@@ -1598,13 +1661,13 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   </div>
 
   <div class="sec-note">
-    🛡️ اصول نسخه واقعی: رمز عبور فقط به‌صورت هش‌شده در سرور، نشست امن، کنترل دسترسی سمت سرور،
+    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg> اصول نسخه واقعی: رمز عبور فقط به‌صورت هش‌شده در سرور، نشست امن، کنترل دسترسی سمت سرور،
     ثبت رویدادهای حساس، محدودیت درخواست‌ها، اعتبارسنجی ورودی‌ها، و عدم ذخیره رمز/توکن/اطلاعات کارت در HTML.
   </div>
 </section>
 
 <footer class="site-footer-final">
-  <div><b>♻️ نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
+  <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
   <div class="footer-meta">نسخه فنی <span id="buildVersion">v213</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
@@ -2056,15 +2119,15 @@ document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderS
 
 <div id="printReceipt" style="display:none">
   <div class="print-box">
-    <h2 style="text-align:center;margin-top:0">♻️ نجات بده</h2>
+    <h2 style="text-align:center;margin-top:0"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</h2>
     <h3 style="text-align:center">رسید سفارش</h3>
     <div id="printReceiptContent"></div>
-    <p style="text-align:center;margin-top:25px">از انتخاب شما برای نجات غذا ممنونیم ❤️</p>
+    <p style="text-align:center;margin-top:25px">از انتخاب شما برای نجات غذا ممنونیم <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></p>
   </div>
 </div>
 <div id="paymentModal" class="hidden" style="position:fixed;inset:0;background:#0008;z-index:100;padding:18px;overflow:auto">
   <div style="max-width:520px;margin:7vh auto;background:#fff;border-radius:22px;padding:22px;box-shadow:0 15px 50px #0005">
-    <div class="row"><h2 style="margin:0">🧾 ثبت درخواست سفارش</h2><button class="btn secondary" onclick="closePayment()">بستن</button></div>
+    <div class="row"><h2 style="margin:0"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg> ثبت درخواست سفارش</h2><button class="btn secondary" onclick="closePayment()">بستن</button></div>
     <div id="paymentSummary" class="card" style="margin-top:15px;background:#f7faf8"></div>
     <div class="notice">این مرحله فقط درخواست سفارش را ثبت می‌کند. هنوز درگاه بانکی متصل نیست؛ هیچ مبلغی دریافت نمی‌شود و این درخواست به معنی پرداخت یا تأیید نهایی سفارش نیست.</div>
     <button class="btn primary" style="width:100%;margin-top:10px" onclick="completePayment()">ثبت درخواست سفارش</button>
@@ -2072,7 +2135,7 @@ document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderS
 </div>
 <div id="orderSuccess" class="hidden" style="position:fixed;inset:0;background:#0008;z-index:110;padding:18px">
   <div style="max-width:500px;margin:12vh auto;background:#fff;border-radius:22px;padding:25px;text-align:center">
-    <div style="font-size:45px">✅</div><h2>درخواست سفارش ثبت شد</h2>
+    <div style="font-size:45px"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg></div><h2>درخواست سفارش ثبت شد</h2>
     <p class="muted">این درخواست هنوز پرداخت نشده و تأیید نهایی نیست. کد تحویل فقط پس از تأیید پرداخت نمایش داده می‌شود.</p>
     <div style="font-size:30px;font-weight:bold;letter-spacing:5px;margin:20px 0" id="deliveryCode"></div>
     <button class="btn primary" onclick="closeSuccess()">متوجه شدم</button>
@@ -2845,7 +2908,6 @@ function filterMarketCategory(category){
 }
 </script>
 
-
 <script>
 function renderAdminDashboard(){
   if(!isAdmin()) return;
@@ -2894,7 +2956,6 @@ window.renderAdmin=function(){
   };
 })();
 </script>
-
 
 <script>
 (function(){
@@ -2977,7 +3038,6 @@ window.renderAdmin=function(){
   });
 })();
 </script>
-
 
 <script>
 /* ---- Manager alerts --------------------------------------------------------
@@ -3101,7 +3161,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
   setTimeout(v99AttachManagerAlertHook,50);
 })();
 </script>
-
 
 <script>
 /* =========================
@@ -3262,7 +3321,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
 })();
 </script>
 
-
 <script>
 /* v110 - Backend readiness checklist */
 (function(){
@@ -3338,7 +3396,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
   document.addEventListener('DOMContentLoaded', render);
 })();
 </script>
-
 
 <script>
 /* v110 - Authentication UI preparation */
@@ -3574,7 +3631,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
 })();
 </script>
 
-
 <script>
 /* v110 - Admin dashboard demo */
 (function(){
@@ -3667,7 +3723,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
   document.addEventListener('DOMContentLoaded', render);
 })();
 </script>
-
 
 <script>
 /* v110 - Order workflow demo */
@@ -3767,9 +3822,7 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
 })();
 </script>
 
-
 <!-- Mock payment persistence and actions removed. -->
-
 
 <script>
 /* ===== Ratings & Reviews v110 ===== */
@@ -3940,7 +3993,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
 })();
 </script>
 
-
 <script>
 /* ===== Secure Messaging v110 ===== */
 (function(){
@@ -4047,7 +4099,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
   });
 })();
 </script>
-
 
 <script>
 /* ===== Notifications v110 ===== */
@@ -4156,7 +4207,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
 })();
 </script>
 
-
 <script>
 /* ===== Access Control & Security v110 ===== */
 (function(){
@@ -4241,7 +4291,6 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
   document.addEventListener("DOMContentLoaded",renderLogV1);
 })();
 </script>
-
 
 <script>
 /* v113 foundation: server is the source of truth for authenticated orders. */
@@ -4435,7 +4484,6 @@ async function renderOrders(){
 window.addEventListener('load',()=>{loadServerCatalog(true)});
 </script>
 
-
 <script>
 /* v208 — production integration bridge: HttpOnly session cookie + D1 products. */
 (function(){
@@ -4493,7 +4541,6 @@ window.nejatBedeCreateOrderV207=async function(selected){
 
 document.addEventListener('DOMContentLoaded',function(){ setTimeout(function(){ window.loadServerCatalog(true); },200); });
 </script>
-
 
 <script>
 async function loadSocialFeed(){
@@ -5465,5 +5512,4 @@ async function openDiscountProduct(id){
 </script>
 
 </body></html>
-
 

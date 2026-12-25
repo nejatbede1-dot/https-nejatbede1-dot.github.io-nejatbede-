@@ -450,6 +450,21 @@ const missingScripts = localScripts.filter((src) => !fs.existsSync(new URL('./li
 check(missingScripts.length === 0, 'every local <script src> must exist in live-v211', missingScripts.join(', '));
 check(localScripts.every((src) => !src.includes('advertising-tariffs')), 'the dead advertising-tariffs script tag must stay removed');
 check(/account\.role!=='customer'\)\{box\.innerHTML='<div class="notice">برای دیدن درخواست‌های دنبال‌کردن/.test(markup), 'guests must not call the follow-request endpoint and eat a 401');
+
+// The interface is drawn with inline icons, not emoji: an emoji is whatever
+// glyph the operating system happens to ship, and it broke the brand mark once
+// already.
+const iconUses = [...markup.matchAll(/<use href="#i-([a-z0-9-]+)"/g)].map((m) => m[1]);
+const iconSymbols = new Set([...markup.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map((m) => m[1]));
+check(iconSymbols.size >= 30, 'the icon sprite must define the interface icons', `${iconSymbols.size} symbols`);
+check(iconUses.length > 100, 'the markup must use those icons', `${iconUses.length} uses`);
+check(iconUses.every((name) => iconSymbols.has(name)), 'every icon used must be defined in the sprite');
+const markupOnly = markup.split(/<script[\s\S]*?<\/script>/).join('');
+check(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u.test(markupOnly), 'no emoji may be left in the markup');
+check(/\.ic\{width:1em;height:1em/.test(markup), 'icons must scale with the text around them');
+check(markup.includes('.icon-sprite{display:none}'), 'the sprite itself must not be painted');
+check(/h2 \.ic,h3 \.ic,h4 \.ic\{width:\.85em/.test(markup), 'heading icons must step back from the text');
+check(markup.includes('Lucide'), 'the icon set must keep its licence note');
 check((markup.match(/hrail--full/g) || []).length >= 2 && !/id="(customerList|classifiedFeed)"[^>]*hrail--full/.test(markup), 'only the feed may take a full screen per card');
 check(/@media\(min-width:900px\)\{\s*\.hrail:not\(\.hrail--full\)\{display:grid/.test(markup), 'cards must return to a grid above 900px');
 check(/@media\(max-width:520px\)\{\.hrail:not\(\.hrail--full\)>\*\{flex-basis:88%/.test(markup), 'a phone must show one card with a peek of the next');

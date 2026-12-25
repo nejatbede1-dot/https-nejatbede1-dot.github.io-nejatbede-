@@ -13,7 +13,7 @@
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
     "live-v211/index.js": "0a35ee645879d8e1af20ef2e458c08a52fa7b394e6d2379e217b737efde20215",
-    "live-v211/index.html": "de4ffed1408eef650b88e283eed661501ecf2faf23e8ac990a143389dc1033bf",
+    "live-v211/index.html": "66e424ed4bcd93192c46a66e2f78f4527eb158031d47d50d1f3d4e665f1b9282",
     "live-v211/manifest.json": "19e247dbf05a794259782838e9afbd149723a56ab16227a145abc74db4169e60",
     "live-v211/sw.js": "5c7537488f464e519d7b259d339f508b0e1ad57353fc76dcf6b6337be7397fb7",
     "live-v211/icons/icon-192.png": "d4c6634294ee237c8d1a0e57b1cdd626f9b6c3d97766000bd46536297becc3d6",
@@ -44,7 +44,7 @@
     "scripts/verify-version.mjs": "9378cbb24472b0d73530426f2ba457a631c9c29dcf5e1972b8fa495a9dcc954c",
     "scripts/bump-version.mjs": "093e8a23b0c9560c428803993b836adec348561ce44b95152c4a8d16135121dd",
     "test.update.mjs": "038e522841a879940d118bea6d3943fb128020e3b6f0b8dd7ce7b0cd3a17679d",
-    "test.settings.mjs": "7799ad84307e5f3cf2cd9b762740b4a22cc89be5f0c7ef6af6cdcd6c79427ac9",
+    "test.settings.mjs": "242018f7a2da9ca92a8990218be58b9e3a4ae81eca77f6f22497817bbe4d5dc4",
     "scripts/seed-official-posts.mjs": "490ff704fc1e16b870a8dd32a3ed790e529584cf1ce8e9729735625dc56e7938",
     "test.seed.mjs": "2a46aa3f85f29ba961866d886908e8f94d7bdf29d152f24d66dd65205a777b5a",
     "UPDATES.md": "b4ec434f513dc7a41d30922d65a2e74fe78dcf6a0dbe5a7a3a86d08a12685705"
