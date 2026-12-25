@@ -71,6 +71,23 @@ npm run test:settings   # settings hub, guest session, dark mode, plural profile
 npm run release:check
 ```
 
+## Deploying
+
+`deploy:production` refuses to run without both variables: the confirmation is
+the guard against an accidental deploy, and the base URL is required so the
+post-deploy health checks cannot be skipped.
+
+```bash
+PRODUCTION_BASE_URL=https://nejatbede.ir \
+PRODUCTION_DEPLOY_CONFIRM=I_UNDERSTAND \
+npm run deploy:production
+```
+
+It runs `wrangler whoami`, checks the remote migration list and the
+`CURSOR_SECRET` secret, applies migrations, deploys the worker, then requires
+`/api/health`, `/api/health/db` and `/api/health/config` to answer 200. Confirm
+the release with `curl -s https://nejatbede.ir/api/version`.
+
 ## تاریخچه — v212: سیستم به‌روزرسانی
 
 v212 is based directly on v211. No earlier versions are being rebuilt.

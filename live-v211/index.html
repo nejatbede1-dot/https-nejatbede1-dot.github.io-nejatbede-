@@ -2005,7 +2005,9 @@ function renderCustomer(){
  cb.innerHTML=rows+`<button class="btn primary" onclick="openPayment()">💳 ادامه و ثبت سفارش</button>`;
 }
 
-renderCustomer();renderSeller();renderOrderAccountStatus();
+/* This block runs before the account helpers are defined, so the first render
+   waits for DOMContentLoaded instead of throwing and skipping it. */
+document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderSeller();renderOrderAccountStatus();});
 </script>
 
 <div id="printReceipt" style="display:none">
@@ -2934,6 +2936,107 @@ window.renderAdmin=function(){
 
 
 <script>
+/* ---- Manager alerts --------------------------------------------------------
+   The assistant alert panel, its three buttons and the v99 smart-issue hook all
+   call these helpers, but the module was lost when the assistant page was split
+   into script blocks, so the hook threw on load and the buttons did nothing.
+   Alerts live in this browser next to the issue log, newest first, capped. */
+var MANAGER_ALERTS_KEY = 'nejatManagerAlertsV1';
+var MANAGER_ALERTS_MAX = 50;
+function readManagerAlertsV1() {
+  try {
+    var list = JSON.parse(localStorage.getItem(MANAGER_ALERTS_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+function writeManagerAlertsV1(list) {
+  try { localStorage.setItem(MANAGER_ALERTS_KEY, JSON.stringify(list.slice(0, MANAGER_ALERTS_MAX))); } catch (e) {}
+}
+function managerAlertFa(value) {
+  return typeof toPersianDigitsV213 === 'function' ? toPersianDigitsV213(value) : String(value);
+}
+/* One alert per issue: the same high severity issue may be seen many times, and
+   the hook fires on every addSmartIssue call. */
+var MANAGER_ALERT_SEEN_KEY = 'nejatManagerAlertSeenV1';
+function readSeenManagerAlertsV1() {
+  try {
+    var list = JSON.parse(localStorage.getItem(MANAGER_ALERT_SEEN_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) { return []; }
+}
+function markManagerAlertSeenV1(id) {
+  var seen = readSeenManagerAlertsV1();
+  if (seen.indexOf(id) === -1) seen.unshift(id);
+  try { localStorage.setItem(MANAGER_ALERT_SEEN_KEY, JSON.stringify(seen.slice(0, MANAGER_ALERTS_MAX * 4))); } catch (e) {}
+}
+function queueManagerAlertV1(issue) {
+  if (!issue) return null;
+  var message = String(issue.message || issue.title || '').trim();
+  if (!message) return null;
+  var id = String(issue.id || issue.time || '') + '|' + message;
+  var list = readManagerAlertsV1();
+  if (list.some(function (alert) { return alert && alert.id === id; })) return null;
+  /* An alert the manager cleared stays cleared, even while the issue log still
+     holds the open issue. */
+  if (readSeenManagerAlertsV1().indexOf(id) !== -1) return null;
+  var alert = {
+    id: id,
+    message: message,
+    severity: String(issue.severity || 'high'),
+    type: String(issue.type || 'general'),
+    time: issue.time || new Date().toISOString(),
+    read: false
+  };
+  list.unshift(alert);
+  writeManagerAlertsV1(list);
+  return alert;
+}
+function renderManagerAlertsV1() {
+  var list = readManagerAlertsV1();
+  var unread = list.filter(function (alert) { return !alert.read; }).length;
+  var status = document.getElementById('managerAlertStatus');
+  if (status) {
+    status.innerHTML = '<span class="ai-alert-badge">هشدارهای مهم: ' + managerAlertFa(list.length) + '</span>' +
+      (unread ? ' <span class="ai-alert-badge">خوانده‌نشده: ' + managerAlertFa(unread) + '</span>' : '');
+  }
+  var box = document.getElementById('managerAlertList');
+  if (box) {
+    box.innerHTML = list.length ? list.map(function (alert) {
+      var when = alert.time ? new Date(alert.time).toLocaleString('fa-IR') : '';
+      return '<div class="server-watchdog-event ' + (alert.read ? 'server-watchdog-ok' : 'server-watchdog-down') + '">' +
+        '<strong>' + (alert.severity === 'high' ? '⚠️ مهم' : 'ℹ️ اطلاع') + '</strong> — ' + esc(alert.message || '') +
+        '<div class="event-time">' + esc(when) + (alert.read ? ' · خوانده شد' : '') + '</div></div>';
+    }).join('') : 'هنوز هشدار مهمی ثبت نشده است.';
+  }
+  return { total: list.length, unread: unread };
+}
+function refreshManagerAlertsV1() {
+  /* Pull whatever the assistant already recorded as high severity, then redraw
+     the panel and the admin badge. */
+  try {
+    var issues = JSON.parse(localStorage.getItem('nejatSmartIssuesV1') || '[]');
+    if (Array.isArray(issues)) issues.forEach(function (issue) { if (issue && issue.severity === 'high') queueManagerAlertV1(issue); });
+  } catch (e) {}
+  var state = renderManagerAlertsV1();
+  if (typeof window.refreshAdminDashboardV1 === 'function') window.refreshAdminDashboardV1();
+  return state;
+}
+function markAllManagerAlertsReadV1() {
+  writeManagerAlertsV1(readManagerAlertsV1().map(function (alert) { alert.read = true; return alert; }));
+  return renderManagerAlertsV1();
+}
+function clearReadManagerAlertsV1() {
+  readManagerAlertsV1().forEach(function (alert) { if (alert.read) markManagerAlertSeenV1(alert.id); });
+  writeManagerAlertsV1(readManagerAlertsV1().filter(function (alert) { return !alert.read; }));
+  return renderManagerAlertsV1();
+}
+window.queueManagerAlertV1 = queueManagerAlertV1;
+window.refreshManagerAlertsV1 = refreshManagerAlertsV1;
+window.markAllManagerAlertsReadV1 = markAllManagerAlertsReadV1;
+window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
+</script>
+
+<script>
 (function v99AttachManagerAlertHook(){
   if(window.__v99ManagerHookAttached)return;
   if(typeof window.addSmartIssue==='function'){
@@ -3021,20 +3124,14 @@ window.renderAdmin=function(){
           const cls = ev.ok ? 'server-watchdog-ok' : 'server-watchdog-down';
           return '<div class="server-watchdog-event '+cls+'">' +
             '<strong>' + (ev.ok ? '✓ موفق' : '✕ ناموفق') + '</strong> — ' +
-            escapeHtmlV101(ev.message || '') +
-            '<div class="event-time">' + escapeHtmlV101(fmtTime(ev.time)) +
+            esc(ev.message || '') +
+            '<div class="event-time">' + esc(fmtTime(ev.time)) +
             (ev.latencyMs != null ? ' · ' + ev.latencyMs + ' ms' : '') +
             '</div></div>';
         }).join('');
       }
     }
   };
-
-  function escapeHtmlV101(value){
-    return String(value).replace(/[&<>"']/g, function(ch){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];
-    });
-  }
 
   window.runServerHealthCheckV1 = async function(){
     const endpointEl = document.getElementById('watchdogApiEndpointV1');
@@ -4554,9 +4651,9 @@ async function loadSocialFollowRequests(){
   const d=await apiJson('/api/social/follow-requests');
   const requests=Array.isArray(d.requests)?d.requests:[];
   if(!requests.length){box.innerHTML='<div class="empty">درخواست معلقی ندارید.</div>';return;}
-  box.innerHTML=requests.map(r=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0"><div><strong>'+escapeHtmlV101(r.display_name||'کاربر نجات بده')+'</strong><div class="muted" style="font-size:12px">'+escapeHtmlV101(r.follower_user_id)+'</div></div><div class="row"><button type="button" class="btn primary" data-follow-action="accept" data-follower-id="'+escapeHtmlV101(r.follower_user_id)+'">پذیرش</button><button type="button" class="btn secondary" data-follow-action="reject" data-follower-id="'+escapeHtmlV101(r.follower_user_id)+'">رد</button></div></div>').join('');
+  box.innerHTML=requests.map(r=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0"><div><strong>'+esc(r.display_name||'کاربر نجات بده')+'</strong><div class="muted" style="font-size:12px">'+esc(r.follower_user_id)+'</div></div><div class="row"><button type="button" class="btn primary" data-follow-action="accept" data-follower-id="'+esc(r.follower_user_id)+'">پذیرش</button><button type="button" class="btn secondary" data-follow-action="reject" data-follower-id="'+esc(r.follower_user_id)+'">رد</button></div></div>').join('');
   box.onclick=event=>{const button=event.target.closest('button[data-follow-action][data-follower-id]');if(!button||!box.contains(button))return;const action=button.dataset.followAction;if(action!=='accept'&&action!=='reject')return;respondSocialFollowRequest(button.dataset.followerId,action);};
- }catch(e){box.innerHTML='<div class="notice">برای دیدن درخواست‌ها ابتدا وارد حساب شوید. '+escapeHtmlV101(e.message)+'</div>';}
+ }catch(e){box.innerHTML='<div class="notice">برای دیدن درخواست‌ها ابتدا وارد حساب شوید. '+esc(e.message)+'</div>';}
 }
 async function respondSocialFollowRequest(followerId,action){
  try{await apiJson('/api/social/follow-requests/'+encodeURIComponent(followerId)+'/'+action,{method:'POST',body:JSON.stringify({})});toast(action==='accept'?'درخواست پذیرفته شد.':'درخواست رد شد.');await loadSocialFollowRequests();await loadSocialFeed();}

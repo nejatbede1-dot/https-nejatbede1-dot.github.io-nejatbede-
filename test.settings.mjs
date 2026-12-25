@@ -404,6 +404,33 @@ check(markup.includes("toPersianDigitsV213(index + 1) + ' از ' + toPersianDigi
 check(/\.deck-dot\{[^}]*min-height:0/.test(markup), 'the global 42px button rule must not stretch the dots');
 check(/\.deck-in-next\{animation:deckInNext/.test(markup) && /\.deck-in-prev\{animation:deckInPrev/.test(markup), 'a turned page slides in from the side it came from');
 check(/@media\(prefers-reduced-motion:reduce\)\{\.deck-in-next,\.deck-in-prev\{animation:none\}\}/.test(markup), 'page turning respects reduced motion');
+
+// A split of the assistant page once dropped a whole module, and nothing caught
+// it because the only symptom was a console error at runtime.
+const handlerNames = new Set();
+for (const handler of markup.matchAll(/on(?:click|change|submit|input|keyup|keydown|blur|focus)="([^"]*)"/g)) {
+  for (const call of handler[1].matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) handlerNames.add(call[1]);
+}
+const declared = new Set([
+  ...[...markup.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]),
+  ...[...markup.matchAll(/(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=/g)].map((m) => m[1]),
+  ...[...markup.matchAll(/window\.([A-Za-z_$][\w$]*)\s*=/g)].map((m) => m[1])
+]);
+const keywords = new Set(['if', 'for', 'while', 'switch', 'return', 'typeof', 'new', 'catch']);
+const builtins = new Set(['String', 'Number', 'Boolean', 'Array', 'Object', 'JSON', 'Date', 'parseInt', 'parseFloat', 'isNaN', 'encodeURIComponent', 'decodeURIComponent', 'setTimeout', 'clearTimeout', 'fetch', 'alert', 'confirm']);
+const brokenHandlers = [...handlerNames].filter((name) => !declared.has(name) && !keywords.has(name) && !builtins.has(name));
+check(brokenHandlers.length === 0, 'no inline handler may call an undefined function', brokenHandlers.join(', '));
+
+check(markup.includes('function queueManagerAlertV1('), 'the manager alert queue exists');
+check(markup.includes('function refreshManagerAlertsV1('), 'the alert refresh button has an implementation');
+check(markup.includes('function markAllManagerAlertsReadV1('), 'the read all button has an implementation');
+check(markup.includes('function clearReadManagerAlertsV1('), 'the clear read button has an implementation');
+check(markup.includes("var MANAGER_ALERTS_KEY = 'nejatManagerAlertsV1';"), 'alerts use the key the admin badge reads');
+check(markup.includes('if (readSeenManagerAlertsV1().indexOf(id) !== -1) return null;'), 'a cleared alert must not come back on refresh');
+check(markup.includes('if (alert.read) markManagerAlertSeenV1(alert.id);'), 'clearing read alerts remembers them');
+check(!markup.includes('escapeHtmlV101'), 'one escaper only: nothing may call the removed escapeHtmlV101');
+check(markup.includes("document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderSeller();renderOrderAccountStatus();});"), 'the first render waits until the account helpers exist');
+check(!/^renderCustomer\(\);renderSeller\(\);/m.test(markup), 'no render may run before getCurrentAccount is defined');
 check((markup.match(/hrail--full/g) || []).length >= 2 && !/id="(customerList|classifiedFeed)"[^>]*hrail--full/.test(markup), 'only the feed may take a full screen per card');
 check(/@media\(min-width:900px\)\{\s*\.hrail:not\(\.hrail--full\)\{display:grid/.test(markup), 'cards must return to a grid above 900px');
 check(/@media\(max-width:520px\)\{\.hrail:not\(\.hrail--full\)>\*\{flex-basis:88%/.test(markup), 'a phone must show one card with a peek of the next');
