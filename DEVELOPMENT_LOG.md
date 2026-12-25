@@ -105,3 +105,60 @@
 - Deploy واقعی: اجرا نشده
 - Migration واقعی: اجرا نشده
 - وضعیت: بسته و تأییدشده
+
+---
+
+## پرونده P-011: سیستم به‌روزرسانی و انتشار v212
+
+- شناسه پرونده: P-011
+- عنوان: سیستم به‌روزرسانی پلتفرم و انتشار نسخه v212
+- تاریخ: ۲۵ دسامبر ۲۰۲۶
+- نسخه قبلی: v211 (`0.0.211`) — نسخه جدید: v212 (`0.0.212`)، سرویس‌ورکر `v212.0`
+
+### یافته‌ها
+
+- شماره نسخه در ۹ نقطه دستی تکرار می‌شد و هیچ بررسی هم‌خوانی وجود نداشت.
+- `scripts/verify-release.mjs` سراغ `worker/index.js` می‌رفت که در مخزن نیست؛ ورودی واقعی طبق
+  `worker/wrangler.toml` فایل `live-v211/index.js` است. نتیجه: `npm run release:check` از
+  همان مرحله شکسته بود.
+- هیچ مسیر `/api/version` و هیچ نشانه‌ای در کلاینت برای «نسخه جدید آماده است» وجود نداشت؛
+  سرویس‌ورکر با `skipWaiting` نسخه تازه را فعال می‌کرد اما تب باز تا رفرش دستی همان کد قبلی را
+  اجرا می‌کرد.
+
+### تغییرات
+
+- `live-v211/index.js`: ثابت‌های `RELEASE_VERSION` / `SW_RELEASE` / `RELEASE_DATE`، مسیر
+  عمومی `GET /api/version` با `no-store` (در حالت پیکربندی ناقص هم پاسخ می‌دهد)، و
+  استفاده `/api/health` از همان ثابت.
+- `live-v211/sw.js`: `VERSION = 'v212.0'`، اعلام `NEJAT_UPDATE_READY` بعد از `clients.claim()`،
+  کانال `NEJAT_SKIP_WAITING` و `NEJAT_GET_VERSION`.
+- `live-v211/index.html`: `window.NEJAT_RELEASE`، بنر `#updateBar` با دکمه‌های
+  «به‌روزرسانی»/«بعداً»، بررسی `/api/version` در سه زمان (بارگذاری، هر ۵ دقیقه،
+  `visibilitychange`)، پاک‌سازی کش + `registration.update()` + reload با fallback دوثانیه‌ای،
+  چیپ نسخه در فوتر (`#buildVersion`).
+- `scripts/bump-version.mjs` (جدید): به‌روزرسانی هم‌زمان همه لایه‌ها.
+- `scripts/verify-version.mjs` (جدید): دروازه هم‌خوانی ۱۴ لایه با مبنای `package.json`.
+- `scripts/verify-release.mjs`: ورودی استقرار از wrangler و نسخه مشتق‌شده از انتشار.
+- `test.update.mjs` (جدید): ۳۷ اَسِرشن برای قرارداد `/api/version`، HTML و سرویس‌ورکر.
+- `test.pwa.mjs`: یافتن بلوک ثبت سرویس‌ورکر بر اساس محتوا (بلوک بررسی نسخه بعد از آن اضافه شده).
+- `package.json`: نسخه `0.0.212`، اسکریپت‌های `test:update`، `verify:version`، `bump:version` و
+  افزودن آن‌ها به `release:check`.
+- `UPDATES.md` (جدید)، `README.md` (بخش v212)، `README_Ali.md` (پرونده P-011).
+- `RELEASE-MANIFEST.json` بازسازی شد.
+
+### آزمون‌ها
+
+- `node test.mjs` — PASS
+- `node test.pwa.mjs` — PASS (۷۰ اَسِرشن)
+- `node test.update.mjs` — PASS (۳۷ اَسِرشن)
+- `node scripts/verify-version.mjs` — PASS (v212؛ ۱۴ لایه)
+- `node scripts/verify-release.mjs` — PASS (قبلاً شکسته بود)
+- `npm run release:check` — PASS
+
+### وضعیت
+
+- Commit محلی: `88dafad`.
+- Push به GitHub: تلاش شد، با 403 رد شد (توکن محیط فقط خواندنی است؛ هم روی
+  `git push` و هم روی Git Data API). پچ آماده تحویل داده شد.
+- Deploy واقعی: اجرا نشده (نیازمند Secretهای Cloudflare).
+- Migration واقعی: اجرا نشده (این نسخه Migration ندارد).

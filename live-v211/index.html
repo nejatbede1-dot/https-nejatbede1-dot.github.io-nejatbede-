@@ -10,7 +10,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v211</title>
+<title>نجات بده | مشتری و فروشنده | v212</title>
+<script>window.NEJAT_RELEASE={version:'v212',swVersion:'v212.0'};</script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7f5;color:#18321f}
 header{background:#176b3a;color:#fff;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
@@ -24,6 +25,11 @@ header h1{margin:0;font-size:23px}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav 
 input,select,textarea{width:100%;border:1px solid #d5dfd8;border-radius:12px;padding:11px;font:inherit;background:#fff}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full{grid-column:1/-1}
 .notice{padding:12px;border-radius:12px;background:#fff8d9;color:#675300;margin-bottom:12px}.hidden{display:none}.empty{text-align:center;padding:25px;color:#718078}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#f7faf8;border-radius:15px;padding:14px}.stat strong{font-size:21px;display:block;margin-top:5px}
+#updateBar{position:fixed;bottom:0;left:0;right:0;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 5%;background:#fff;border-top:2px solid #176b3a;box-shadow:0 -4px 18px #0000001a;font-size:14px}
+#updateBar.hidden{display:none}
+#updateBar button{border:0;border-radius:12px;padding:9px 14px;font:inherit;cursor:pointer}
+#updateBar .primary{background:#176b3a;color:#fff}
+#updateBar .secondary{background:#e8f3ec;color:#176b3a}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#18321f;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:50}
 @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}}@media(max-width:520px){.grid,.formgrid,.stats{grid-template-columns:1fr}.full{grid-column:auto}.hero h2{font-size:23px}}
 
@@ -1366,9 +1372,14 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b>♻️ نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی v211 · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v212</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
+<div id="updateBar" class="hidden" role="status" aria-live="polite">
+  <span id="updateText">نسخهٔ جدید نجات بده آماده است.</span>
+  <button class="primary" id="updateReload" type="button">به‌روزرسانی</button>
+  <button class="secondary" id="updateLater" type="button">بعداً</button>
+</div>
 
 <script>
 const KEY='nejatSharedV8', CART='nejatCartV8';
@@ -4116,6 +4127,100 @@ async function openDiscountProduct(id){
       if (config && config.environment === 'production') return navigator.serviceWorker.register('/sw.js');
     })
     .catch(function () {});
+})();
+</script>
+
+<script>
+// Update system. Three layers can hand a visitor an old build: the edge, the
+// service-worker cache, and the tab that is already open. /api/version is the
+// single source of truth for what the server runs; when it disagrees with the
+// build this document was rendered from, the tab offers a reload instead of
+// silently keeping stale code (and never drops a half-filled form on its own).
+(function () {
+  var build = window.NEJAT_RELEASE || { version: '', swVersion: '' };
+  var CHECK_INTERVAL = 5 * 60 * 1000;
+  var RELOAD_FALLBACK = 2000;
+  var reloading = false;
+
+  function el(id) { return document.getElementById(id); }
+
+  function showUpdate(remoteVersion) {
+    var bar = el('updateBar');
+    if (!bar) return;
+    var label = el('updateText');
+    if (label && remoteVersion && remoteVersion !== build.version) {
+      label.textContent = 'نسخهٔ جدید (' + remoteVersion + ') آماده است. برای دریافت، صفحه را به‌روزرسانی کنید.';
+    }
+    bar.classList.remove('hidden');
+  }
+
+  function hideUpdate() {
+    var bar = el('updateBar');
+    if (bar) bar.classList.add('hidden');
+  }
+
+  // Clear every cache first: the reload must not be answered by the shell that
+  // is being replaced.
+  function reloadWithFreshShell() {
+    if (reloading) return;
+    reloading = true;
+    var jobs = [];
+    try {
+      if (window.caches && caches.keys) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+        }));
+      }
+    } catch (error) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        jobs.push(navigator.serviceWorker.getRegistration().then(function (registration) {
+          return registration && registration.update ? registration.update() : null;
+        }));
+      }
+    } catch (error) {}
+    var done = function () { window.location.reload(); };
+    Promise.all(jobs).then(done).catch(done);
+    setTimeout(done, RELOAD_FALLBACK);
+  }
+
+  function checkVersion() {
+    return fetch('/api/version', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (info) {
+        if (!info || !info.version) return;
+        if (info.version !== build.version) showUpdate(info.version);
+        else hideUpdate();
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var reloadButton = el('updateReload');
+    var laterButton = el('updateLater');
+    if (reloadButton) reloadButton.addEventListener('click', reloadWithFreshShell);
+    if (laterButton) laterButton.addEventListener('click', hideUpdate);
+
+    checkVersion();
+    setInterval(checkVersion, CHECK_INTERVAL);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) checkVersion();
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        var data = event.data || {};
+        var version = data.version || '';
+        if (data.type === 'NEJAT_UPDATE_READY' && version && version !== build.swVersion) showUpdate();
+        if (data.type === 'NEJAT_VERSION' && version && version !== build.swVersion) showUpdate();
+      });
+      // A new worker taking control means the shell changed underneath this tab.
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        var controller = navigator.serviceWorker.controller;
+        if (controller && controller.postMessage) controller.postMessage({ type: 'NEJAT_GET_VERSION' });
+      });
+    }
+  });
 })();
 </script>
 

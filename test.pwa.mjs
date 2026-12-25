@@ -95,7 +95,11 @@ check(head.includes('<meta name="apple-mobile-web-app-capable" content="yes">'),
 check(head.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'), 'index.html must set the status bar style');
 check(head.includes('<meta name="apple-mobile-web-app-title" content="نجات بده">'), 'index.html must set the home screen title');
 
-const registrationScript = html.slice(html.lastIndexOf('<script>'));
+// The registration lives in its own block; later blocks (the update checker) are
+// allowed to follow it, so the block is selected by content, not by position.
+const registrationScript = html
+  .split('<script>')
+  .find((block) => block.includes("navigator.serviceWorker.register('/sw.js')")) || '';
 check(registrationScript.includes("navigator.serviceWorker.register('/sw.js')"), 'index.html must register the service worker');
 check(registrationScript.includes("'serviceWorker' in navigator"), 'registration must be feature-detected');
 check(registrationScript.includes("config.environment === 'production'"), 'registration must be gated on the production environment');

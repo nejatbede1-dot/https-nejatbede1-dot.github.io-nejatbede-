@@ -1,4 +1,57 @@
-# نجات بده v209 — Public catalog boundary hardening
+# نجات بده v212 — سیستم به‌روزرسانی
+
+v212 is based directly on v211. No earlier versions are being rebuilt.
+
+## Real issue fixed
+
+A deploy could land while every visitor kept running the previous build: the
+edge could answer with a cached document, the service worker pinned the shell in
+a cache named after an old version, and an open tab had no way to learn that the
+release under it had changed. Nothing in the repository could prove which build
+was live either, because the release version was written by hand in nine places
+and `scripts/verify-release.mjs` looked for `worker/index.js`, a file that does
+not exist in the repo — so `npm run release:check` could not pass at all.
+
+## What changed
+
+- `/api/version` (public, `no-store`) publishes `version`, `sw_version`,
+  `released_at` and `environment`, and keeps answering while configuration is
+  incomplete so a broken deploy stays measurable.
+- `RELEASE_VERSION`, `SW_RELEASE` and `RELEASE_DATE` are single constants in the
+  Worker; `/api/health` reads the same constant instead of a literal.
+- The document declares `window.NEJAT_RELEASE` and polls `/api/version` on load,
+  every five minutes and on `visibilitychange`; when the server disagrees it
+  shows an update banner with «به‌روزرسانی» / «بعداً» instead of reloading under
+  the user's hands.
+- Accepting the update clears every cache, calls `registration.update()` and
+  reloads, with a two-second fallback reload.
+- The service worker announces `NEJAT_UPDATE_READY` to every controlled window
+  after `clients.claim()`, and accepts `NEJAT_SKIP_WAITING` /
+  `NEJAT_GET_VERSION` messages.
+- `scripts/bump-version.mjs` bumps every layer at once;
+  `scripts/verify-version.mjs` fails the release if any layer drifts (14 layers).
+- `scripts/verify-release.mjs` resolves the entry point from `worker/wrangler.toml`
+  instead of the missing `worker/index.js`, and derives the package version from
+  the release instead of a hardcoded literal.
+- `test.update.mjs` covers the endpoint contract, the banner and the worker
+  messages; `UPDATES.md` documents the whole cycle.
+
+## Verification
+
+```
+npm run release:check
+Version verification: PASS (v212; service worker v212.0; 14 layers agree)
+Update system tests: PASS (37 assertions; release v212, service worker v212.0)
+```
+
+## Still required before production
+
+- Deploy v212 through the usual path (`worker/wrangler.production.toml`).
+- Confirm `https://nejatbede.ir/api/version` reports `v212` after the deploy.
+
+---
+
+## تاریخچه — v209: Public catalog boundary hardening
 
 v209 is based directly on v208. No earlier versions are being rebuilt.
 

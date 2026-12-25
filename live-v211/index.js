@@ -3,6 +3,15 @@ import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64url
 import { hashPassword, needsRehash, parsePasswordHash, verifyPassword } from './core/password.js';
 import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
 
+// Release identity. Every layer that can be cached or pinned (edge, worker,
+// service worker, open tabs) carries a version, and they must all agree or an
+// update silently serves an old shell. scripts/bump-version.mjs rewrites these
+// constants, verification scripts/verify-version.mjs rejects any drift, and
+// /api/version publishes them so a client can measure itself against the server.
+const RELEASE_VERSION = 'v212';
+const SW_RELEASE = 'v212.0';
+const RELEASE_DATE = '2026-12-25';
+
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
 const makeRequestId = () => crypto.randomUUID();
 
@@ -550,7 +559,7 @@ export default {
       headers.set('X-Request-ID', requestId);
       return new Response(request.method === 'HEAD' ? null : asset.body, { status: 200, headers });
     }
-    if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
+    if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/version' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }
 
@@ -3218,6 +3227,30 @@ const cartView = async (env, userId) => {
       }
     }
 
+    // Public, unauthenticated, never cached: the only thing a client can use to
+    // discover the release the server is actually running. It answers even when
+    // configuration is incomplete so a broken deploy is still measurable.
+    if (url.pathname === '/api/version' && request.method === 'OPTIONS') {
+      return corsPreflight(request, env, 'GET, HEAD, OPTIONS', 'Content-Type', requestId);
+    }
+
+    if (url.pathname === '/api/version' && request.method === 'HEAD') {
+      return new Response(null, { status: 200, headers: corsHeaders(request, env, { 'X-Request-ID': requestId }) });
+    }
+
+    if (url.pathname === '/api/version' && request.method === 'GET') {
+      const production = String(env?.ENVIRONMENT || '').trim().toLowerCase() === 'production';
+      return respond({
+        ok: true,
+        service: 'nejat-bede-api',
+        version: RELEASE_VERSION,
+        sw_version: SW_RELEASE,
+        released_at: RELEASE_DATE,
+        environment: production ? 'production' : 'non-production',
+        update: { check_path: '/api/version', sw_path: '/sw.js', app_path: '/' }
+      });
+    }
+
     if (url.pathname === '/api/health' && request.method === 'OPTIONS') {
       return corsPreflight(request, env, 'GET, HEAD, OPTIONS', 'Content-Type', requestId);
     }
@@ -3230,7 +3263,7 @@ const cartView = async (env, userId) => {
       return respond({
         ok: !configError,
         service: 'nejat-bede-api',
-        version: 'v211',
+        version: RELEASE_VERSION,
         timestamp: new Date().toISOString(),
         errors: await healthErrorSummary(env),
         ...(configError ? { error: 'configuration_not_ready' } : {})
