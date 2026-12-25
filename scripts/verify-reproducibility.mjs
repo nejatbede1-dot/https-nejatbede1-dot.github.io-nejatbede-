@@ -11,7 +11,7 @@ const files = [
   ...fs.readdirSync(path.join(root, 'migrations')).filter(n => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(n)).sort((a,b) => Number(a.split('_')[0])-Number(b.split('_')[0]) || a.localeCompare(b)).map(n => `migrations/${n}`),
   'scripts/prepare-staging.mjs','scripts/deploy-staging.mjs','scripts/prepare-production.mjs','scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs','scripts/verify-release.mjs','scripts/verify-artifact.mjs',
-  'scripts/create-release-manifest.mjs','scripts/verify-manifest.mjs','scripts/verify-reproducibility.mjs','scripts/verify-version.mjs','scripts/bump-version.mjs','test.update.mjs','test.settings.mjs','UPDATES.md'
+  'scripts/create-release-manifest.mjs','scripts/verify-manifest.mjs','scripts/verify-reproducibility.mjs','scripts/verify-version.mjs','scripts/bump-version.mjs','test.update.mjs','test.settings.mjs','scripts/seed-official-posts.mjs','test.seed.mjs','UPDATES.md'
 ];
 function sha256(rel) {
   const p = path.join(root, rel);

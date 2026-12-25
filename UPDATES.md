@@ -54,6 +54,29 @@ v213 روی همان زنجیرهٔ انتشار v212 سوار می‌شود و 
 پنل‌هایی که فقط با `background:#fff` درون‌خطی سفید مانده بودند. `:focus-visible` هم
 برای پیمایش با کیبورد اضافه شد.
 
+### پست‌های رسمی و بذرپاشی (seed)
+
+فید شبکهٔ اجتماعی پیش از این خالی بود، چون پست‌های رسمی هرگز در D1 پروداکشن
+نوشته نشده بودند. اکنون `scripts/seed-official-posts.mjs` این کار را انجام می‌دهد و
+می‌توان آن را هر چند بار خواستید دوباره اجرا کنید:
+
+```bash
+node scripts/seed-official-posts.mjs --dry-run   # فقط SQL را چاپ می‌کند
+node scripts/seed-official-posts.mjs             # D1 پروداکشن
+node scripts/seed-official-posts.mjs --local     # D1 محلی wrangler
+```
+
+- یک حساب رسمی (`official-nejat`، بدون رمز عبور، نقش `customer`) و پروفایل عمومی آن
+  ساخته می‌شود؛ فید فقط پست‌های کاربرِ `active` با پروفایل غیرخصوصی را نشان می‌دهد.
+- هفت پست رسمی (welcome، how-to-sell، safety-tips، payment-guide، delivery-guide،
+  community-rules، support-hours) با شناسهٔ ثابت `official-<seed_key>` نوشته می‌شود.
+- کلید یکتای `posts.seed_key` (migrationهای `0006` و `0007`) تضمین می‌کند اجرای دوباره
+  پست تکراری نسازد؛ اگر پستی حذف یا ویرایش شده باشد همان ردیف بازنویسی و بازمنتشر
+  می‌شود و `profiles.post_count` از نو حساب می‌شود.
+- `test.seed.mjs` همین SQL را روی SQLite واقعی دو بار اجرا می‌کند و تکرارنشدن، ترمیم
+  پست حذف‌شده، محدودیت یکتایی و دیده‌شدن همهٔ پست‌ها در خروجی `/api/social/feed` را
+  می‌سنجد.
+
 ### نسخه و مانیفست
 
 `v213` / `v213.0` در همان ۱۴ لایهٔ v212 نوشته می‌شود و `live-v211/manifest.json` هم

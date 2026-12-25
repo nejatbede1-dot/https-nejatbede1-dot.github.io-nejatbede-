@@ -197,3 +197,29 @@
 ### وضعیت انتشار
 
 - Push روی `main` و دیپلوی پروداکشن در همین گفتگو با تأیید صریح کاربر انجام شد.
+
+## پرونده P-013 — بذرپاشی پست‌های رسمی فید اجتماعی
+
+- عنوان: پر کردن فید خالی با پست‌های رسمی، به‌صورت تکرارپذیر
+- وضعیت: انجام و روی D1 پروداکشن اجرا شد
+- Migration جدید: `0006_official_posts.sql`، `0007_official_posts_seed_key_index.sql`
+
+### تغییرات
+
+- `migrations/0006_official_posts.sql` — ستون `posts.seed_key`.
+- `migrations/0007_official_posts_seed_key_index.sql` — ایندکس یکتای غیرشرطی روی
+  `seed_key` (SQLite برای upsert روی ایندکس شرطی، شرط را در `ON CONFLICT` هم می‌خواهد؛
+  ایندکس غیرشرطی این نیاز را حذف می‌کند و `NULL` همچنان تکراری‌پذیر است).
+- `scripts/seed-official-posts.mjs` — حساب رسمی بدون رمز عبور، پروفایل عمومی، هفت پست
+  با شناسهٔ ثابت، upsert روی `seed_key`، بازمحاسبهٔ `post_count`، حالت‌های
+  `--dry-run` / `--local` / `--verify-only` و بررسی پیش از اجرا که وجود ستون را
+  کنترل می‌کند.
+- `test.seed.mjs` — ۴۲ اَسِرشن روی همان SQL و روی خروجی `/api/social/feed`.
+- `package.json` — `seed:official-posts` و `test:seed` و افزودن تست به `release:check`.
+
+### اجرا و نتیجه
+
+- `wrangler d1 migrations apply nejat-bede --remote` — 0006 و 0007 اعمال شد.
+- `node scripts/seed-official-posts.mjs` — دو بار اجرا شد؛ هر دو بار ۷ پست و بدون تکرار.
+- `curl -s https://nejatbede.ir/api/social/feed` — هفت پست رسمی با `display_name`
+  «نجات بده · حساب رسمی» برگشت.

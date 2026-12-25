@@ -41,6 +41,12 @@ v213 is based directly on v212. No earlier versions are being rebuilt.
   "system" mode and repaints the `theme-color` meta tag. Readability fixes cover
   muted text, prices, pills, notices, inputs, tables, the update banner and the
   inline-white panels; `:focus-visible` keeps keyboard focus visible.
+- The social feed opens with official content again. `scripts/seed-official-posts.mjs`
+  creates the password-less `official-nejat` account and seven public posts
+  (welcome, how-to-sell, safety-tips, payment-guide, delivery-guide,
+  community-rules, support-hours) and is idempotent on the new `posts.seed_key`
+  (migrations `0006`/`0007`), so re-running it heals a deleted or edited post
+  instead of duplicating it. `test.seed.mjs` proves that against real SQLite.
 - The release is `v213` / `v213.0`, `live-v211/manifest.json` now carries its
   release, and `bump-version.mjs` / `verify-version.mjs` keep that field in step
   with the other 14 layers.
