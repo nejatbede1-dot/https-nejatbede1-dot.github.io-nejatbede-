@@ -90,7 +90,16 @@ const html = read('live-v211/index.html').toString('utf8');
 const head = html.slice(0, html.indexOf('</head>'));
 check(head.includes('<link rel="manifest" href="/manifest.json">'), 'index.html must link the manifest');
 check(head.includes('<meta name="theme-color" content="#0f172a">'), 'index.html must set theme-color');
-check(head.includes('<link rel="apple-touch-icon" href="/icons/icon-192.png">'), 'index.html must set the apple touch icon');
+check(head.includes('<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">'), 'index.html must set the apple touch icon');
+check(head.includes('<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">'), 'index.html must set the svg favicon');
+check(head.includes('<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">'), 'index.html must set a png favicon fallback');
+for (const [file, size] of [['/icons/favicon-32.png', 32], ['/icons/apple-touch-icon.png', 180]]) {
+  const iconPath = new URL(`live-v211${file}`, root);
+  check(fs.existsSync(iconPath), `${file} must exist`);
+  const png = fs.readFileSync(iconPath);
+  check(png.readUInt32BE(16) === size && png.readUInt32BE(20) === size, `${file} must really be ${size}x${size}`);
+}
+check(fs.readFileSync(new URL('live-v211/icons/favicon.svg', root), 'utf8').includes('#176b3a'), 'the favicon must use the brand green');
 check(head.includes('<meta name="apple-mobile-web-app-capable" content="yes">'), 'index.html must set apple-mobile-web-app-capable');
 check(head.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'), 'index.html must set the status bar style');
 check(head.includes('<meta name="apple-mobile-web-app-title" content="نجات بده">'), 'index.html must set the home screen title');

@@ -5,7 +5,9 @@
 <meta name="enamad" content="33132648">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0f172a">
-<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,7 +17,11 @@
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7f5;color:#18321f}
+*{box-sizing:border-box}
+/* A sideways drag on the page body is Chrome's history swipe, and it was
+   throwing people out of the site instead of turning a page. */
+html{overscroll-behavior-x:none}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7f5;color:#18321f}
 header{background:#176b3a;color:#fff;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
 header h1{margin:0;font-size:23px}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{border:0;border-radius:10px;padding:9px 13px;cursor:pointer;font:inherit}
 .nav .on{background:#fff;color:#176b3a}.nav button:not(.on){background:#ffffff22;color:#fff}
@@ -67,7 +73,8 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 
 /* Brand & homepage polish - v24 */
 .brand-mark{display:flex;align-items:center;gap:9px}
-.brand-mark .leaf{width:38px;height:38px;border-radius:13px;background:#fff;color:#176b3a;display:grid;place-items:center;font-size:22px;box-shadow:0 3px 10px #0002}
+.brand-mark .leaf{width:38px;height:38px;border-radius:13px;background:#fff;color:#176b3a;display:grid;place-items:center;flex:0 0 auto;box-shadow:0 3px 10px #0002}
+.brand-mark .leaf svg{width:26px;height:26px;display:block}
 .hero-home{position:relative;overflow:hidden;background:linear-gradient(135deg,#d8f3e2 0%,#fff 62%,#eef9f1 100%);border:1px solid #d7eadc}
 .hero-home:after{content:'🌱';position:absolute;left:22px;bottom:-18px;font-size:90px;opacity:.11;transform:rotate(-12deg)}
 .hero-kicker{display:inline-block;background:#176b3a;color:#fff;padding:6px 11px;border-radius:999px;font-size:12px;margin-bottom:10px}
@@ -529,7 +536,7 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 .deck-dots{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap;align-items:center}
 /* A 22px tap target around a 9px dot: the global button rule forces a 42px
    min-height on every button, which would turn the dots into pills. */
-.deck-dot{flex:0 0 auto;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.deck-dot{flex:0 0 auto;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent!important;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .deck-dot::after{content:'';width:9px;height:9px;border-radius:50%;background:#cbd5d1;transition:transform .15s,background .15s}
 .deck-dot.on::after{background:var(--accent,#2f7d4f);transform:scale(1.4)}
 .deck-nav{display:flex;gap:6px}
@@ -546,7 +553,7 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 </style>
 </head>
 <body>
-<header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="showTab('social')">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
+<header><div class="brand-mark"><div class="leaf"><svg class="brand-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.22 27.21A18.5 18.5 0 1 1 32.68 7.66" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><path d="M37.98 10.46 30.8 11.19 34.56 4.13Z" fill="currentColor"/><path d="M14.5 31.5C15.5 20.5 21 14.8 32.5 13.8 31.5 24.8 26 30.8 14.5 31.5Z" fill="currentColor"/><path d="M14.5 31.5 11.6 34.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 29.1C21 25.8 25.4 21.4 29.4 17.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg></div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="showTab('social')">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
 
 <div class="deck-bar" id="deckBar"><span class="deck-count" id="deckCount" role="status" aria-live="polite"></span><span class="deck-dots" id="deckDots"></span><span class="deck-nav"><button class="btn secondary" type="button" data-deck-prev aria-label="صفحه قبل">›</button><button class="btn secondary" type="button" data-deck-next aria-label="صفحه بعد">‹</button></span></div>
 <div class="wrap">
@@ -1910,11 +1917,48 @@ function deckWire() {
     startY = event.touches[0].clientY;
     armed = true;
   }, { passive: true });
+  /* Horizontal drags that belong to the deck must not also scroll or navigate.
+     A gesture that started in a rail never gets here, so rails keep panning. */
+  document.addEventListener('touchmove', function (event) {
+    if (!armed || event.touches.length !== 1 || !event.cancelable) return;
+    var dx = event.touches[0].clientX - startX;
+    var dy = event.touches[0].clientY - startY;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) event.preventDefault();
+  }, { passive: false });
   document.addEventListener('touchend', function (event) {
     if (!armed) return;
     armed = false;
     var touch = event.changedTouches && event.changedTouches[0];
     if (touch) deckSwipe(touch.clientX - startX, touch.clientY - startY);
+  }, { passive: true });
+  /* A mouse can drag a page too, and a trackpad swipes sideways with two
+     fingers: both arrive as a horizontal drag or a horizontal wheel. */
+  var dragX = 0, dragging = false;
+  document.addEventListener('mousedown', function (event) {
+    dragging = false;
+    if (event.button !== 0) return;
+    if (event.target.closest && event.target.closest('[data-rail],[data-no-deck],input,textarea,select,video,a,button')) return;
+    dragX = event.clientX;
+    dragging = true;
+  });
+  document.addEventListener('mouseup', function (event) {
+    if (!dragging) return;
+    dragging = false;
+    var dx = event.clientX - dragX;
+    if (Math.abs(dx) > 70) deckSwipe(dx, 0);
+  });
+  var wheelTotal = 0, wheelAt = 0;
+  document.addEventListener('wheel', function (event) {
+    if (event.target.closest && event.target.closest('[data-rail],[data-no-deck],input,textarea,select')) return;
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    var now = Date.now();
+    if (now - wheelAt > 350) wheelTotal = 0;
+    wheelAt = now;
+    wheelTotal += event.deltaX;
+    if (Math.abs(wheelTotal) < 45) return;
+    var forward = deckIsRtl() ? wheelTotal > 0 : wheelTotal < 0;
+    wheelTotal = 0;
+    deckTurn(forward ? 1 : -1);
   }, { passive: true });
   document.addEventListener('keydown', function (event) {
     if (event.defaultPrevented) return;

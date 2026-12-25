@@ -402,8 +402,17 @@ check(markup.includes('if (event.defaultPrevented) return;'), 'the deck leaves a
 check(markup.includes('NEJAT_DECK_SWIPE_PX'), 'the swipe needs a minimum travel before it turns a page');
 check(markup.includes("toPersianDigitsV213(index + 1) + ' از ' + toPersianDigitsV213(pages.length)"), 'the page counter uses Persian digits');
 check(/\.deck-dot\{[^}]*min-height:0/.test(markup), 'the global 42px button rule must not stretch the dots');
+check(/\.deck-dot\{[^}]*background:transparent!important/.test(markup), 'the dark theme button colour must not paint the dots');
 check(/\.deck-in-next\{animation:deckInNext/.test(markup) && /\.deck-in-prev\{animation:deckInPrev/.test(markup), 'a turned page slides in from the side it came from');
 check(/@media\(prefers-reduced-motion:reduce\)\{\.deck-in-next,\.deck-in-prev\{animation:none\}\}/.test(markup), 'page turning respects reduced motion');
+
+// Chrome reads a sideways drag on the page body as "back"; without these two
+// guards a phone swipe threw people out of the site instead of turning a page.
+check(markup.includes('html{overscroll-behavior-x:none}'), 'the page must not hand horizontal drags to history navigation');
+check(/if \(Math\.abs\(dx\) > 12 && Math\.abs\(dx\) > Math\.abs\(dy\) \* 1\.2\) event\.preventDefault\(\);/.test(markup), 'a horizontal drag that belongs to the deck must cancel the browser default');
+check(markup.includes("}, { passive: false });"), 'the drag canceller cannot be passive');
+check(markup.includes("document.addEventListener('wheel', function (event) {"), 'a trackpad swipe turns pages');
+check(markup.includes("document.addEventListener('mousedown', function (event) {"), 'a mouse drag turns pages');
 
 // A split of the assistant page once dropped a whole module, and nothing caught
 // it because the only symptom was a console error at runtime.
