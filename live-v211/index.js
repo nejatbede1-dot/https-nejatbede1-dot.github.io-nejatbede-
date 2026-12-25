@@ -8,8 +8,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v212';
-const SW_RELEASE = 'v212.0';
+const RELEASE_VERSION = 'v213';
+const SW_RELEASE = 'v213.0';
 const RELEASE_DATE = '2026-12-25';
 
 const validRequestId = (value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || ''));
@@ -1460,9 +1460,18 @@ export default {
     }
 
 
-    if (url.pathname === '/api/social/profile' && request.method === 'PATCH') {
+    // The profile is a collection member: /api/social/profiles/:id. PATCH only
+    // ever targets the caller's own profile, so a foreign id is refused instead
+    // of silently editing someone else's. The singular form stays as a
+    // deprecated alias for older tabs still open on v212.
+    if ((url.pathname === '/api/social/profile' || socialProfileMatch) && request.method === 'PATCH') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      if (socialProfileMatch) {
+        let targetId = '';
+        try { targetId = decodeURIComponent(socialProfileMatch[1]); } catch { return respond({ ok: false, error: 'invalid_profile_target' }, 400); }
+        if (targetId !== user.id) return respond({ ok: false, error: 'forbidden_profile_target' }, 403);
+      }
       if (!requireJsonContentType(request)) return respond({ ok: false, error: 'content_type_required' }, 415);
       const parsed = await parseBody(request, 4096);
       if (parsed.error) return respond({ ok: false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
@@ -3352,6 +3361,7 @@ const cartView = async (env, userId) => {
     if (url.pathname === '/api/auth/logout-others') return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/classifieds') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/social/profile') return methodNotAllowed('PATCH, OPTIONS');
+    if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/posts') return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/orders') return methodNotAllowed('GET, POST, OPTIONS');

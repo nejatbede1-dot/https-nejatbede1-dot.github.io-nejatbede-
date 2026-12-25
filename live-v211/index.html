@@ -10,8 +10,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v212</title>
-<script>window.NEJAT_RELEASE={version:'v212',swVersion:'v212.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v213</title>
+<script>window.NEJAT_RELEASE={version:'v213',swVersion:'v213.0'};</script>
+<script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f4f7f5;color:#18321f}
 header{background:#176b3a;color:#fff;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
@@ -370,9 +372,116 @@ button,.btn,.primary-btn,.secondary-btn{min-height:42px}
 
 </style>
 <style id="disable-unbacked-demo-panels">.admin-plan,.order-plan,.payment-plan{display:none!important}</style>
+<style id="v213-settings-theme">
+/* ===== v213: settings hub + readable dark mode ===== */
+:root{--n-surface:#fff;--n-surface-2:#f7faf8;--n-text:#18321f;--n-muted:#5d7266;--n-border:#e1e9e3;--n-accent:#176b3a;--n-accent-soft:#edf7f0;--n-danger:#a32828}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --n-surface:#16211b;--n-surface-2:#101a15;--n-text:#e8f1ec;--n-muted:#a9bdb2;--n-border:#2c3d33;--n-accent:#6ee7a2;--n-accent-soft:#1f3a2b;--n-danger:#ffb4b4;
+}
+:focus-visible{outline:2px solid #2f9e63;outline-offset:2px}
+html[data-theme="dark"] body{background:#0f1713;color:var(--n-text)}
+html[data-theme="dark"] header{background:#0e2f20}
+html[data-theme="dark"] .nav .on{background:var(--n-accent-soft);color:var(--n-accent)}
+html[data-theme="dark"] .hero,html[data-theme="dark"] .hero-home{background:linear-gradient(135deg,#1a3b2c,#101a15 65%,#13251b);border-color:#2c3d33;color:var(--n-text)}
+html[data-theme="dark"] .card,html[data-theme="dark"] .product,html[data-theme="dark"] .feature-box,html[data-theme="dark"] .stat,
+html[data-theme="dark"] .ai-card,html[data-theme="dark"] .ai-issue,html[data-theme="dark"] .ai-mini,html[data-theme="dark"] .ai-log,
+html[data-theme="dark"] .shop-info,html[data-theme="dark"] .market-cat,html[data-theme="dark"] .watchdog-card,
+html[data-theme="dark"] .server-watchdog-box,html[data-theme="dark"] .backend-plan,html[data-theme="dark"] .auth-plan,
+html[data-theme="dark"] .review-panel,html[data-theme="dark"] .review-item,html[data-theme="dark"] .msg-panel,
+html[data-theme="dark"] .msg-user,html[data-theme="dark"] .notif-panel,html[data-theme="dark"] .notif-item,
+html[data-theme="dark"] .notif-panel,html[data-theme="dark"] .sec-panel,html[data-theme="dark"] .sec-card,
+html[data-theme="dark"] .sec-log-item,html[data-theme="dark"] .steps-card,html[data-theme="dark"] .info-box{
+  background:var(--n-surface)!important;color:var(--n-text)!important;border-color:var(--n-border)!important;box-shadow:none!important;
+}
+html[data-theme="dark"] .notice{background:#332c12;color:#f4e6a8;border:1px solid #4a401c}
+html[data-theme="dark"] .muted,html[data-theme="dark"] .site-note,html[data-theme="dark"] .result-count,
+html[data-theme="dark"] .settings-note,html[data-theme="dark"] .ai-permission,html[data-theme="dark"] .sec-note,
+html[data-theme="dark"] .footer-meta,html[data-theme="dark"] .notif-note{color:var(--n-muted)!important}
+html[data-theme="dark"] .site-footer,html[data-theme="dark"] .site-footer-final{color:var(--n-muted);border-color:var(--n-border)}
+html[data-theme="dark"] .site-footer-final b{color:var(--n-accent)}
+html[data-theme="dark"] .price{color:var(--n-accent)}
+html[data-theme="dark"] .old,html[data-theme="dark"] .empty{color:#9db1a6}
+html[data-theme="dark"] .pill{background:var(--n-accent-soft);color:#9cf0be}
+html[data-theme="dark"] .secondary,html[data-theme="dark"] .ai-mini,html[data-theme="dark"] .sec-btn.secondary,html[data-theme="dark"] .notif-btn.secondary,html[data-theme="dark"] .category-chip,html[data-theme="dark"] .market-cat{background:var(--n-accent-soft)!important;color:#bfe9d2!important;border-color:var(--n-border)!important}
+html[data-theme="dark"] .danger,html[data-theme="dark"] .btn.danger{background:#3b1f1f!important;color:var(--n-danger)!important}
+html[data-theme="dark"] .primary,html[data-theme="dark"] .ai-btn.primary{background:#1d7a47;color:#fff}
+html[data-theme="dark"] .market-cat.active{border-color:#3f7a5a!important;background:#1f3a2b!important;color:#c9f2dc!important}
+html[data-theme="dark"] .shop-profile-badge{background:var(--n-accent-soft);color:#9cf0be}
+html[data-theme="dark"] .trust-strip{background:#0b120e;color:#e8f1ec}
+html[data-theme="dark"] .trust-strip span{color:#b8cdc0}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#0e1813;color:var(--n-text);border-color:#31443a}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#82968b}
+html[data-theme="dark"] .sec-table th,html[data-theme="dark"] .sec-table td{border-color:var(--n-border);color:var(--n-text)}
+html[data-theme="dark"] .auth-warning,html[data-theme="dark"] .admin-security-note,html[data-theme="dark"] .order-warning,html[data-theme="dark"] .payment-security,html[data-theme="dark"] .ai-manager-alert{background:#332c12;color:#f4e6a8;border-color:#4a401c}
+html[data-theme="dark"] #updateBar{background:#16211b;color:var(--n-text);border-top-color:#1d7a47}
+html[data-theme="dark"] #updateBar .secondary{background:#22352b;color:#bfe9d2}
+html[data-theme="dark"] #toast{background:#e8f1ec;color:#0f1713}
+html[data-theme="dark"] .hero-kicker{background:#1d7a47;color:#fff}
+html[data-theme="dark"] .step{border-color:#31443a}
+html[data-theme="dark"] .step-num{background:#1d7a47;color:#fff}
+html[data-theme="dark"] a{color:#7fe3ac}
+/* Panels that only carry an inline white background cannot be re-styled by class, so they are contained here. */
+html[data-theme="dark"] [style*="background:#fff"],html[data-theme="dark"] [style*="background: #fff"],html[data-theme="dark"] [style*="background:#ffffff"],html[data-theme="dark"] [style*="background: #ffffff"]{background:var(--n-surface)!important;color:var(--n-text)!important}
+html[data-theme="dark"] [style*="color:#18321f"],html[data-theme="dark"] [style*="color:#111"],html[data-theme="dark"] [style*="color:#000"],html[data-theme="dark"] [style*="color:#222"]{color:var(--n-text)!important}
+
+/* --- settings hub (Instagram-style list with sub-pages) --- */
+.settings-shell{max-width:640px;margin:0 auto}
+.settings-profile{display:flex;align-items:center;gap:14px;background:var(--n-surface);border:1px solid var(--n-border);border-radius:20px;padding:16px;margin-bottom:16px}
+.settings-avatar{width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,#c9f2dc,#eaf7ef);display:grid;place-items:center;font-size:26px;color:#176b3a;border:2px solid #d7eadc;flex:0 0 auto}
+html[data-theme="dark"] .settings-avatar{background:linear-gradient(135deg,#1f3a2b,#2a4a37);color:#9cf0be;border-color:#3a6b4f}
+.settings-profile-name{font-weight:700;font-size:17px}
+.settings-group{background:var(--n-surface);border:1px solid var(--n-border);border-radius:18px;overflow:hidden;margin-bottom:16px}
+.settings-group-title{margin:0;font-size:12px;font-weight:700;color:var(--n-muted);padding:12px 16px 8px}
+.settings-row{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;border-top:1px solid var(--n-border);padding:13px 15px;font:inherit;color:var(--n-text);text-align:right;cursor:pointer;min-height:56px}
+.settings-row:first-of-type{border-top:0}
+.settings-row:hover{background:#f1f8f4}
+html[data-theme="dark"] .settings-row:hover{background:#1c2a22}
+.settings-ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--n-accent-soft);color:var(--n-accent);font-size:17px;flex:0 0 auto}
+.settings-label{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.settings-label small{color:var(--n-muted);font-size:11px;font-weight:400;line-height:1.6}
+.settings-chev{color:var(--n-muted);font-size:20px;line-height:1}
+.settings-subhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.settings-subhead h2{font-size:18px;margin:0}
+.settings-back{border:1px solid var(--n-border);background:var(--n-surface);border-radius:12px;min-width:42px;height:42px;font-size:18px;cursor:pointer;color:var(--n-text)}
+.settings-body{padding:16px}
+.settings-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.settings-field label{font-size:13px;font-weight:700}
+.settings-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--n-border)}
+.settings-switch:first-of-type{border-top:0}
+.settings-switch input[type="checkbox"]{width:22px;min-width:22px;height:22px;accent-color:#176b3a}
+.settings-switch-text{display:flex;flex-direction:column;gap:3px}
+.settings-switch-text small{color:var(--n-muted);font-size:11px;line-height:1.6}
+.theme-options{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.theme-option{flex:1;min-width:104px;border:1px solid var(--n-border);background:var(--n-surface);border-radius:14px;padding:12px 8px;cursor:pointer;font:inherit;color:inherit;text-align:center;min-height:56px}
+.theme-option.active{border-color:#176b3a;background:var(--n-accent-soft);color:var(--n-accent);font-weight:700}
+.settings-note{font-size:12px;color:var(--n-muted);line-height:1.9}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.guest-banner{display:flex;gap:8px;align-items:center;padding:12px;border-radius:12px;margin:12px 0;font-size:13px;line-height:1.8;background:#e9f4ee;color:#17603a}
+html[data-theme="dark"] .guest-banner{background:#1f3a2b;color:#bfe9d2}
+.guest-entry{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.guest-entry .btn{min-width:170px}
+.settings-badge{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--n-accent-soft);color:var(--n-accent);font-size:11px;font-weight:700}
+.settings-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}
+.settings-kv dt{color:var(--n-muted)}
+.settings-kv dd{margin:0;font-weight:700}
+/* Buttons without a background class would otherwise keep the light native
+   face and inherit pale text in dark mode. */
+html[data-theme="dark"] button{background:#1f2f26;color:var(--n-text);border:0}
+html[data-theme="dark"] header .nav button:not(.on){background:#ffffff22;color:#fff}
+html[data-theme="dark"] .nav .on{background:var(--n-accent-soft);color:var(--n-accent)}
+html[data-theme="dark"] .primary,html[data-theme="dark"] .ai-btn.primary{background:#1d7a47;color:#fff}
+html[data-theme="dark"] .secondary,html[data-theme="dark"] .ai-btn,html[data-theme="dark"] .notif-btn,html[data-theme="dark"] .sec-btn,html[data-theme="dark"] .category-chip{background:#22352b;color:#cfeedd}
+html[data-theme="dark"] .danger,html[data-theme="dark"] .btn.danger{background:#3b1f1f;color:var(--n-danger)}
+html[data-theme="dark"] .theme-option{background:var(--n-surface);color:var(--n-text);border:1px solid var(--n-border)}
+html[data-theme="dark"] .theme-option.active{background:var(--n-accent-soft);color:var(--n-accent);border-color:#3f7a5a}
+html[data-theme="dark"] .settings-row{background:transparent;color:var(--n-text)}
+html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n-text);border:1px solid var(--n-border)}
+@media(max-width:520px){.settings-row{padding:12px}.settings-profile{flex-wrap:wrap}.theme-option{min-width:88px}}
+</style>
 </head>
 <body>
-<header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="window.location.href='/social/'">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button></div></header>
+<header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="window.location.href='/social/'">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
 <div class="wrap">
 <section id="assistant" class="section hidden">
 <div class="hero"><h2>🤖 دستیار هوشمند «نجات بده»</h2><div class="muted">مرکز بررسی، گزارش خطا و راهنمایی مدیر سایت</div></div>
@@ -960,6 +1069,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
   <div class="card">
     <h2>🔐 ورود یا ساخت حساب مشتری</h2>
     <p class="muted">برای دیدن فروشگاه‌ها و تخفیف‌ها نیازی به ورود ندارید؛ برای ثبت سفارش یا مدیریت حساب وارد شوید.</p>
+      <div id="guestBanner" class="guest-banner hidden" role="status" aria-live="polite"></div>
     <div class="auth-plan">
       <div class="auth-tabs">
         <button type="button" class="active" id="authModeLoginV1" onclick="setAuthModeV1('login')">ورود</button>
@@ -992,6 +1102,8 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
         <button class="auth-submit ai-btn" id="authLogoutV1" type="button" onclick="logoutAuthV1()" hidden>خروج از حساب</button>
       </form>
       <p class="site-note">اگر حساب ندارید، گزینه «ساخت حساب مشتری» را انتخاب کنید. اشتباه بودن رمز عبور باعث ساخت خودکار حساب جدید نمی‌شود.</p>
+      <div class="guest-entry"><button class="btn secondary" type="button" id="guestLoginV1" onclick="startGuestSessionV1()">👋 ورود به‌عنوان مهمان</button><button class="btn danger" type="button" id="guestLogoutV1" onclick="endGuestSessionV1()" hidden>خروج از حالت مهمان</button></div>
+      <p class="site-note">حالت مهمان فقط برای دیدن بازار، فروشگاه‌ها، تخفیف‌ها و آگهی‌هاست؛ سفارش، پنل فروشنده و مدیریت نیاز به ورود واقعی دارند.</p>
       <p class="site-note"><a href="/password-recovery.html">🔑 فراموشی رمز عبور و کدهای بازیابی</a></p>
     </div>
   </div>
@@ -999,6 +1111,32 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
     <h3>👤 حساب فعلی</h3>
     <div id="accountProfile" class="info-box">برای مشاهده اطلاعات حساب، وارد شوید.</div>
     <button class="btn primary" style="margin-top:12px" onclick="openMyOrders()">📋 سفارش‌های من</button>
+  </div>
+</section>
+
+<section id="settings" class="hidden">
+  <div class="settings-shell">
+    <div id="settingsHub">
+      <div class="settings-profile">
+        <div class="settings-avatar" id="settingsAvatar" aria-hidden="true">👤</div>
+        <div style="flex:1;min-width:0">
+          <div class="settings-profile-name" id="settingsName">مهمان</div>
+          <div class="settings-note" id="settingsHandle">بدون ورود واقعی؛ فقط مشاهدهٔ بازار</div>
+        </div>
+        <button class="btn secondary" type="button" onclick="openSettingsPage('account')">ویرایش حساب</button>
+      </div>
+      <div class="settings-group" id="settingsGroup-account" data-settings-group="account"></div>
+      <div class="settings-group" id="settingsGroup-privacy" data-settings-group="privacy"></div>
+      <div class="settings-group" id="settingsGroup-app" data-settings-group="app"></div>
+      <div class="settings-group" id="settingsGroup-about" data-settings-group="about"></div>
+    </div>
+    <div id="settingsSubPage" class="hidden" role="region" aria-live="polite">
+      <div class="settings-subhead">
+        <button class="settings-back" type="button" onclick="closeSettingsPage()" aria-label="بازگشت به فهرست تنظیمات" title="بازگشت">→</button>
+        <h2 id="settingsSubTitle">تنظیمات</h2>
+      </div>
+      <div class="settings-group" id="settingsSubBody" data-settings-body=""></div>
+    </div>
   </div>
 </section>
 
@@ -1011,8 +1149,12 @@ function renderAccountProfile(){
     box.innerHTML='ℹ️ در حال حاضر وارد حسابی نشده‌اید.';
     return;
   }
+  if(a.role==='guest'){
+    box.innerHTML='👋 <b>حالت مهمان</b><br>دیدن بازار، فروشگاه‌ها، تخفیف‌ها و آگهی‌ها آزاد است؛ سفارش و پنل فروشنده نیاز به ورود واقعی دارد.<br><button class="btn secondary" style="margin-top:10px" type="button" onclick="openNejatSettingsTab()">⚙️ تنظیمات</button>';
+    return;
+  }
   const names={customer:'مشتری',seller:'فروشنده',admin:'مدیر'};
-  box.innerHTML='👤 نوع حساب: <b>'+esc(names[a.role]||a.role)+'</b><br>📱 شماره موبایل: <b>'+esc(a.phone||'—')+'</b><br>🔐 وضعیت: <span class="pill">وارد شده</span>';
+  box.innerHTML='👤 نوع حساب: <b>'+esc(names[a.role]||a.role)+'</b><br>📱 شماره موبایل: <b>'+esc(a.phone||'—')+'</b><br>🔐 وضعیت: <span class="pill">وارد شده</span><br><button class="btn secondary" style="margin-top:10px" type="button" onclick="openNejatSettingsTab()">⚙️ تنظیمات</button>';
 }
 async function logoutAccount(){
   try{ await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}); }catch(e){}
@@ -1046,6 +1188,7 @@ function refreshRoleNavigation(){
  const admin=!!(a&&a.loggedIn&&a.role==='admin');
  const set=(id,show)=>{const el=document.getElementById(id);if(el)el.style.display=show?'inline-flex':'none';};
  set('sellerTab',seller); set('ordersTab',customer); set('adminTab',admin); set('subscriptionTab',seller);
+ set('settingsTab',true); set('assistantTab',!(a&&a.loggedIn&&a.role==='guest'));
 }
 
 document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();renderOrderAccountStatus();refreshRoleNavigation();});
@@ -1372,7 +1515,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b>♻️ نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v212</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v213</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -1380,6 +1523,171 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   <button class="primary" id="updateReload" type="button">به‌روزرسانی</button>
   <button class="secondary" id="updateLater" type="button">بعداً</button>
 </div>
+
+<script id="settingsCore">
+/* v213 settings core: pure, DOM-free logic. test.settings.mjs runs this exact block. */
+(function (global) {
+  'use strict';
+  var THEME_KEY = 'nejatThemeV1';
+  var GUEST_KEY = 'nejatGuestSessionV1';
+  var FONT_KEY = 'nejatFontScaleV1';
+  var NOTIFICATION_KEY = 'nejatNotificationSettingsV1';
+  var THEMES = ['light', 'dark', 'system'];
+  var FONT_SCALES = [90, 100, 110, 120];
+  var GUEST_ALLOWED_TABS = ['customer', 'onlineShops', 'discounts', 'social', 'classifieds', 'settings'];
+  var GUEST_BLOCKED_TABS = ['seller', 'orders', 'admin', 'subscription', 'assistant', 'sellerApplicationsAdmin', 'sellerRegisterSection'];
+  var GROUPS = [
+    { key: 'account', title: 'حساب' },
+    { key: 'privacy', title: 'حریم خصوصی و امنیت' },
+    { key: 'app', title: 'تجربهٔ برنامه' },
+    { key: 'about', title: 'درباره' }
+  ];
+  var PAGES = [
+    { key: 'account', group: 'account', title: 'حساب کاربری', icon: '👤', summary: 'نام نمایشی، شماره و نقش حساب' },
+    { key: 'login', group: 'account', title: 'ورود و حالت مهمان', icon: '🔐', summary: 'ورود واقعی، ساخت حساب یا مهمان' },
+    { key: 'privacy', group: 'privacy', title: 'حریم خصوصی', icon: '🔒', summary: 'پروفایل خصوصی و دیده‌شدن پست‌ها' },
+    { key: 'security', group: 'privacy', title: 'امنیت و نشست‌ها', icon: '🛡️', summary: 'نشست‌های فعال و خروج از دستگاه‌های دیگر' },
+    { key: 'notifications', group: 'app', title: 'اعلان‌ها', icon: '🔔', summary: 'اعلان سفارش، پیام و هشدارهای مهم' },
+    { key: 'appearance', group: 'app', title: 'ظاهر برنامه', icon: '🎨', summary: 'روشن، تاریک یا هماهنگ با سیستم' },
+    { key: 'about', group: 'about', title: 'درباره و نسخه', icon: 'ℹ️', summary: 'نسخهٔ فایل، سرویس‌ورکر و به‌روزرسانی' }
+  ];
+
+  function normalizeThemeMode(mode) {
+    return THEMES.indexOf(mode) === -1 ? 'system' : mode;
+  }
+  function resolveTheme(mode, prefersDark) {
+    var m = normalizeThemeMode(mode);
+    if (m === 'dark') return 'dark';
+    if (m === 'light') return 'light';
+    return prefersDark ? 'dark' : 'light';
+  }
+  function parseTheme(raw) {
+    try {
+      var value = JSON.parse(raw);
+      return normalizeThemeMode(value && value.mode);
+    } catch (error) {
+      return 'system';
+    }
+  }
+  function themeRecord(mode, nowIso) {
+    return { mode: normalizeThemeMode(mode), updatedAt: nowIso || new Date(0).toISOString() };
+  }
+  function themeColor(resolved) {
+    return resolved === 'dark' ? '#0f172a' : '#176b3a';
+  }
+  function normalizeFontScale(value) {
+    var size = Number(value);
+    return FONT_SCALES.indexOf(size) === -1 ? 100 : size;
+  }
+  function parseFontScale(raw) {
+    try {
+      var value = JSON.parse(raw);
+      return normalizeFontScale(value && value.scale);
+    } catch (error) {
+      return 100;
+    }
+  }
+  function createGuestSession(nowIso) {
+    return { id: 'guest', role: 'guest', name: 'مهمان', startedAt: nowIso || new Date(0).toISOString() };
+  }
+  function parseGuestSession(raw) {
+    try {
+      var value = JSON.parse(raw);
+      if (!value || value.role !== 'guest' || value.id !== 'guest' || !value.startedAt) return null;
+      return { id: 'guest', role: 'guest', name: String(value.name || 'مهمان'), startedAt: String(value.startedAt) };
+    } catch (error) {
+      return null;
+    }
+  }
+  function guestAccount(session) {
+    if (!session) return null;
+    return { loggedIn: true, role: 'guest', id: 'guest', name: session.name || 'مهمان', phone: '', email: '', guest: true };
+  }
+  function guestAllowsTab(tab) {
+    return GUEST_ALLOWED_TABS.indexOf(tab) !== -1;
+  }
+  function guestBlockedMessage(tab) {
+    if (tab === 'orders') return 'سفارش‌ها نیازمند ورود واقعی است؛ حالت مهمان فقط برای دیدن بازار است.';
+    if (tab === 'seller' || tab === 'subscription' || tab === 'sellerRegisterSection') return 'پنل فروشنده و اشتراک برای حساب مهمان در دسترس نیست.';
+    if (tab === 'admin' || tab === 'sellerApplicationsAdmin') return 'این بخش فقط برای مدیر سایت است.';
+    return 'این بخش در حالت مهمان در دسترس نیست؛ ابتدا وارد حساب خود شوید.';
+  }
+  function pageFor(key) {
+    for (var i = 0; i < PAGES.length; i += 1) if (PAGES[i].key === key) return PAGES[i];
+    return null;
+  }
+  function pagesForGroup(group) {
+    return PAGES.filter(function (page) { return page.group === group; });
+  }
+  function settingsHash(page) {
+    var found = pageFor(page);
+    return found ? '#settings/' + found.key : '#settings';
+  }
+  function parseSettingsHash(hash) {
+    var raw = String(hash || '').replace(/^#/, '');
+    if (raw === 'settings') return { page: 'settings', sub: '' };
+    if (raw.indexOf('settings/') !== 0) return null;
+    var found = pageFor(raw.slice('settings/'.length));
+    return { page: 'settings', sub: found ? found.key : '' };
+  }
+  function maskPhone(phone) {
+    var digits = String(phone || '').replace(/[^\d]/g, '');
+    if (digits.length < 7) return digits ? '—' : '';
+    return digits.slice(0, 4) + '***' + digits.slice(-4);
+  }
+  function maskEmail(email) {
+    var value = String(email || '').trim();
+    var at = value.indexOf('@');
+    if (at < 1) return value ? '—' : '';
+    var head = value.slice(0, Math.min(2, at));
+    return head + '***' + value.slice(at);
+  }
+  function identityLabel(account) {
+    if (!account || !account.loggedIn) return 'مهمان';
+    if (account.guest || account.role === 'guest') return 'مهمان';
+    var roles = { customer: 'مشتری', seller: 'فروشنده', admin: 'مدیر' };
+    return (roles[account.role] || account.role) + (account.name ? ' · ' + account.name : '');
+  }
+  function readNotificationPrefs(raw) {
+    var defaults = { order: true, message: true, alert: true };
+    try {
+      var value = JSON.parse(raw);
+      if (!value || typeof value !== 'object') return defaults;
+      return {
+        order: value.order !== false,
+        message: value.message !== false,
+        alert: value.alert !== false
+      };
+    } catch (error) {
+      return defaults;
+    }
+  }
+  function toggleNotificationPrefs(current, key, value) {
+    var prefs = readNotificationPrefs(JSON.stringify(current || {}));
+    if (key === 'order' || key === 'message' || key === 'alert') prefs[key] = value === true;
+    return prefs;
+  }
+  function accountSummary(account) {
+    if (!account || !account.loggedIn) return { label: 'مهمان', detail: 'برای دیدن حساب و سفارش‌ها وارد شوید.' };
+    if (account.guest || account.role === 'guest') return { label: 'مهمان', detail: 'بدون ورود واقعی؛ فقط مشاهدهٔ بازار' };
+    return { label: identityLabel(account), detail: maskPhone(account.phone) || maskEmail(account.email) || 'حساب تأییدشده' };
+  }
+
+  global.NEJAT_SETTINGS_CORE = {
+    THEME_KEY: THEME_KEY, GUEST_KEY: GUEST_KEY, FONT_KEY: FONT_KEY, NOTIFICATION_KEY: NOTIFICATION_KEY,
+    THEMES: THEMES, FONT_SCALES: FONT_SCALES, GROUPS: GROUPS, PAGES: PAGES,
+    GUEST_ALLOWED_TABS: GUEST_ALLOWED_TABS, GUEST_BLOCKED_TABS: GUEST_BLOCKED_TABS,
+    normalizeThemeMode: normalizeThemeMode, resolveTheme: resolveTheme, parseTheme: parseTheme,
+    themeRecord: themeRecord, themeColor: themeColor,
+    normalizeFontScale: normalizeFontScale, parseFontScale: parseFontScale,
+    createGuestSession: createGuestSession, parseGuestSession: parseGuestSession, guestAccount: guestAccount,
+    guestAllowsTab: guestAllowsTab, guestBlockedMessage: guestBlockedMessage,
+    pageFor: pageFor, pagesForGroup: pagesForGroup, settingsHash: settingsHash, parseSettingsHash: parseSettingsHash,
+    maskPhone: maskPhone, maskEmail: maskEmail, identityLabel: identityLabel, accountSummary: accountSummary,
+    readNotificationPrefs: readNotificationPrefs, toggleNotificationPrefs: toggleNotificationPrefs
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 
 <script>
 const KEY='nejatSharedV8', CART='nejatCartV8';
@@ -1392,6 +1700,8 @@ function esc(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;',
 function save(){localStorage.setItem(KEY,JSON.stringify(items));renderCustomer();renderSeller()}
 function toast(t){let x=document.getElementById('toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',2200)}
 function canOpenTab(t){
+ const core=window.NEJAT_SETTINGS_CORE;
+ if(core && core.parseGuestSession(localStorage.getItem(core.GUEST_KEY))){ if(!core.guestAllowsTab(t)){ toast(core.guestBlockedMessage(t)); return false; } return true; }
  const a=getCurrentAccount();
  if(t==='seller' && (!a || !a.loggedIn || a.role!=='seller')){ toast('برای ورود به پنل فروشنده، ابتدا با حساب فروشنده وارد شوید.'); return false; }
  if(t==='orders' && (!a || !a.loggedIn || a.role!=='customer')){ toast('برای مشاهده سفارش‌ها، ابتدا با حساب مشتری وارد شوید.'); return false; }
@@ -1399,7 +1709,7 @@ function canOpenTab(t){
  if(t==='subscription' && (!a || !a.loggedIn || a.role!=='seller')){ toast('بخش اشتراک فقط برای حساب فروشنده است.'); return false; }
  return true;
 }
-const NEJAT_PAGE_IDS=['marketplace','onlineShops','discounts','customer','orders','subscription','sellerApplicationsAdmin','admin','accountsSection','sellerRegisterSection','social','classifieds','seller','assistant'];
+const NEJAT_PAGE_IDS=['marketplace','onlineShops','discounts','customer','orders','subscription','sellerApplicationsAdmin','admin','accountsSection','sellerRegisterSection','social','classifieds','seller','assistant','settings'];
 function showTab(t,updateHistory=true){
  if(!NEJAT_PAGE_IDS.includes(t)){toast('این صفحه در دسترس نیست.');return false;}
  if(!canOpenTab(t))return false;
@@ -1409,13 +1719,14 @@ function showTab(t,updateHistory=true){
   el.classList.toggle('hidden',!visible.has(id));
   if(['accountsSection','sellerRegisterSection','sellerApplicationsAdmin'].includes(id))el.style.display=visible.has(id)?'block':'none';
  });
- const navState={customerTab:t==='customer',onlineShopsTab:t==='onlineShops',discountsTab:t==='discounts',socialTab:t==='social',classifiedsTab:t==='classifieds',sellerTab:t==='seller',ordersTab:t==='orders',adminTab:t==='admin',subscriptionTab:t==='subscription',assistantTab:t==='assistant',accountTab:t==='accountsSection',registerTab:t==='sellerRegisterSection'};
+ const navState={customerTab:t==='customer',onlineShopsTab:t==='onlineShops',discountsTab:t==='discounts',socialTab:t==='social',classifiedsTab:t==='classifieds',sellerTab:t==='seller',ordersTab:t==='orders',adminTab:t==='admin',subscriptionTab:t==='subscription',assistantTab:t==='assistant',accountTab:t==='accountsSection',registerTab:t==='sellerRegisterSection',settingsTab:t==='settings'};
  Object.entries(navState).forEach(([id,active])=>{const el=document.getElementById(id);if(el)el.classList.toggle('on',active);});
  if(updateHistory&&window.location.hash!=='#'+t)window.history.pushState({nejatPage:t},'','#'+t);
  if(t==='customer')renderCustomer();
  else if(t==='onlineShops')loadOnlineShops();
  else if(t==='discounts')loadPublicDiscounts();
  else if(t==='social'){loadSocialFeed();loadSocialProfile();loadSocialFollowRequests();}
+ else if(t==='settings'){if(typeof window.renderSettingsPage==='function')window.renderSettingsPage();}
  else if(t==='classifieds')loadClassifiedAds();
  else if(t==='seller'){renderSeller();renderSellerApprovalStatus();}
  else if(t==='orders')renderOrders();
@@ -1425,11 +1736,14 @@ function showTab(t,updateHistory=true){
  else if(t==='assistant')runAssistantCheck(true);
  return true;
 }
-window.addEventListener('popstate',()=>{
+function openNejatRouteFromHash(){
+ const parsed=window.NEJAT_SETTINGS_CORE?window.NEJAT_SETTINGS_CORE.parseSettingsHash(window.location.hash):null;
+ if(parsed){ if(!showTab('settings',false))return false; if(parsed.sub)openSettingsPage(parsed.sub,false); else closeSettingsPage(false); return true; }
  const page=String(window.location.hash||'').replace(/^#/,'')||'customer';
- if(!showTab(page,false))showTab('customer',false);
-});
-document.addEventListener('DOMContentLoaded',()=>{const initialNejatPage=String(window.location.hash||'').replace(/^#/,'')||'customer';if(!showTab(initialNejatPage,false))showTab('customer',false);});
+ return showTab(page,false);
+}
+window.addEventListener('popstate',()=>{ if(!openNejatRouteFromHash())showTab('customer',false); });
+document.addEventListener('DOMContentLoaded',()=>{ if(!openNejatRouteFromHash())showTab('customer',false); });
 
 function runAssistantCheck(silent=false){
  const pageOk=!!document.body;
@@ -1536,7 +1850,8 @@ renderCustomer();renderSeller();renderOrderAccountStatus();
 let pendingTotal=0;
 // Browser-cached identity is display data only; never trust it until /api/auth/me confirms this page's session.
 let authSessionVerifiedV1=false;
-function getCurrentAccount(){ if(!authSessionVerifiedV1)return null; try { const u=JSON.parse(localStorage.getItem('nejatBedeServerUser')||'null'); if(u&&u.id&&u.role) return {loggedIn:true,role:u.role,phone:u.phone||'',email:u.email||'',id:u.id,name:u.name}; } catch(e){} return null }
+function guestAccountV213(){const c=window.NEJAT_SETTINGS_CORE;if(!c)return null;try{return c.guestAccount(c.parseGuestSession(localStorage.getItem(c.GUEST_KEY)))}catch(e){return null}}
+function getCurrentAccount(){ if(!authSessionVerifiedV1)return guestAccountV213(); try { const u=JSON.parse(localStorage.getItem('nejatBedeServerUser')||'null'); if(u&&u.id&&u.role) return {loggedIn:true,role:u.role,phone:u.phone||'',email:u.email||'',id:u.id,name:u.name}; } catch(e){} return guestAccountV213() }
 function isAdmin(){const a=getCurrentAccount();return !!(a&&a.loggedIn&&a.role==='admin')}
 function requireAdmin(){if(!isAdmin()){toast('این عملیات فقط برای مدیر واردشده مجاز است.');return false}return true}
 function currentCustomerPhone(){const a=getCurrentAccount();return a&&a.loggedIn&&a.role==='customer'?String(a.phone).trim():''}
@@ -2793,6 +3108,7 @@ window.renderAdmin=function(){
         if (!user || !user.id || !user.role) throw new Error('invalid_session_user');
         localStorage.setItem('nejatBedeServerUser', JSON.stringify(user));
         localStorage.removeItem('nejatBedeCurrentAccount');
+        localStorage.removeItem('nejatGuestSessionV1');
         authSessionVerifiedV1=true;
         const role = user.role === 'admin' ? 'مدیر' : user.role === 'seller' ? 'فروشنده' : 'مشتری';
         if(session){
@@ -3891,7 +4207,7 @@ async function sendSocialComment(id){
 }
 async function saveSocialProfile(){
  const payload={display_name:document.getElementById('socialDisplayName').value.trim(),bio:document.getElementById('socialBio').value.trim(),website:document.getElementById('socialWebsite').value.trim(),is_private:document.getElementById('socialPrivate').checked};
- try{await apiJson('/api/social/profile',{method:'PATCH',body:JSON.stringify(payload)});document.getElementById('socialStatus').textContent='پروفایل ذخیره شد.';toast('پروفایل ذخیره شد.');}
+ try{const _me=getCurrentAccount();await apiJson('/api/social/profiles/'+encodeURIComponent(_me&&_me.id?_me.id:''),{method:'PATCH',body:JSON.stringify(payload)});document.getElementById('socialStatus').textContent='پروفایل ذخیره شد.';toast('پروفایل ذخیره شد.');}
  catch(e){toast('ذخیره پروفایل انجام نشد: '+e.message);}
 }
 async function loadSocialProfile(){
@@ -4221,6 +4537,447 @@ async function openDiscountProduct(id){
       });
     }
   });
+})();
+</script>
+
+<script id="settingsUi">
+/* v213 settings hub, guest session and theme wiring. */
+(function () {
+  'use strict';
+  var CORE = window.NEJAT_SETTINGS_CORE;
+  if (!CORE) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var currentSub = '';
+
+  function prefersDark() { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+  function readGuest() { try { return CORE.parseGuestSession(localStorage.getItem(CORE.GUEST_KEY)); } catch (error) { return null; } }
+  function account() { return typeof getCurrentAccount === 'function' ? getCurrentAccount() : null; }
+  function isGuestAccount(value) { return !value || !value.loggedIn || value.guest === true || value.role === 'guest'; }
+
+  function applyTheme(mode, persist) {
+    var normalized = CORE.normalizeThemeMode(mode);
+    var resolved = CORE.resolveTheme(normalized, prefersDark());
+    document.documentElement.setAttribute('data-theme', resolved);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', CORE.themeColor(resolved));
+    if (persist) {
+      try { localStorage.setItem(CORE.THEME_KEY, JSON.stringify(CORE.themeRecord(normalized, new Date().toISOString()))); } catch (error) {}
+    }
+    return resolved;
+  }
+  function applyFontScale(scale, persist) {
+    var normalized = CORE.normalizeFontScale(scale);
+    document.documentElement.style.fontSize = normalized === 100 ? '' : normalized + '%';
+    if (persist) {
+      try { localStorage.setItem(CORE.FONT_KEY, JSON.stringify({ scale: normalized })); } catch (error) {}
+    }
+    return normalized;
+  }
+  function storedMode() { try { return CORE.parseTheme(localStorage.getItem(CORE.THEME_KEY)); } catch (error) { return 'system'; } }
+  function storedScale() { try { return CORE.parseFontScale(localStorage.getItem(CORE.FONT_KEY)); } catch (error) { return 100; } }
+
+  window.setNejatThemeV1 = function (mode) {
+    var resolved = applyTheme(mode, true);
+    if (typeof toast === 'function') toast(resolved === 'dark' ? 'حالت تاریک فعال شد' : 'حالت روشن فعال شد');
+    window.renderSettingsPage();
+    return resolved;
+  };
+  window.setNejatFontScaleV1 = function (scale) {
+    applyFontScale(scale, true);
+    window.renderSettingsPage();
+    return false;
+  };
+
+  function updateGuestUi() {
+    var guest = !!readGuest();
+    var signedIn = !!account() && !isGuestAccount(account());
+    var banner = $('guestBanner');
+    if (banner) {
+      banner.classList.toggle('hidden', !guest);
+      banner.innerHTML = guest
+        ? '👋 <b>حالت مهمان فعال است.</b><span>دیدن بازار، فروشگاه‌ها، تخفیف‌ها و آگهی‌ها آزاد است؛ سفارش، پنل فروشنده و مدیریت نیاز به ورود واقعی دارد.</span>'
+        : '';
+    }
+    var enter = $('guestLoginV1');
+    var leave = $('guestLogoutV1');
+    if (enter) enter.hidden = guest || signedIn;
+    if (leave) leave.hidden = !guest;
+  }
+
+  window.startGuestSessionV1 = function () {
+    var current = account();
+    if (current && !isGuestAccount(current)) {
+      if (typeof toast === 'function') toast('شما وارد حساب خود شده‌اید؛ برای حالت مهمان ابتدا خارج شوید.');
+      return false;
+    }
+    var session = CORE.createGuestSession(new Date().toISOString());
+    try { localStorage.setItem(CORE.GUEST_KEY, JSON.stringify(session)); } catch (error) {}
+    if (typeof authSessionVerifiedV1 !== 'undefined') authSessionVerifiedV1 = false;
+    if (typeof renderAccountProfile === 'function') renderAccountProfile();
+    if (typeof refreshRoleNavigation === 'function') refreshRoleNavigation();
+    updateGuestUi();
+    window.renderSettingsPage();
+    if (typeof toast === 'function') toast('حالت مهمان فعال شد؛ فقط مشاهدهٔ بازار.');
+    return true;
+  };
+  window.endGuestSessionV1 = function () {
+    try { localStorage.removeItem(CORE.GUEST_KEY); } catch (error) {}
+    updateGuestUi();
+    if (typeof renderAccountProfile === 'function') renderAccountProfile();
+    if (typeof refreshRoleNavigation === 'function') refreshRoleNavigation();
+    window.renderSettingsPage();
+    if (typeof toast === 'function') toast('از حالت مهمان خارج شدید.');
+    return false;
+  };
+
+  function renderHub() {
+    var summary = CORE.accountSummary(account());
+    var name = $('settingsName');
+    var handle = $('settingsHandle');
+    if (name) name.textContent = summary.label;
+    if (handle) handle.textContent = summary.detail;
+    CORE.GROUPS.forEach(function (group) {
+      var host = $('settingsGroup-' + group.key);
+      if (!host) return;
+      host.innerHTML = '<h3 class="settings-group-title">' + esc(group.title) + '</h3>' + CORE.pagesForGroup(group.key).map(function (page) {
+        return '<button class="settings-row" type="button" data-settings-page="' + page.key + '" onclick="openSettingsPage(\'' + page.key + '\')">'
+          + '<span class="settings-ico" aria-hidden="true">' + page.icon + '</span>'
+          + '<span class="settings-label"><span>' + esc(page.title) + '</span><small>' + esc(page.summary) + '</small></span>'
+          + '<span class="settings-chev" aria-hidden="true">‹</span>'
+          + '</button>';
+      }).join('');
+    });
+  }
+
+  window.renderSettingsPage = function () {
+    if (!$('settings')) return;
+    renderHub();
+    updateGuestUi();
+    var sub = $('settingsSubPage');
+    var hub = $('settingsHub');
+    if (!currentSub || !CORE.pageFor(currentSub)) {
+      currentSub = '';
+      if (sub) sub.classList.add('hidden');
+      if (hub) hub.classList.remove('hidden');
+      return;
+    }
+    var page = CORE.pageFor(currentSub);
+    if (hub) hub.classList.add('hidden');
+    if (sub) sub.classList.remove('hidden');
+    var title = $('settingsSubTitle');
+    if (title) title.textContent = page.title;
+    var host = $('settingsSubBody');
+    if (!host) return;
+    host.innerHTML = window.nejatSettingsSubPageHtml(currentSub);
+    if (currentSub === 'privacy') window.loadSettingsProfileV1();
+    if (currentSub === 'about') window.loadSettingsReleaseInfoV1();
+    if (currentSub === 'security') window.loadSettingsSessionsV1(true);
+  };
+
+  window.openSettingsPage = function (key, pushHistory) {
+    var page = CORE.pageFor(key);
+    if (!page) return false;
+    currentSub = page.key;
+    window.renderSettingsPage();
+    if (pushHistory !== false) {
+      var hash = CORE.settingsHash(page.key);
+      if (window.location.hash !== hash) window.history.pushState({ nejatPage: 'settings', settingsPage: page.key }, '', hash);
+    }
+    return true;
+  };
+  window.closeSettingsPage = function (pushHistory) {
+    currentSub = '';
+    window.renderSettingsPage();
+    if (pushHistory !== false && window.location.hash !== '#settings') window.history.pushState({ nejatPage: 'settings' }, '', '#settings');
+    return false;
+  };
+  window.openNejatSettingsTab = function () { return showTab('settings'); };
+  window.settingsSubPageV1 = function () { return currentSub; };
+
+  window.setNejatNotificationV1 = function (key, value) {
+    var prefs = CORE.toggleNotificationPrefs(CORE.readNotificationPrefs(localStorage.getItem(CORE.NOTIFICATION_KEY)), key, value === true);
+    try { localStorage.setItem(CORE.NOTIFICATION_KEY, JSON.stringify(prefs)); } catch (error) {}
+    var legacy = { order: 'notifOrderV1', message: 'notifMessageV1', alert: 'notifAlertV1' };
+    var el = $(legacy[key]);
+    if (el) el.checked = prefs[key];
+    if (typeof toast === 'function') toast('ترجیح اعلان ذخیره شد.');
+    return prefs;
+  };
+  window.refreshNejatNotificationsV1 = function () {
+    if (typeof refreshNotificationsV1 === 'function') refreshNotificationsV1();
+    if (typeof toast === 'function') toast('اعلان‌ها تازه شد.');
+    return false;
+  };
+
+  window.applyNejatStoredPreferences = function () {
+    applyTheme(storedMode(), false);
+    applyFontScale(storedScale(), false);
+    return { mode: storedMode(), scale: storedScale() };
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    window.applyNejatStoredPreferences();
+    updateGuestUi();
+    window.renderSettingsPage();
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        if (storedMode() === 'system') applyTheme('system', false);
+      });
+    }
+  });
+})();
+</script>
+<script id="settingsUiPages">
+/* v213 settings sub-pages: account, login, privacy, security, notifications, appearance, about. */
+(function () {
+  'use strict';
+  var CORE = window.NEJAT_SETTINGS_CORE;
+  if (!CORE) return;
+  var $ = function (id) { return document.getElementById(id); };
+  function e(value) {
+    if (typeof esc === 'function') return esc(value);
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function account() { return typeof getCurrentAccount === 'function' ? getCurrentAccount() : null; }
+  function isGuestAccount(value) { return !value || !value.loggedIn || value.guest === true || value.role === 'guest'; }
+  function pageHtml(title, body, note) {
+    return '<div class="settings-group-title">' + e(title) + '</div><div class="settings-body">' + body
+      + (note ? '<p class="settings-note">' + note + '</p>' : '') + '</div>';
+  }
+  function kv(label, value) { return '<dt>' + e(label) + '</dt><dd>' + e(value) + '</dd>'; }
+  function switchRow(id, title, detail, checked, disabled, handler) {
+    return '<label class="settings-switch"><span class="settings-switch-text"><span>' + e(title) + '</span><small>' + e(detail) + '</small></span>'
+      + '<input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '')
+      + ' onchange="' + handler + '"></label>';
+  }
+
+  function accountPage() {
+    var value = account();
+    var guest = isGuestAccount(value);
+    var summary = CORE.accountSummary(value);
+    var facts = '<dl class="settings-kv">' + kv('وضعیت', summary.label)
+      + kv('شماره موبایل', value && value.phone ? CORE.maskPhone(value.phone) : '—')
+      + kv('ایمیل', value && value.email ? CORE.maskEmail(value.email) : '—')
+      + kv('نقش حساب', value && value.role ? value.role : 'guest') + '</dl>';
+    var form = guest
+      ? '<p class="settings-note">ویرایش نام نمایشی و اطلاعات حساب پس از ورود واقعی فعال می‌شود.</p>'
+        + '<div class="settings-actions"><button class="btn primary" type="button" onclick="showTab(\'accountsSection\')">ورود یا ساخت حساب</button></div>'
+      : '<div class="settings-field"><label for="settingsDisplayName">نام نمایشی</label>'
+        + '<input id="settingsDisplayName" maxlength="80" placeholder="نام نمایشی شما" value="' + e(value && value.name ? value.name : '') + '"></div>'
+        + '<div class="settings-actions"><button class="btn primary" type="button" id="settingsSaveName" onclick="saveSettingsDisplayNameV1()">ذخیرهٔ نام نمایشی</button></div>'
+        + '<div class="auth-status" id="settingsAccountStatus" role="status" aria-live="polite"></div>';
+    return pageHtml('حساب کاربری', facts + form, 'نام نمایشی همان نامی است که در شبکهٔ اجتماعی دیده می‌شود.');
+  }
+
+  function loginPage() {
+    var value = account();
+    var guest = !!(value && value.loggedIn) && isGuestAccount(value);
+    var detail = guest ? 'اکنون در حالت مهمان هستید؛ برای سفارش و پنل فروشنده با شماره و رمز وارد شوید.'
+      : value && value.loggedIn ? 'با حساب ' + e(CORE.identityLabel(value)) + ' وارد شده‌اید.'
+        : 'در حال حاضر وارد حسابی نشده‌اید.';
+    var actions = '<div class="settings-actions"><button class="btn primary" type="button" onclick="showTab(\'accountsSection\')">ورود یا ساخت حساب</button>'
+      + (guest ? '<button class="btn danger" type="button" onclick="endGuestSessionV1()">خروج از حالت مهمان</button>'
+        : '<button class="btn secondary" type="button" onclick="startGuestSessionV1()">ادامه به‌عنوان مهمان</button>') + '</div>';
+    return pageHtml('ورود و حالت مهمان', '<p class="settings-note">' + detail + '</p>' + actions,
+      'حالت مهمان فقط در همین مرورگر ذخیره می‌شود و هیچ رمز یا نشستی روی سرور نمی‌سازد.');
+  }
+
+  function privacyPage() {
+    var guest = isGuestAccount(account());
+    var profile = window.NEJAT_SETTINGS_PROFILE || {};
+    var row = switchRow('settingsPrivateProfile', 'پروفایل خصوصی', 'با فعال بودن این گزینه، پست‌ها فقط برای دنبال‌کننده‌های تأییدشده دیده می‌شود.',
+      Number(profile.is_private) === 1, guest, 'saveSettingsPrivacyV1(this.checked)');
+    return pageHtml('حریم خصوصی', row + '<div class="auth-status" id="settingsPrivacyStatus" role="status" aria-live="polite"></div>',
+      guest ? 'این تنظیم پس از ورود واقعی در دسترس است.' : 'این تنظیم روی حساب شبکهٔ اجتماعی شما ذخیره می‌شود.');
+  }
+
+  function notificationsPage() {
+    var prefs = CORE.readNotificationPrefs(localStorage.getItem(CORE.NOTIFICATION_KEY));
+    var rows = [['order', 'اعلان سفارش', 'وضعیت تأیید، ارسال و تحویل سفارش'],
+      ['message', 'اعلان پیام', 'پیام فروشنده یا پشتیبانی'],
+      ['alert', 'هشدارهای مهم', 'خطاهای سرویس و هشدارهای نگهبان سایت']].map(function (row) {
+      return '<label class="settings-switch"><span class="settings-switch-text"><span>' + e(row[1]) + '</span><small>' + e(row[2]) + '</small></span>'
+        + '<input type="checkbox" id="settingsNotif-' + row[0] + '" data-notif-key="' + row[0] + '"' + (prefs[row[0]] ? ' checked' : '')
+        + ' onchange="setNejatNotificationV1(\'' + row[0] + '\', this.checked)"></label>';
+    }).join('');
+    return pageHtml('اعلان‌ها', rows + '<div class="settings-actions"><button class="btn secondary" type="button" onclick="refreshNejatNotificationsV1()">تازه‌سازی اعلان‌ها</button></div>',
+      'همین ترجیح‌ها در بخش اعلان‌های صفحهٔ اصلی هم اعمال می‌شود.');
+  }
+
+  function appearancePage() {
+    var mode = 'system';
+    try { mode = CORE.parseTheme(localStorage.getItem(CORE.THEME_KEY)); } catch (error) {}
+    var scale = 100;
+    try { scale = CORE.parseFontScale(localStorage.getItem(CORE.FONT_KEY)); } catch (error) {}
+    var themes = [['light', '☀️ روشن'], ['dark', '🌙 تاریک'], ['system', '🖥️ سیستم']].map(function (item) {
+      return '<button class="theme-option' + (mode === item[0] ? ' active' : '') + '" type="button" data-theme-option="' + item[0]
+        + '" aria-pressed="' + (mode === item[0]) + '" onclick="setNejatThemeV1(\'' + item[0] + '\')">' + item[1] + '</button>';
+    }).join('');
+    var scales = CORE.FONT_SCALES.map(function (size) {
+      return '<button class="theme-option' + (scale === size ? ' active' : '') + '" type="button" data-font-scale="' + size
+        + '" aria-pressed="' + (scale === size) + '" onclick="setNejatFontScaleV1(' + size + ')">' + size + '٪</button>';
+    }).join('');
+    return pageHtml('ظاهر برنامه', '<p class="settings-note">حالت نمایش با هر بار باز شدن برنامه از همین‌جا بازیابی می‌شود. گزینهٔ «سیستم» تنظیم دستگاه را دنبال می‌کند.</p>'
+      + '<div class="theme-options" role="group" aria-label="حالت نمایش">' + themes + '</div>'
+      + '<div class="theme-options" role="group" aria-label="اندازهٔ متن">' + scales + '</div>',
+      'در حالت تاریک، کنتراست متن روی کارت‌ها و فرم‌ها برای خوانایی بیشتر بازتنظیم می‌شود.');
+  }
+
+  function securityPage() {
+    return pageHtml('امنیت و نشست‌ها',
+      '<p class="settings-note">نشست‌های فعال حساب شما پس از ورود واقعی اینجا فهرست می‌شود.</p>'
+      + '<div class="settings-actions"><button class="btn secondary" type="button" onclick="loadSettingsSessionsV1(false)">بارگذاری نشست‌ها</button>'
+      + '<button class="btn danger" type="button" onclick="revokeOtherSessionsV1()">خروج از دستگاه‌های دیگر</button></div>'
+      + '<div id="settingsSessionList" class="ai-log" role="status" aria-live="polite">هنوز بارگذاری نشده است.</div>',
+      'خروج از دستگاه‌های دیگر همهٔ نشست‌ها به‌جز نشست فعلی را باطل می‌کند.');
+  }
+
+  function aboutPage() {
+    var release = window.NEJAT_RELEASE || {};
+    var chip = $('buildVersion');
+    var facts = '<dl class="settings-kv">' + kv('نسخهٔ برنامه', release.version || (chip ? chip.textContent : '—'))
+      + kv('نسخهٔ سرویس‌ورکر', release.swVersion || '—') + kv('مسیر بررسی نسخه', '/api/version') + '</dl>';
+    return pageHtml('درباره و نسخه', facts
+      + '<div class="auth-status" id="settingsVersionStatus" role="status" aria-live="polite">در حال خواندن نسخهٔ منتشرشده…</div>'
+      + '<div class="settings-actions"><button class="btn secondary" type="button" onclick="loadSettingsReleaseInfoV1()">بررسی نسخهٔ سرور</button>'
+      + '<a class="btn secondary" href="/UPDATES.md" rel="noopener">یادداشت انتشار</a></div>',
+      'اگر نسخهٔ سرور از نسخهٔ این تب جدیدتر باشد، بنر به‌روزرسانی نمایش داده می‌شود.');
+  }
+
+  var PAGES = { account: accountPage, login: loginPage, privacy: privacyPage, security: securityPage, notifications: notificationsPage, appearance: appearancePage, about: aboutPage };
+  window.nejatSettingsSubPageHtml = function (key) {
+    var builder = PAGES[key];
+    return builder ? builder() : '';
+  };
+
+  async function loadProfile(accountId) {
+    var data = await apiJson('/api/social/profiles/' + encodeURIComponent(accountId));
+    return (data && data.profile) || {};
+  }
+  async function patchProfile(accountId, patch) {
+    return apiJson('/api/social/profiles/' + encodeURIComponent(accountId), { method: 'PATCH', body: JSON.stringify(patch) });
+  }
+  window.loadSettingsProfileV1 = async function () {
+    var value = account();
+    if (isGuestAccount(value)) return null;
+    try {
+      var profile = await loadProfile(value.id);
+      window.NEJAT_SETTINGS_PROFILE = profile;
+      var box = $('settingsPrivateProfile');
+      if (box) box.checked = Number(profile.is_private) === 1;
+      return profile;
+    } catch (error) {
+      var status = $('settingsPrivacyStatus');
+      if (status) status.textContent = '❌ ' + (error.message || 'خواندن تنظیمات حریم خصوصی انجام نشد.');
+      return null;
+    }
+  };
+  window.saveSettingsPrivacyV1 = async function (checked) {
+    var value = account();
+    var status = $('settingsPrivacyStatus');
+    if (isGuestAccount(value)) {
+      if (status) status.textContent = 'برای تغییر حریم خصوصی وارد حساب خود شوید.';
+      return false;
+    }
+    var box = $('settingsPrivateProfile');
+    try {
+      var profile = window.NEJAT_SETTINGS_PROFILE || await loadProfile(value.id);
+      await patchProfile(value.id, {
+        display_name: String(profile.display_name || value.name || 'کاربر نجات بده'),
+        bio: String(profile.bio || ''),
+        website: String(profile.website || ''),
+        is_private: checked === true
+      });
+      window.NEJAT_SETTINGS_PROFILE = { display_name: profile.display_name, bio: profile.bio, website: profile.website, is_private: checked ? 1 : 0 };
+      if (status) status.textContent = checked ? '✅ پروفایل خصوصی شد.' : '✅ پروفایل عمومی شد.';
+      if (typeof toast === 'function') toast('حریم خصوصی ذخیره شد.');
+    } catch (error) {
+      if (status) status.textContent = '❌ ' + (error.message || 'ذخیرهٔ حریم خصوصی انجام نشد.');
+      if (box) box.checked = !checked;
+    }
+    return false;
+  };
+  window.saveSettingsDisplayNameV1 = async function () {
+    var value = account();
+    var status = $('settingsAccountStatus');
+    if (isGuestAccount(value)) {
+      if (status) status.textContent = 'برای ویرایش نام نمایشی وارد حساب خود شوید.';
+      return false;
+    }
+    var input = $('settingsDisplayName');
+    var name = ((input && input.value) || '').trim();
+    if (name.length < 2 || name.length > 80) {
+      if (status) status.textContent = 'نام نمایشی باید بین ۲ تا ۸۰ نویسه باشد.';
+      return false;
+    }
+    try {
+      var profile = await loadProfile(value.id);
+      await patchProfile(value.id, {
+        display_name: name, bio: String(profile.bio || ''), website: String(profile.website || ''),
+        is_private: Number(profile.is_private) === 1
+      });
+      window.NEJAT_SETTINGS_PROFILE = { display_name: name, bio: profile.bio, website: profile.website, is_private: profile.is_private };
+      if (status) status.textContent = '✅ نام نمایشی ذخیره شد.';
+      if (typeof toast === 'function') toast('نام نمایشی ذخیره شد.');
+      window.renderSettingsPage();
+    } catch (error) {
+      if (status) status.textContent = '❌ ' + (error.message || 'ذخیرهٔ نام انجام نشد.');
+    }
+    return false;
+  };
+
+  window.loadSettingsReleaseInfoV1 = async function () {
+    var status = $('settingsVersionStatus');
+    try {
+      var response = await fetch('/api/version', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      var info = await response.json();
+      if (status) status.textContent = 'نسخهٔ سرور: ' + (info.version || '—') + ' · سرویس‌ورکر: ' + (info.sw_version || '—') + ' · تاریخ: ' + (info.released_at || '—');
+      return info;
+    } catch (error) {
+      if (status) status.textContent = '❌ خواندن نسخهٔ سرور انجام نشد.';
+      return null;
+    }
+  };
+  window.loadSettingsSessionsV1 = async function (silent) {
+    var host = $('settingsSessionList');
+    var value = account();
+    if (isGuestAccount(value)) {
+      if (host) host.textContent = 'برای دیدن نشست‌ها وارد حساب واقعی خود شوید.';
+      return null;
+    }
+    if (host && !silent) host.textContent = 'در حال بارگذاری…';
+    try {
+      var data = await apiJson('/api/auth/sessions');
+      var sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      if (host) {
+        host.innerHTML = sessions.length ? sessions.map(function (session) {
+          return '<div class="sec-log-item">' + (Number(session.current) === 1 ? '🟢 نشست فعلی · ' : '⚪ نشست دیگر · ')
+            + e(String(session.created_at || '')) + ' تا ' + e(String(session.expires_at || '')) + '</div>';
+        }).join('') : 'نشست فعالی ثبت نشده است.';
+      }
+      return sessions;
+    } catch (error) {
+      if (host) host.textContent = '❌ ' + (error.message || 'خواندن نشست‌ها انجام نشد.');
+      return null;
+    }
+  };
+  window.revokeOtherSessionsV1 = async function () {
+    var value = account();
+    if (isGuestAccount(value)) {
+      if (typeof toast === 'function') toast('برای این کار وارد حساب واقعی خود شوید.');
+      return false;
+    }
+    try {
+      await apiJson('/api/auth/logout-others', { method: 'POST', body: '{}' });
+      if (typeof toast === 'function') toast('سایر نشست‌ها باطل شد.');
+      await window.loadSettingsSessionsV1(true);
+    } catch (error) {
+      if (typeof toast === 'function') toast(error.message || 'خروج از دستگاه‌های دیگر انجام نشد.');
+    }
+    return false;
+  };
 })();
 </script>
 

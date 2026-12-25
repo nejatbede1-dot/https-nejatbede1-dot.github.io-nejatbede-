@@ -1,4 +1,58 @@
-# نجات بده v212 — سیستم به‌روزرسانی
+# نجات بده v213 — هاب تنظیمات، حالت مهمان و حالت تاریک
+
+v213 is based directly on v212. No earlier versions are being rebuilt.
+
+## Real issues fixed
+
+- The guest login control did nothing: clicking it left the visitor signed out and
+  gave no feedback, so the only path into the app was a real account.
+- The social profile was written through a singular resource
+  (`PATCH /api/social/profile`) while every read used the plural collection
+  (`GET /api/social/profiles/:id`); nothing tied the write to a specific id, so a
+  stale tab could not tell whether it was writing its own profile.
+- Settings were scattered across the account card, the notification panel and the
+  security panel, with no single place a member could see them.
+- There was no dark mode. Panels that were styled with an inline
+  `background:#fff` would have stayed white and unreadable if one were added.
+
+## What changed
+
+- A settings hub at `#settings`, built as an Instagram-style grouped list
+  (حساب / حریم خصوصی و امنیت / تجربهٔ برنامه / درباره) whose rows open seven
+  sub-pages at `#settings/<page>`: account, login, privacy, security,
+  notifications, appearance, about. The back control and the sub-page region are
+  labelled for screen readers.
+- The hub's pure logic lives in a DOM-free `settingsCore` block inside the
+  document, so `test.settings.mjs` executes the shipped code directly: theme
+  resolution, guest session parsing, the page registry, hash routing, phone and
+  email masking.
+- Guest mode is real. «ورود به‌عنوان مهمان» writes a local session to
+  `nejatGuestSessionV1`, `getCurrentAccount()` reports role `guest`, and
+  `canOpenTab()` refuses orders, the seller panel, subscription, admin and the
+  assistant with an explanation instead of a silent no-op. A successful real
+  login clears the guest session.
+- Profile writes moved to `PATCH /api/social/profiles/:id`. Only the caller's own
+  id is accepted (`403 forbidden_profile_target` otherwise), a malformed id is
+  `400 invalid_profile_target`, and the route advertises
+  `Allow: GET, PATCH, OPTIONS`. The singular route remains a deprecated alias for
+  tabs still open on v212.
+- Dark mode with tokens: the theme is resolved on `html[data-theme]` before the
+  first paint, persisted in `nejatThemeV1`, follows `prefers-color-scheme` in
+  "system" mode and repaints the `theme-color` meta tag. Readability fixes cover
+  muted text, prices, pills, notices, inputs, tables, the update banner and the
+  inline-white panels; `:focus-visible` keeps keyboard focus visible.
+- The release is `v213` / `v213.0`, `live-v211/manifest.json` now carries its
+  release, and `bump-version.mjs` / `verify-version.mjs` keep that field in step
+  with the other 14 layers.
+
+## Verification
+
+```bash
+npm run test:settings   # settings hub, guest session, dark mode, plural profile route
+npm run release:check
+```
+
+## تاریخچه — v212: سیستم به‌روزرسانی
 
 v212 is based directly on v211. No earlier versions are being rebuilt.
 

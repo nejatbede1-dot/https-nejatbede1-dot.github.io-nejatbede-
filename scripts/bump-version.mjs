@@ -52,6 +52,10 @@ replaceIn('live-v211/index.js', [
   [`const RELEASE_DATE = '${read('live-v211/index.js').match(/const RELEASE_DATE = '([^']+)'/)[1]}';`, `const RELEASE_DATE = '${date}';`]
 ]);
 
+replaceIn('live-v211/manifest.json', [
+  [`"version": "${JSON.parse(read('live-v211/manifest.json')).version}"`, `"version": "${release}"`]
+]);
+
 replaceIn('live-v211/sw.js', [
   [`const VERSION = '${read('live-v211/sw.js').match(/const VERSION = '([^']+)'/)[1]}';`, `const VERSION = '${swRelease}';`]
 ]);

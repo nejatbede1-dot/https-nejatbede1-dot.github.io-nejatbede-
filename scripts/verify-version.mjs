@@ -43,6 +43,9 @@ if (/version: 'v\d+',/.test(worker)) fail('a hardcoded version literal is still 
 // --- Service worker: the cache name that decides what survives ------------
 expect('service worker VERSION', read('live-v211/sw.js').match(/const VERSION = '([^']+)'/)?.[1], swRelease);
 
+// --- Manifest: the installed app carries the release it was built for ------
+expect('manifest.json version', JSON.parse(read('live-v211/manifest.json')).version, release);
+
 // --- Document: the build a rendered tab claims ----------------------------
 const html = read('live-v211/index.html');
 expect('index.html title', html.match(/<title>نجات بده \| مشتری و فروشنده \| (v\d+)<\/title>/)?.[1], release);

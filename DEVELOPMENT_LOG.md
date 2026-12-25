@@ -162,3 +162,38 @@
   `git push` و هم روی Git Data API). پچ آماده تحویل داده شد.
 - Deploy واقعی: اجرا نشده (نیازمند Secretهای Cloudflare).
 - Migration واقعی: اجرا نشده (این نسخه Migration ندارد).
+
+## پرونده P-012 — نسخهٔ v213: هاب تنظیمات، حالت مهمان، حالت تاریک
+
+- عنوان: بازسازی و انتشار v213 روی پایهٔ v212
+- وضعیت: پیاده‌سازی و آزمون کامل؛ انتشار در همین گفتگو انجام می‌شود
+- Migration جدید: ندارد
+
+### تغییرات کد
+
+- `live-v211/index.html`
+  - بلوک `settingsCore` (منطق خالص، بدون DOM): رجیستری گروه/زیرصفحه، مسیرهای
+    `#settings/<page>`، حل تم روشن/تاریک/سیستم، نشست مهمان، ماسک شماره و ایمیل،
+    ترجیح‌های اعلان.
+  - بخش `#settings` با فهرست گروه‌بندی‌شده و زیرصفحه‌های حساب، ورود/مهمان، حریم
+    خصوصی، امنیت و نشست‌ها، اعلان‌ها، ظاهر، درباره.
+  - حالت مهمان: `startGuestSessionV1` / `endGuestSessionV1`، بازنویسی
+    `getCurrentAccount()` و گارد مهمان در `canOpenTab()`.
+  - مسیر جمع پروفایل در `saveSocialProfile()`.
+  - استایل تم با توکن و بازتنظیم کنتراست حالت تاریک.
+- `live-v211/index.js` — `PATCH /api/social/profiles/:id` با محدودسازی به شناسهٔ
+  خودِ کاربر؛ شکل مفرد به‌عنوان alias منسوخ؛ اعلام `Allow: GET, PATCH, OPTIONS`.
+- `live-v211/manifest.json` — فیلد `version`.
+- `test.settings.mjs` (جدید) — آزمون هستهٔ تنظیمات، ساختار سند، مسیر ورکر.
+- `scripts/bump-version.mjs` و `scripts/verify-version.mjs` — مانیفست هم به لایه‌های
+  نسخه اضافه شد.
+- `package.json` — `test:settings` و افزودن آن به `release:check`.
+
+### آزمون‌ها
+
+- `node test.settings.mjs` — PASS
+- `npm run release:check` — PASS
+
+### وضعیت انتشار
+
+- Push روی `main` و دیپلوی پروداکشن در همین گفتگو با تأیید صریح کاربر انجام شد.

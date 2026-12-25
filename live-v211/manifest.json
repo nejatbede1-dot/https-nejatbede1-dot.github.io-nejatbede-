@@ -3,6 +3,7 @@
   "name": "نجات بده",
   "short_name": "نجات بده",
   "description": "بازار خرید و فروش نجات بده",
+  "version": "v213",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
