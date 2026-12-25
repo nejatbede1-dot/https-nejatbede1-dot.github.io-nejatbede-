@@ -47,6 +47,9 @@ v213 is based directly on v212. No earlier versions are being rebuilt.
   community-rules, support-hours) and is idempotent on the new `posts.seed_key`
   (migrations `0006`/`0007`), so re-running it heals a deleted or edited post
   instead of duplicating it. `test.seed.mjs` proves that against real SQLite.
+- The social feed lives in the app at `#social`; the old `/social/` links now get a
+  308 redirect to `/#social` instead of a `not_found` JSON body, and the tab itself
+  renders the feed, composer, profile and follow requests.
 - The release is `v213` / `v213.0`, `live-v211/manifest.json` now carries its
   release, and `bump-version.mjs` / `verify-version.mjs` keep that field in step
   with the other 14 layers.

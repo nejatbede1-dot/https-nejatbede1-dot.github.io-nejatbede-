@@ -559,6 +559,13 @@ export default {
       headers.set('X-Request-ID', requestId);
       return new Response(request.method === 'HEAD' ? null : asset.body, { status: 200, headers });
     }
+    // The social feed is a tab inside the single-page app, not a page of its own:
+    // v212 linked to /social/ and that path has never existed, so every visit got
+    // a 404. Old bookmarks and external links are redirected to the tab instead.
+    if (url.pathname === '/social' || url.pathname === '/social/') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
+      return new Response(null, { status: 308, headers: apiHeaders({ Location: '/#social', 'Cache-Control': 'public, max-age=3600', 'X-Request-ID': requestId }) });
+    }
     if (configError && !((url.pathname === '/api/health' || url.pathname === '/api/version' || url.pathname === '/api/health/config' || url.pathname === '/api/db/stats') && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS'))) {
       return respond({ ok: false, error: 'configuration_not_ready' }, 503);
     }

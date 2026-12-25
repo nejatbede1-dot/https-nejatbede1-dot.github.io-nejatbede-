@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "v213",
   "files": {
-    "README.md": "250ab4069630425e87fb58e96e84319f0f2fdba81fdc528994f98938910d33f9",
+    "README.md": "143112d0182aac3f83e49ae09560eb8bf2413644ec52d5482427f27af7636d42",
     "package.json": "612bb2ac72e1293aa9136ce45a1f48e98b974c889771c2fdfce12617026528ed",
     "test.mjs": "4dbdc5783f0e16da69f66b8751f9ff3c5f59ea0fd6662f4e7bcb33084f21f68a",
     "test.integration.mjs": "df119fcd4eb91af38afac04500f668eae1cb8538b3edbf89b554e91cf2656041",
@@ -12,8 +12,8 @@
     "test.pwa.mjs": "c8b302722f75e7ff1bcd8949ec2147330867c21c84e183dae642600766e27a3e",
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
-    "live-v211/index.js": "7df3d0a99df69de0cee8bab3bd48770e64b08506d37bd7fbd66b49c8f764de52",
-    "live-v211/index.html": "c517fcab2c3ffb393961eea41e415d133b65994d5ce3ece039b599029e72ec89",
+    "live-v211/index.js": "2d8af260c2445441d9a9959067300b004af8a4c0dc2ae4ba6c5d31404fb24d9f",
+    "live-v211/index.html": "3f68ab41946890c85f18232dc52f972ba5e1b8256a2ddd0a7344e4fe9e6e1153",
     "live-v211/manifest.json": "19e247dbf05a794259782838e9afbd149723a56ab16227a145abc74db4169e60",
     "live-v211/sw.js": "5c7537488f464e519d7b259d339f508b0e1ad57353fc76dcf6b6337be7397fb7",
     "live-v211/icons/icon-192.png": "cf51061521be6a9eb502119e9d6ad12648f21a2a00a61bbef703fe29464c9348",
@@ -44,9 +44,9 @@
     "scripts/verify-version.mjs": "9378cbb24472b0d73530426f2ba457a631c9c29dcf5e1972b8fa495a9dcc954c",
     "scripts/bump-version.mjs": "093e8a23b0c9560c428803993b836adec348561ce44b95152c4a8d16135121dd",
     "test.update.mjs": "038e522841a879940d118bea6d3943fb128020e3b6f0b8dd7ce7b0cd3a17679d",
-    "test.settings.mjs": "25890c2d40b7d9a78c487533f59b371c41279c0bf72ac62b9839de869c36a054",
+    "test.settings.mjs": "f89facdbeef9e177fd72ae9813c27c7eb73970ff14556bf505cbc7deea465220",
     "scripts/seed-official-posts.mjs": "490ff704fc1e16b870a8dd32a3ed790e529584cf1ce8e9729735625dc56e7938",
     "test.seed.mjs": "2a46aa3f85f29ba961866d886908e8f94d7bdf29d152f24d66dd65205a777b5a",
-    "UPDATES.md": "4f28be0bcde1e13380c95297a220efa45ba985a5cd552052689a87b93213a1a3"
+    "UPDATES.md": "8269b54c36ff5af1467193e0490088ccd46fafbab9caddd8e3d528cb48e1cb0b"
   }
 }

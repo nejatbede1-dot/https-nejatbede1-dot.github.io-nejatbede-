@@ -317,6 +317,29 @@ check(r.status === 404 && r.json?.error === 'profile_not_found', 'an unknown pro
 r = await req('PATCH', '/api/social/profiles/%E0%A4%A', { display_name: 'کاربر تنظیمات', bio: '', website: '', is_private: false }, auth);
 check(r.status === 400 && r.json?.error === 'invalid_profile_target', 'a malformed profile id must be refused');
 
+// --- the social tab opens the in-app feed, not a page that never existed --
+r = await req('GET', '/social/');
+check(r.status === 308 && r.headers.get('Location') === '/#social', 'the legacy /social/ path must redirect to the feed tab');
+
+r = await req('GET', '/social');
+check(r.status === 308 && r.headers.get('Location') === '/#social', 'the legacy /social path must redirect to the feed tab');
+
+r = await req('POST', '/social/', {});
+check(r.status === 405 && r.headers.get('Allow') === 'GET, HEAD', 'the Worker must refuse non-read methods on the social redirect');
+
+const page = read('live-v211/index.html');
+check(!page.includes('href="/social/"'), 'no link may point at the dead /social/ page');
+check(!page.includes("location.href='/social/'"), 'the social tab must not navigate away from the app');
+check(/id="socialTab"[^>]*onclick="showTab\('social'\)"/.test(page), 'the social tab must open the in-app social page');
+
+const socialStart = page.indexOf('<section id="social"');
+const socialSection = page.slice(socialStart, page.indexOf('</section>', socialStart));
+for (const id of ['socialFeed', 'socialPostContent', 'socialPostVisibility', 'socialPostMedia', 'socialDisplayName', 'socialPrivate', 'socialFollowUserId', 'socialFollowRequests', 'socialGuestNote']) {
+  check(socialSection.includes(`id="${id}"`), `the social page must render #${id}`);
+}
+check(page.includes("apiJson('/api/social/feed"), 'the social page must load the real feed endpoint');
+check(page.includes('window.syncSocialGuestState'), 'the social page must hide the writing surfaces from guests');
+
 // --- the release notes must describe what shipped ------------------------
 const updates = read('UPDATES.md');
 check(updates.includes('v213'), 'the release notes must describe v213');

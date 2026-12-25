@@ -481,7 +481,7 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 </style>
 </head>
 <body>
-<header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="window.location.href='/social/'">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
+<header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="showTab('social')">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
 <div class="wrap">
 <section id="assistant" class="section hidden">
 <div class="hero"><h2>🤖 دستیار هوشمند «نجات بده»</h2><div class="muted">مرکز بررسی، گزارش خطا و راهنمایی مدیر سایت</div></div>
@@ -1268,8 +1268,24 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 </section>
 
 <section id="social" class="hidden">
-<div class="hero"><h2>🌐 شبکه اجتماعی نجات بده</h2><div class="muted">شبکه اجتماعی اکنون در صفحه‌های مستقل و متصل به API واقعی ارائه می‌شود.</div></div>
-<div class="card"><h3>ورود به شبکه اجتماعی</h3><p>برای مشاهده فید، مدیریت پروفایل، درخواست‌های دنبال‌کردن و ویدئوها از صفحه‌های مستقل استفاده کنید.</p><a class="btn primary" href="/social/">باز کردن شبکه اجتماعی</a></div>
+<div class="hero"><h2>🌐 شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
+<div class="card"><h3>📰 فید</h3><div id="socialFeed" class="social-feed"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()">🔄 تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')">🔗 پیوند مستقیم این صفحه</a></div></div>
+<div class="card hidden" id="socialGuestNote"><h3>👋 حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')">🔐 ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')">⚙️ تنظیمات حساب</button></div></div>
+<div class="card" id="socialComposerCard"><h3>✍️ پست تازه</h3><div class="formgrid">
+<div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
+<div><label for="socialPostVisibility">نمایش برای</label><select id="socialPostVisibility"><option value="public">همه</option><option value="followers">دنبال‌کننده‌ها</option><option value="private">خصوصی</option></select></div>
+<div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۴ عکس یا یک ویدئو)</label><input id="socialPostMedia" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></div>
+<div class="full"><button class="btn primary" type="button" onclick="createSocialPost()">انتشار پست</button></div>
+</div></div>
+<div class="card" id="socialProfileCard"><h3>👤 پروفایل من</h3><div class="formgrid">
+<div><label for="socialDisplayName">نام نمایشی</label><input id="socialDisplayName" maxlength="80"></div>
+<div><label for="socialWebsite">وب‌سایت</label><input id="socialWebsite" maxlength="200" placeholder="https://…"></div>
+<div class="full"><label for="socialBio">دربارهٔ من</label><textarea id="socialBio" maxlength="300" rows="2"></textarea></div>
+<div class="full"><label><input id="socialPrivate" type="checkbox" style="width:auto"> پروفایل خصوصی (پست‌ها فقط برای دنبال‌کننده‌های تأییدشده)</label></div>
+<div class="full"><button class="btn primary" type="button" onclick="saveSocialProfile()">ذخیرهٔ پروفایل</button><div id="socialStatus" class="muted" role="status" aria-live="polite"></div></div>
+</div></div>
+<div class="card" id="socialFollowCard"><h3>➕ دنبال‌کردن کاربر</h3><div class="row"><input id="socialFollowUserId" maxlength="64" placeholder="شناسهٔ کاربر"><button class="btn primary" type="button" onclick="followSocialUser()">دنبال‌کردن</button></div></div>
+<div class="card" id="socialRequestsCard"><h3>📨 درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
 </section>
 
 <section id="classifieds" class="hidden">
@@ -1725,7 +1741,7 @@ function showTab(t,updateHistory=true){
  if(t==='customer')renderCustomer();
  else if(t==='onlineShops')loadOnlineShops();
  else if(t==='discounts')loadPublicDiscounts();
- else if(t==='social'){loadSocialFeed();loadSocialProfile();loadSocialFollowRequests();}
+ else if(t==='social'){if(typeof window.syncSocialGuestState==='function')window.syncSocialGuestState();loadSocialFeed();loadSocialProfile();loadSocialFollowRequests();}
  else if(t==='settings'){if(typeof window.renderSettingsPage==='function')window.renderSettingsPage();}
  else if(t==='classifieds')loadClassifiedAds();
  else if(t==='seller'){renderSeller();renderSellerApprovalStatus();}
@@ -4707,6 +4723,17 @@ async function openDiscountProduct(id){
     if (typeof refreshNotificationsV1 === 'function') refreshNotificationsV1();
     if (typeof toast === 'function') toast('اعلان‌ها تازه شد.');
     return false;
+  };
+
+  window.syncSocialGuestState = function () {
+    var guest = isGuestAccount(account());
+    ['socialComposerCard', 'socialProfileCard', 'socialFollowCard', 'socialRequestsCard'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.classList.toggle('hidden', guest);
+    });
+    var note = $('socialGuestNote');
+    if (note) note.classList.toggle('hidden', !guest);
+    return guest;
   };
 
   window.applyNejatStoredPreferences = function () {
