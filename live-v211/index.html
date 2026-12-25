@@ -4646,6 +4646,9 @@ async function followSocialUser(){
 }
 async function loadSocialFollowRequests(){
  const box=document.getElementById('socialFollowRequests');if(!box)return;
+ /* Guests have no token, and the endpoint answers 401; ask before calling. */
+ const account=getCurrentAccount();
+ if(!account||!account.loggedIn||account.role!=='customer'){box.innerHTML='<div class="notice">برای دیدن درخواست‌های دنبال‌کردن ابتدا با حساب مشتری وارد شوید.</div>';return;}
  box.innerHTML='<div class="notice">در حال دریافت درخواست‌ها...</div>';
  try{
   const d=await apiJson('/api/social/follow-requests');
@@ -4774,7 +4777,6 @@ async function openDiscountProduct(id){
  }catch(e){toast(e.message||'دریافت کالای تخفیف‌دار ناموفق بود');}
 }
 </script>
-<script src="/advertising-tariffs.js" defer></script>
 
 <script>
 /* Live admin read-only views: only authenticated server/D1 data is presented as real. */

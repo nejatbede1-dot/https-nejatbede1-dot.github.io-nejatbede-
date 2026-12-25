@@ -431,6 +431,16 @@ check(markup.includes('if (alert.read) markManagerAlertSeenV1(alert.id);'), 'cle
 check(!markup.includes('escapeHtmlV101'), 'one escaper only: nothing may call the removed escapeHtmlV101');
 check(markup.includes("document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderSeller();renderOrderAccountStatus();});"), 'the first render waits until the account helpers exist');
 check(!/^renderCustomer\(\);renderSeller\(\);/m.test(markup), 'no render may run before getCurrentAccount is defined');
+
+// A <script src> that is not in the assets directory 404s on every single page
+// load, and nothing else notices because the page still works.
+const localScripts = [...markup.matchAll(/<script[^>]+src="([^"]+)"/g)]
+  .map((m) => m[1])
+  .filter((src) => src.startsWith('/') && !src.startsWith('//'));
+const missingScripts = localScripts.filter((src) => !fs.existsSync(new URL('./live-v211' + src, import.meta.url)));
+check(missingScripts.length === 0, 'every local <script src> must exist in live-v211', missingScripts.join(', '));
+check(localScripts.every((src) => !src.includes('advertising-tariffs')), 'the dead advertising-tariffs script tag must stay removed');
+check(/account\.role!=='customer'\)\{box\.innerHTML='<div class="notice">برای دیدن درخواست‌های دنبال‌کردن/.test(markup), 'guests must not call the follow-request endpoint and eat a 401');
 check((markup.match(/hrail--full/g) || []).length >= 2 && !/id="(customerList|classifiedFeed)"[^>]*hrail--full/.test(markup), 'only the feed may take a full screen per card');
 check(/@media\(min-width:900px\)\{\s*\.hrail:not\(\.hrail--full\)\{display:grid/.test(markup), 'cards must return to a grid above 900px');
 check(/@media\(max-width:520px\)\{\.hrail:not\(\.hrail--full\)>\*\{flex-basis:88%/.test(markup), 'a phone must show one card with a peek of the next');
