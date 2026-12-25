@@ -47,6 +47,10 @@ v213 is based directly on v212. No earlier versions are being rebuilt.
   community-rules, support-hours) and is idempotent on the new `posts.seed_key`
   (migrations `0006`/`0007`), so re-running it heals a deleted or edited post
   instead of duplicating it. `test.seed.mjs` proves that against real SQLite.
+- The whole app is a page deck: a bar under the header shows `۳ از ۸ · name` with
+  one dot per permitted page, and a swipe, the arrow keys, a dot or the two
+  buttons turn the page. Turning goes through `showTab`, so permissions, lazy
+  loading and the URL hash behave exactly as before.
 - Listings are horizontal scroll-snap rails below 900px (one post per screen in the
   feed, with a `۱/۷` pager) and a three-column grid above it. Swipe, mouse drag,
   arrow keys and Home/End all step one card; no carousel library is used.

@@ -518,10 +518,37 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 @media(max-width:520px){.hrail:not(.hrail--full)>*{flex-basis:88%}}
 @media(prefers-reduced-motion:reduce){.hrail{scroll-behavior:auto}}
 
+/* ---- Page deck bar --------------------------------------------------------
+   Pages are turned, not scrolled: the bar says which page is showing and lets
+   a phone or desktop reach the next one without hunting for the nav. */
+.deck-bar{
+  max-width:1150px;margin:0 auto;padding:8px 5% 0;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.deck-count{font-size:13px;color:var(--muted,#64766f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck-dots{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap;align-items:center}
+/* A 22px tap target around a 9px dot: the global button rule forces a 42px
+   min-height on every button, which would turn the dots into pills. */
+.deck-dot{flex:0 0 auto;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.deck-dot::after{content:'';width:9px;height:9px;border-radius:50%;background:#cbd5d1;transition:transform .15s,background .15s}
+.deck-dot.on::after{background:var(--accent,#2f7d4f);transform:scale(1.4)}
+.deck-nav{display:flex;gap:6px}
+.deck-nav button{padding:4px 12px;line-height:1.4}
+.deck-nav button[disabled]{opacity:.4;cursor:default}
+/* The turned page slides in from the side it came from. */
+.deck-in-next{animation:deckInNext .22s ease-out}
+.deck-in-prev{animation:deckInPrev .22s ease-out}
+@keyframes deckInNext{from{opacity:.35;transform:translateX(-7%)}to{opacity:1;transform:none}}
+@keyframes deckInPrev{from{opacity:.35;transform:translateX(7%)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.deck-in-next,.deck-in-prev{animation:none}}
+@media(max-width:520px){.deck-bar{padding:6px 10px 0}.deck-count{font-size:12px}}
+
 </style>
 </head>
 <body>
 <header><div class="brand-mark"><div class="leaf">♻️</div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')">🛒 بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')">🏬 آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')">🏷️ تخفیفات</button><button id="socialTab" onclick="showTab('social')">🌐 شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')">📢 دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')">🏪 پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')">📋 سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')">👑 مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')">💳 اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')">🤖 دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')">🔐 ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')">🤝 ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')">⚙️ تنظیمات</button></div></header>
+
+<div class="deck-bar" id="deckBar"><span class="deck-count" id="deckCount" role="status" aria-live="polite"></span><span class="deck-dots" id="deckDots"></span><span class="deck-nav"><button class="btn secondary" type="button" data-deck-prev aria-label="صفحه قبل">›</button><button class="btn secondary" type="button" data-deck-next aria-label="صفحه بعد">‹</button></span></div>
 <div class="wrap">
 <section id="assistant" class="section hidden">
 <div class="hero"><h2>🤖 دستیار هوشمند «نجات بده»</h2><div class="muted">مرکز بررسی، گزارش خطا و راهنمایی مدیر سایت</div></div>
@@ -1755,20 +1782,22 @@ function money(n){return Number(n||0).toLocaleString('fa-IR')}
 function esc(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function save(){localStorage.setItem(KEY,JSON.stringify(items));renderCustomer();renderSeller()}
 function toast(t){let x=document.getElementById('toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',2200)}
-function canOpenTab(t){
+function canOpenTab(t,quiet=false){
  const core=window.NEJAT_SETTINGS_CORE;
- if(core && core.parseGuestSession(localStorage.getItem(core.GUEST_KEY))){ if(!core.guestAllowsTab(t)){ toast(core.guestBlockedMessage(t)); return false; } return true; }
+ const deny=(message)=>{ if(!quiet)toast(message); return false; };
+ if(core && core.parseGuestSession(localStorage.getItem(core.GUEST_KEY))){ if(!core.guestAllowsTab(t))return deny(core.guestBlockedMessage(t)); return true; }
  const a=getCurrentAccount();
- if(t==='seller' && (!a || !a.loggedIn || a.role!=='seller')){ toast('برای ورود به پنل فروشنده، ابتدا با حساب فروشنده وارد شوید.'); return false; }
- if(t==='orders' && (!a || !a.loggedIn || a.role!=='customer')){ toast('برای مشاهده سفارش‌ها، ابتدا با حساب مشتری وارد شوید.'); return false; }
- if((t==='admin'||t==='sellerApplicationsAdmin'||t==='assistant') && (!a || !a.loggedIn || a.role!=='admin')){ toast('این بخش فقط برای مدیر سایت است.'); return false; }
- if(t==='subscription' && (!a || !a.loggedIn || a.role!=='seller')){ toast('بخش اشتراک فقط برای حساب فروشنده است.'); return false; }
+ if(t==='seller' && (!a || !a.loggedIn || a.role!=='seller'))return deny('برای ورود به پنل فروشنده، ابتدا با حساب فروشنده وارد شوید.');
+ if(t==='orders' && (!a || !a.loggedIn || a.role!=='customer'))return deny('برای مشاهده سفارش‌ها، ابتدا با حساب مشتری وارد شوید.');
+ if((t==='admin'||t==='sellerApplicationsAdmin'||t==='assistant') && (!a || !a.loggedIn || a.role!=='admin'))return deny('این بخش فقط برای مدیر سایت است.');
+ if(t==='subscription' && (!a || !a.loggedIn || a.role!=='seller'))return deny('بخش اشتراک فقط برای حساب فروشنده است.');
  return true;
 }
 const NEJAT_PAGE_IDS=['marketplace','onlineShops','discounts','customer','orders','subscription','sellerApplicationsAdmin','admin','accountsSection','sellerRegisterSection','social','classifieds','seller','assistant','settings'];
 function showTab(t,updateHistory=true){
  if(!NEJAT_PAGE_IDS.includes(t)){toast('این صفحه در دسترس نیست.');return false;}
  if(!canOpenTab(t))return false;
+ window.NEJAT_CURRENT_PAGE=t;
  const visible=t==='customer'?new Set(['marketplace','customer']):new Set([t]);
  NEJAT_PAGE_IDS.forEach(id=>{
   const el=document.getElementById(id);if(!el)return;
@@ -1790,6 +1819,7 @@ function showTab(t,updateHistory=true){
  else if(t==='sellerApplicationsAdmin')renderSellerApplications();
  else if(t==='subscription')renderSubscription();
  else if(t==='assistant')runAssistantCheck(true);
+ if(typeof window.renderDeck==='function')window.renderDeck();
  return true;
 }
 function openNejatRouteFromHash(){
@@ -1799,6 +1829,106 @@ function openNejatRouteFromHash(){
  return showTab(page,false);
 }
 window.addEventListener('popstate',()=>{ if(!openNejatRouteFromHash())showTab('customer',false); });
+/* ---- Page deck ------------------------------------------------------------
+   The platform is a deck of pages: the nav order is the page order, and
+   showTab still renders exactly one page, so permissions and lazy loading are
+   untouched. Turning is what changes: a swipe, the two arrows, the dots or the
+   arrow keys slide the next permitted page in from the side it came from. */
+var NEJAT_DECK_SWIPE_PX = 60;
+window.NEJAT_CURRENT_PAGE = window.NEJAT_CURRENT_PAGE || 'customer';
+function deckPageIds() {
+  var list = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.nav button[onclick]'), function (button) {
+    var match = /showTab\('([^']+)'\)/.exec(button.getAttribute('onclick') || '');
+    var id = match && match[1];
+    if (id && NEJAT_PAGE_IDS.indexOf(id) !== -1 && list.indexOf(id) === -1) list.push(id);
+  });
+  return list;
+}
+function deckOpenPages() {
+  return deckPageIds().filter(function (id) { return canOpenTab(id, true); });
+}
+function deckPageLabel(id) {
+  var button = document.querySelector('.nav button[onclick*="showTab(\'' + id + '\')"]');
+  return button ? String(button.textContent || '').trim() : id;
+}
+function deckIsRtl() { return getComputedStyle(document.documentElement).direction === 'rtl'; }
+function deckIndex() {
+  return Math.max(0, deckOpenPages().indexOf(window.NEJAT_CURRENT_PAGE || 'customer'));
+}
+function deckTurn(direction) {
+  var pages = deckOpenPages(), next = pages[deckIndex() + direction];
+  if (!next) return false;
+  if (showTab(next) === false) return false;
+  var page = document.getElementById(next);
+  if (page) {
+    page.classList.remove('deck-in-next', 'deck-in-prev');
+    void page.offsetWidth;
+    page.classList.add(direction > 0 ? 'deck-in-next' : 'deck-in-prev');
+  }
+  return true;
+}
+window.deckTurn = deckTurn;
+window.renderDeck = function () {
+  var pages = deckOpenPages(), index = deckIndex();
+  var count = document.getElementById('deckCount'), dots = document.getElementById('deckDots');
+  if (count) count.textContent = toPersianDigitsV213(index + 1) + ' از ' + toPersianDigitsV213(pages.length) + ' · ' + deckPageLabel(pages[index] || '');
+  if (dots) {
+    dots.innerHTML = pages.map(function (id) {
+      return '<button type="button" class="deck-dot' + (id === pages[index] ? ' on' : '') + '" data-deck-go="' + id + '" aria-label="' + deckPageLabel(id).replace(/"/g, '') + '"' + (id === pages[index] ? ' aria-current="page"' : '') + '></button>';
+    }).join('');
+  }
+  var prev = document.querySelector('[data-deck-prev]'), next = document.querySelector('[data-deck-next]');
+  if (prev) prev.disabled = index <= 0;
+  if (next) next.disabled = index >= pages.length - 1;
+};
+function deckSwipe(dx, dy) {
+  if (Math.abs(dx) < NEJAT_DECK_SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.4) return false;
+  /* In RTL the deck advances when the content is pushed to the right, which is
+     the same direction the card rails use. */
+  var forward = deckIsRtl() ? dx > 0 : dx < 0;
+  return deckTurn(forward ? 1 : -1);
+}
+function deckWire() {
+  var bar = document.getElementById('deckBar');
+  if (!bar) return;
+  bar.addEventListener('click', function (event) {
+    var dot = event.target.closest('[data-deck-go]');
+    if (dot) { showTab(dot.getAttribute('data-deck-go')); return; }
+    if (event.target.closest('[data-deck-next]')) deckTurn(1);
+    else if (event.target.closest('[data-deck-prev]')) deckTurn(-1);
+  });
+  var startX = 0, startY = 0, armed = false;
+  document.addEventListener('touchstart', function (event) {
+    armed = false;
+    if (event.touches.length !== 1) return;
+    var target = event.target;
+    /* A gesture that starts inside a card rail, a text field or a video belongs
+       to that element, never to the page turn. */
+    if (target.closest && target.closest('[data-rail],[data-no-deck],input,textarea,select,video')) return;
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+    armed = true;
+  }, { passive: true });
+  document.addEventListener('touchend', function (event) {
+    if (!armed) return;
+    armed = false;
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (touch) deckSwipe(touch.clientX - startX, touch.clientY - startY);
+  }, { passive: true });
+  document.addEventListener('keydown', function (event) {
+    if (event.defaultPrevented) return;
+    var target = event.target, tag = target && target.tagName;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tag))) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    deckTurn(event.key === 'ArrowRight' ? 1 : -1);
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { deckWire(); window.renderDeck(); });
+else { deckWire(); window.renderDeck(); }
+
 document.addEventListener('DOMContentLoaded',()=>{ if(!openNejatRouteFromHash())showTab('customer',false); });
 
 function runAssistantCheck(silent=false){

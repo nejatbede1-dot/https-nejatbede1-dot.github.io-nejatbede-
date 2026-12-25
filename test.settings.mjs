@@ -387,6 +387,23 @@ check(/id="socialFeed"[^>]*hrail--full/.test(markup), 'the feed must show one po
 check(/\.hrail--full\{gap:0;padding:2px 0 10px\}/.test(markup), 'the feed rail must be full-bleed so a card matches the viewport');
 check(markup.includes("if(track.classList.contains('hrail--full'))track.before(nav);"), 'the feed pager must sit above the card so it stays visible');
 check(markup.includes("nav.setAttribute('data-rail-nav'"), 'the pager must be findable by rail id');
+
+check(/<div class="deck-bar" id="deckBar">/.test(markup), 'the deck bar exists');
+check(markup.includes('data-deck-prev') && markup.includes('data-deck-next'), 'the deck has previous and next buttons');
+check(/function deckTurn\(direction\)\s*\{[\s\S]{0,240}showTab\(next\)/.test(markup), 'turning a page goes through showTab so permissions still apply');
+check(markup.includes("if (!next) return false;"), 'the deck stops at the last permitted page');
+check(markup.includes("return canOpenTab(id, true);"), 'the deck lists pages by probing canOpenTab quietly');
+check(/function canOpenTab\(t,quiet=false\)/.test(markup), 'canOpenTab must be probeable without a toast');
+check(/const deny=\(message\)=>\{ if\(!quiet\)toast\(message\); return false; \};/.test(markup), 'a quiet probe stays silent');
+check(markup.includes('window.NEJAT_CURRENT_PAGE=t;'), 'showTab records the current page for the deck');
+check(markup.includes("if(typeof window.renderDeck==='function')window.renderDeck();"), 'every tab switch refreshes the deck bar');
+check(markup.includes("target.closest('[data-rail],[data-no-deck],input,textarea,select,video')"), 'a swipe on a rail or a field never turns the page');
+check(markup.includes('if (event.defaultPrevented) return;'), 'the deck leaves arrow keys to a focused rail');
+check(markup.includes('NEJAT_DECK_SWIPE_PX'), 'the swipe needs a minimum travel before it turns a page');
+check(markup.includes("toPersianDigitsV213(index + 1) + ' از ' + toPersianDigitsV213(pages.length)"), 'the page counter uses Persian digits');
+check(/\.deck-dot\{[^}]*min-height:0/.test(markup), 'the global 42px button rule must not stretch the dots');
+check(/\.deck-in-next\{animation:deckInNext/.test(markup) && /\.deck-in-prev\{animation:deckInPrev/.test(markup), 'a turned page slides in from the side it came from');
+check(/@media\(prefers-reduced-motion:reduce\)\{\.deck-in-next,\.deck-in-prev\{animation:none\}\}/.test(markup), 'page turning respects reduced motion');
 check((markup.match(/hrail--full/g) || []).length >= 2 && !/id="(customerList|classifiedFeed)"[^>]*hrail--full/.test(markup), 'only the feed may take a full screen per card');
 check(/@media\(min-width:900px\)\{\s*\.hrail:not\(\.hrail--full\)\{display:grid/.test(markup), 'cards must return to a grid above 900px');
 check(/@media\(max-width:520px\)\{\.hrail:not\(\.hrail--full\)>\*\{flex-basis:88%/.test(markup), 'a phone must show one card with a peek of the next');
