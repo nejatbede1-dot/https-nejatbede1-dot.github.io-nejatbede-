@@ -1900,6 +1900,21 @@ function openNejatRouteFromHash(){
  const page=String(window.location.hash||'').replace(/^#/,'')||'customer';
  return showTab(page,false);
 }
+/* The first paint runs before /api/auth/me answers, so a role-gated deep link
+   such as #admin is refused and the app drops to the customer page. Re-apply the
+   hash once the session is known, so bookmarks and alert links land where they
+   point. */
+var NEJAT_HASH_REAPPLIED = false;
+function reapplyRouteAfterAuthV1(){
+  if (NEJAT_HASH_REAPPLIED) return false;
+  NEJAT_HASH_REAPPLIED = true;
+  var page = String(window.location.hash || '').replace(/^#/, '').split('?')[0];
+  if (!page || !NEJAT_PAGE_IDS.includes(page)) return false;
+  if (page === window.NEJAT_CURRENT_PAGE || page === 'settings') return false;
+  if (!canOpenTab(page, true)) return false;
+  return showTab(page, false);
+}
+window.reapplyRouteAfterAuthV1 = reapplyRouteAfterAuthV1;
 window.addEventListener('popstate',()=>{ if(!openNejatRouteFromHash())showTab('customer',false); });
 /* ---- Page deck ------------------------------------------------------------
    The platform is a deck of pages: the nav order is the page order, and
@@ -3546,6 +3561,7 @@ window.clearReadManagerAlertsV1 = clearReadManagerAlertsV1;
         if(logout) logout.hidden = false;
         if (typeof renderAccountProfile === 'function') renderAccountProfile();
         if (typeof refreshRoleNavigation === 'function') refreshRoleNavigation();
+        if (typeof reapplyRouteAfterAuthV1 === 'function') reapplyRouteAfterAuthV1();
         return true;
       }
       if(response.status === 401){

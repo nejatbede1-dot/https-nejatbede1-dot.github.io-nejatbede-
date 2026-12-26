@@ -125,6 +125,9 @@ for (const broken of ['', 'abc', '12345']) {
   check(/ارسال خودکار واتساپ<\/b> به اعتبارنامهٔ سرور/.test(markup), 'the panel must admit that automated sending needs a provider');
   check(/replace\(\/<\[\^>\]\*>\/g, ' '\)/.test(markup), 'alert text must drop its markup before it reaches WhatsApp');
   check(/replace\(\/&amp;\/g, '&'\)/.test(markup), 'alert text must unescape entities before it reaches WhatsApp');
+  check(/function reapplyRouteAfterAuthV1\(\)/.test(markup), 'a role-gated deep link must be re-applied once the session is known');
+  check(/if \(typeof reapplyRouteAfterAuthV1 === 'function'\) reapplyRouteAfterAuthV1\(\);/.test(markup), 'the re-apply must run after the session resolves');
+  check(/if \(!canOpenTab\(page, true\)\) return false;/.test(markup), 'the re-apply must respect tab permissions quietly');
 }
 
 // --- the owner's own phone cannot be claimed by someone else -----------------
