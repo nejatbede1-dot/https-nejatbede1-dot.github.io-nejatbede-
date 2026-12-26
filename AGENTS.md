@@ -1,0 +1,40 @@
+# نجات بده — راهنمای کار برای عامل
+
+Persian marketplace + social feed on Cloudflare Workers + D1 (+KV/R2). Worker
+entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
+`live-v211/core/gateway.js`, migrations in `migrations/`.
+
+## Release loop
+
+- Every version bump needs all of these, in order, and the gate must pass before
+  a deploy: `npm run bump:version 0.0.<n> -- --date YYYY-MM-DD`,
+  `node scripts/create-release-manifest.mjs`, `npm run release:check`.
+- Chain with `&&`, never `;`: a failing gate is silent if you pipe it through
+  `grep -c PASS`.
+- New files (tests, worker modules) must be listed in
+  `scripts/create-release-manifest.mjs`, `scripts/verify-reproducibility.mjs` and
+  `scripts/verify-artifact.mjs`, otherwise the reproducibility step goes red.
+- Deploy: `PRODUCTION_BASE_URL=https://nejatbede.ir PRODUCTION_DEPLOY_CONFIRM=I_UNDERSTAND npm run deploy:production`.
+  It regenerates `worker/wrangler.production.toml` and applies D1 migrations, so
+  configuration goes into Wrangler secrets, never into that file.
+
+## Data and tests
+
+- Tests run the real worker against `node:sqlite` with every migration applied
+  in order; there are no mocks of the database.
+- `release:check` runs `test.mjs`, `test.integration.mjs`, `test.monitoring.mjs`,
+  `test.update.mjs`, `test.settings.mjs`, `test.pwa.mjs`, `test.cart.mjs`,
+  `test.coupons.mjs`, `test.classifieds.mjs`, `test.social.mjs`, `test.video.mjs`,
+  `test.payments.mjs` plus environment, secret, migration, release, version,
+  manifest, reproducibility and artifact verification.
+- Social: posts/comments are soft-deleted (`is_deleted`), counters move only when
+  a row actually changed, and notifications are best-effort so they can never
+  fail the action that caused them.
+
+## Environment quirks
+
+- `sadad.shaparak.ir`, `payment.zarinpal.com` and `sandbox.zarinpal.com` are not
+  reachable from the sandbox (DNS resolves, TCP does not), so payment adapters
+  are proven with stubbed responses plus 3DES vectors from `node:crypto`.
+- Playwright lives at `/tmp/pw2/node_modules` with `/usr/bin/chromium`.
+- Iranian users: reply in Persian, copy-paste-ready commands.
