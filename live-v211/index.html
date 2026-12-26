@@ -5854,18 +5854,18 @@ async function openDiscountProduct(id){
     if (subtitle()) {
       ctx.font = '40px Tahoma, Arial, sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,.86)';
-      wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 306 + index * 56); });
+      wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 400 + index * 56); });
     }
 
     ctx.font = '30px Tahoma, Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.7)';
-    ctx.fillText('nejatbede.ir', W / 2, H - 124);
+    ctx.fillText('nejatbede.ir', W / 2, H - 275);
 
     ctx.fillStyle = 'rgba(255,255,255,.18)';
-    roundRect(90, H - 78, W - 180, 12, 6);
+    roundRect(90, H - 230, W - 180, 12, 6);
     ctx.fill();
     ctx.fillStyle = theme.accent;
-    roundRect(90, H - 78, Math.max(12, (W - 180) * progress), 12, 6);
+    roundRect(90, H - 230, Math.max(12, (W - 180) * progress), 12, 6);
     ctx.fill();
   }
 
