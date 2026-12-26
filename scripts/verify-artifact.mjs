@@ -3,12 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expected = process.env.RELEASE_VERSION?.trim() || 'v229';
+const expected = process.env.RELEASE_VERSION?.trim() || 'v230';
 function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 
 const requiredFiles = [
   'README.md', 'package.json', 'test.mjs', 'test.integration.mjs', 'test.monitoring.mjs', 'test.cart.mjs', 'test.coupons.mjs', 'test.classifieds.mjs', 'test.pwa.mjs', 'test.update.mjs', 'test.settings.mjs', 'test.seed.mjs', 'scripts/seed-official-posts.mjs', 'UPDATES.md',
-  'live-v211/index.js', 'live-v211/index.html', 'live-v211/manifest.json', 'live-v211/sw.js', 'live-v211/icons/icon-192.png', 'live-v211/icons/icon-512.png','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js', 'worker/wrangler.toml', 'shared/monitoring.js',
+  'live-v211/index.js', 'live-v211/index.html', 'live-v211/manifest.json', 'live-v211/sw.js', 'live-v211/icons/icon-192.png', 'live-v211/icons/icon-512.png','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js','live-v211/core/gateway.js','live-v211/core/gateway.js', 'worker/wrangler.toml', 'shared/monitoring.js',
   'migrations/0001_live_baseline.sql', 'migrations/0002_error_events.sql', 'migrations/0003_cart.sql', 'migrations/0004_coupons.sql', 'migrations/0005_classifieds_moderation.sql',
   'scripts/prepare-staging.mjs', 'scripts/deploy-staging.mjs', 'scripts/prepare-production.mjs', 'scripts/deploy-production.mjs',
   'scripts/verify-migrations.mjs', 'scripts/verify-release.mjs', 'scripts/verify-artifact.mjs', 'scripts/create-release-manifest.mjs', 'scripts/verify-manifest.mjs', 'scripts/verify-reproducibility.mjs', 'scripts/verify-version.mjs', 'scripts/bump-version.mjs'

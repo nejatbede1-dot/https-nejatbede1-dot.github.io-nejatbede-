@@ -1,7 +1,7 @@
 import { allowedOrigins, apiHeaders, jsonResponse, corsHeaders, corsPreflight } from './core/http.js';
 import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64urlDecode, hmacSha256, hmacSha256Hex } from './core/crypto.js';
 import { hashPassword, needsRehash, parsePasswordHash, verifyPassword } from './core/password.js';
-import { paymentProvider, createGatewayPayment, verifyGatewayPayment } from './core/gateway.js';
+import { paymentProvider, gatewayStatus, createGatewayPayment, verifyGatewayPayment } from './core/gateway.js';
 import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
 
 // Release identity. Every layer that can be cached or pinned (edge, worker,
@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v229';
-const SW_RELEASE = 'v229.0';
+const RELEASE_VERSION = 'v230';
+const SW_RELEASE = 'v230.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2805,6 +2805,20 @@ const cartView = async (env, userId) => {
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
+    // --- gateway: which provider is armed ---------------------------------
+    // Public and secret-free: tells the owner whether the real gateway is on.
+    if (url.pathname === '/api/payments/health' && request.method === 'GET') {
+      const status = gatewayStatus(env);
+      return respond({
+        ok: true,
+        provider: status.provider,
+        ready: status.ready,
+        sandbox: status.sandbox,
+        merchant_configured: status.merchant_configured,
+        callback_path: '/api/payments/callback'
+      });
+    }
+
     // --- gateway: start a payment -----------------------------------------
     // Creates (or re-arms) the single payment row of an order and hands back the
     // provider URL. Nothing here can mark a payment paid; only the callback can.
@@ -2842,7 +2856,7 @@ const cartView = async (env, userId) => {
           await env.DB.prepare("INSERT INTO payments (id, order_id, amount, status, provider, authority) VALUES (?, ?, ?, 'pending', ?, ?)")
             .bind(randomHex(16), order.id, Number(order.total_amount), provider, gateway.authority).run();
         }
-        return respond({ ok: true, provider, sandbox: provider === 'mock', redirect_url: gateway.redirectUrl, amount: Number(order.total_amount), order_id: order.id }, 201);
+        return respond({ ok: true, provider, sandbox: gatewayStatus(env).sandbox, redirect_url: gateway.redirectUrl, amount: Number(order.total_amount), order_id: order.id }, 201);
       } catch (error) {
         const message = String(error?.message || '');
         if (message.startsWith('gateway')) return respond({ ok: false, error: message }, 502);

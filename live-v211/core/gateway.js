@@ -3,16 +3,41 @@
 //              merchant account is connected. Enabled by default.
 //   zarinpal - the real thing. Turns on only when PAYMENT_PROVIDER=zarinpal and a
 //              merchant id is present, so a missing key can never look like success.
-const ZARINPAL_REQUEST = 'https://payment.zarinpal.com/pg/v4/payment/request.json';
-const ZARINPAL_VERIFY = 'https://payment.zarinpal.com/pg/v4/payment/verify.json';
-const ZARINPAL_START = 'https://payment.zarinpal.com/pg/StartPay/';
+const ZARINPAL_LIVE = {
+  request: 'https://payment.zarinpal.com/pg/v4/payment/request.json',
+  verify: 'https://payment.zarinpal.com/pg/v4/payment/verify.json',
+  start: 'https://payment.zarinpal.com/pg/StartPay/'
+};
+const ZARINPAL_SANDBOX = {
+  request: 'https://sandbox.zarinpal.com/pg/v4/payment/request.json',
+  verify: 'https://sandbox.zarinpal.com/pg/v4/payment/verify.json',
+  start: 'https://sandbox.zarinpal.com/pg/StartPay/'
+};
 // Orders are priced in Toman and the gateway bills in Rial.
 const RIAL_PER_TOMAN = 10;
 
+export function gatewayStatus(env) {
+  const provider = paymentProvider(env);
+  return {
+    provider: provider || 'unconfigured',
+    ready: Boolean(provider),
+    merchant_configured: Boolean(String(env?.ZARINPAL_MERCHANT_ID || '').trim()),
+    sandbox: provider === 'zarinpal' ? isSandbox(env) : provider === 'mock'
+  };
+}
+
 export function paymentProvider(env) {
   const wanted = String(env?.PAYMENT_PROVIDER || '').trim().toLowerCase();
-  if (wanted === 'zarinpal') return env?.ZARINPAL_MERCHANT_ID ? 'zarinpal' : null;
+  if (wanted === 'zarinpal') return String(env?.ZARINPAL_MERCHANT_ID || '').trim() ? 'zarinpal' : null;
   return 'mock';
+}
+
+function isSandbox(env) {
+  return String(env?.ZARINPAL_SANDBOX || '').trim().toLowerCase() === 'true';
+}
+
+function hosts(env) {
+  return isSandbox(env) ? ZARINPAL_SANDBOX : ZARINPAL_LIVE;
 }
 
 export function randomAuthority(prefix = 'mock') {
@@ -27,7 +52,7 @@ export async function createGatewayPayment(env, { provider, amount, orderId, cal
     return { authority, redirectUrl: `/pay/${authority}` };
   }
   if (provider === 'zarinpal') {
-    const response = await fetch(ZARINPAL_REQUEST, {
+    const response = await fetch(hosts(env).request, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
@@ -40,8 +65,8 @@ export async function createGatewayPayment(env, { provider, amount, orderId, cal
     });
     const data = await response.json().catch(() => ({}));
     const authority = data?.data?.authority;
-    if (!authority) throw new Error(`gateway_request_failed_${data?.errors?.code ?? 'unknown'}`);
-    return { authority, redirectUrl: `${ZARINPAL_START}${authority}` };
+    if (!authority) throw new Error(`gateway_request_failed_${data?.errors?.code ?? data?.data?.code ?? 'unknown'}`);
+    return { authority, redirectUrl: `${hosts(env).start}${authority}` };
   }
   throw new Error('gateway_not_configured');
 }
@@ -52,7 +77,7 @@ export async function verifyGatewayPayment(env, { provider, authority, amount })
     return { paid: true, refId: `MOCK-${authority.slice(-8).toUpperCase()}`, raw: { sandbox: true } };
   }
   if (provider === 'zarinpal') {
-    const response = await fetch(ZARINPAL_VERIFY, {
+    const response = await fetch(hosts(env).verify, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT_ID, amount: amount * RIAL_PER_TOMAN, authority })

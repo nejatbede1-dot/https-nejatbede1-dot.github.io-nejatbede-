@@ -235,4 +235,51 @@ let threw = '';
 try { await createGatewayPayment(realEnv, { provider: 'zarinpal', amount: 1000, orderId: 'o', callbackUrl: 'c' }); } catch (error) { threw = String(error.message); }
 check(threw.startsWith('gateway_request_failed'), 'a refused request must throw instead of returning a fake url');
 
+// --- which gateway the worker reports and arms ----------------------------
+const health = await request('GET', '/api/payments/health');
+check(health.status === 200 && health.json?.provider === 'mock', 'a fresh deployment must report the sandbox provider');
+check(health.json?.sandbox === true && health.json?.ready === true, 'the sandbox must be reported as ready and sandboxed');
+check(!('merchant_id' in (health.json || {})) && !JSON.stringify(health.json).includes(env.CURSOR_SECRET), 'the health probe must not leak secrets');
+const zarinpalEnv = { ...env, PAYMENT_PROVIDER: 'zarinpal' };
+const unset = await worker.fetch(new Request('https://example.com/api/payments/health'), zarinpalEnv);
+const unsetBody = await unset.json();
+check(unsetBody.provider === 'unconfigured' && unsetBody.ready === false && unsetBody.merchant_configured === false, 'zarinpal without a merchant id must report itself as unarmed');
+const zarinpalReady = { ...zarinpalEnv, ZARINPAL_MERCHANT_ID: 'merchant-1' };
+const armed = await (await worker.fetch(new Request('https://example.com/api/payments/health'), zarinpalReady)).json();
+check(armed.provider === 'zarinpal' && armed.ready === true && armed.sandbox === false, 'a merchant id must arm the real gateway');
+const armedSandbox = await (await worker.fetch(new Request('https://example.com/api/payments/health'), { ...zarinpalReady, ZARINPAL_SANDBOX: 'true' })).json();
+check(armedSandbox.provider === 'zarinpal' && armedSandbox.sandbox === true, 'the sandbox flag must follow ZARINPAL_SANDBOX');
+
+// --- the worker through the real provider -------------------------------
+const seen = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  seen.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null });
+  if (String(url).includes('/request.json')) return new Response(JSON.stringify({ data: { code: 100, authority: 'A0000000000000000000000000000000099' } }), { status: 200 });
+  return new Response(JSON.stringify({ data: { code: 100, ref_id: 555000 } }), { status: 200 });
+};
+const realOrder = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const realOrderId = realOrder.json?.order?.id;
+await request('POST', `/api/admin/orders/${realOrderId}/status`, { body: { status: 'approved' }, token: adminToken });
+const workerEnv = { ...env, PAYMENT_PROVIDER: 'zarinpal', ZARINPAL_MERCHANT_ID: 'merchant-1' };
+const paidStart = await worker.fetch(new Request(`https://example.com/api/orders/${realOrderId}/pay`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${customerToken}` }, body: '{}'
+}), workerEnv);
+const paidStartBody = await paidStart.json();
+check(paidStart.status === 201 && paidStartBody.provider === 'zarinpal', 'an armed worker must start a real payment');
+check(paidStartBody.redirect_url === 'https://payment.zarinpal.com/pg/StartPay/A0000000000000000000000000000000099', 'the customer must be sent to the bank page');
+check(paidStartBody.sandbox === false, 'a live merchant must not be described as sandbox');
+check(seen[0].body.amount === 500000 && seen[0].body.callback_url === 'https://example.com/api/payments/callback', 'the gateway must receive the rial amount and our callback');
+globalThis.fetch = async () => new Response(JSON.stringify({ data: { code: -11 } }), { status: 200 });
+const refusedOrder = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const refusedId = refusedOrder.json?.order?.id;
+await request('POST', `/api/admin/orders/${refusedId}/status`, { body: { status: 'approved' }, token: adminToken });
+const refused = await worker.fetch(new Request(`https://example.com/api/orders/${refusedId}/pay`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${customerToken}` }, body: '{}'
+}), workerEnv);
+const refusedBody = await refused.json();
+check(refused.status === 502 && refusedBody.error === 'gateway_request_failed_-11', 'a refused provider must surface its own code');
+check(db.prepare('SELECT COUNT(*) AS n FROM payments WHERE order_id = ?').get(refusedId).n === 0, 'a refused provider must not leave a payment row');
+globalThis.fetch = realFetch;
+
 console.log(`Payment gateway tests: PASS (${assertions} assertions)`);
