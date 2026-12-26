@@ -553,6 +553,30 @@ const jsonBody = async (request, maxBytes = 16 * 1024) => {
   return parsed;
 };
 
+// A tab can outlive a deploy. The signature of the served index.html lets the
+// page compare itself against what the server currently ships.
+let PAGE_SIGNATURE_CACHE = '';
+let PAGE_SIGNATURE_TRIED = false;
+const pageSignature = async (env, request) => {
+  if (PAGE_SIGNATURE_TRIED) return PAGE_SIGNATURE_CACHE;
+  PAGE_SIGNATURE_TRIED = true;
+  try {
+    const assetUrl = new URL('/index.html', request.url).toString();
+    const response = await env.ASSETS.fetch(new Request(assetUrl, { headers: { Accept: 'text/html' } }));
+    if (!response.ok) return '';
+    const html = await response.text();
+    const parts = [];
+    const block = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
+    let match;
+    while ((match = block.exec(html)) !== null) parts.push(match[1]);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('\u0000')));
+    PAGE_SIGNATURE_CACHE = Array.from(new Uint8Array(digest)).slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    PAGE_SIGNATURE_CACHE = '';
+  }
+  return PAGE_SIGNATURE_CACHE;
+};
+
 const parseBody = async (request, maxBytes) => {
   try { return { body: await jsonBody(request, maxBytes) }; }
   catch (error) { return { error }; }
@@ -3336,6 +3360,7 @@ const cartView = async (env, userId) => {
         version: RELEASE_VERSION,
         sw_version: SW_RELEASE,
         released_at: RELEASE_DATE,
+        page_signature: await pageSignature(env, request),
         environment: production ? 'production' : 'non-production',
         update: { check_path: '/api/version', sw_path: '/sw.js', app_path: '/' }
       });

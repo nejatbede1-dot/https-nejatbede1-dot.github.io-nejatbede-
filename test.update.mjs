@@ -25,7 +25,8 @@ const html = read('live-v211/index.html');
 // --- /api/version ---------------------------------------------------------
 const assets = new Map([
   ['/manifest.json', read('live-v211/manifest.json')],
-  ['/sw.js', read('live-v211/sw.js')]
+  ['/sw.js', read('live-v211/sw.js')],
+  ['/index.html', html]
 ]);
 const env = {
   ENVIRONMENT: 'production',
@@ -53,6 +54,20 @@ check(/^\d{4}-\d{2}-\d{2}$/.test(String(info.released_at)), '/api/version must r
 check(info.environment === 'production', '/api/version must report the environment');
 check(info.update && info.update.check_path === '/api/version', '/api/version must publish its own check path');
 check(info.update.sw_path === '/sw.js', '/api/version must publish the service worker path');
+
+// The document signature lets a tab detect that it outlived a deploy, so it has
+// to be computed the same way on both sides: the text of every inline script.
+const inlineScripts = (source) => [...source.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+const { createHash } = await import('node:crypto');
+const expectedSignature = createHash('sha256').update(inlineScripts(html).join('\u0000'), 'utf8').digest('hex').slice(0, 12);
+check(/^[0-9a-f]{12}$/.test(String(info.page_signature)), '/api/version must publish a 12-hex document signature');
+check(info.page_signature === expectedSignature, 'the document signature must hash the inline scripts of index.html');
+check(inlineScripts(html).length === 37, `index.html must expose 37 inline scripts, found ${inlineScripts(html).length}`);
+check(/window\.pageSignatureV1 = async function/.test(html), 'the page must be able to sign itself');
+check(/script:not\(\[src\]\)/.test(html), 'the page must sign the same inline scripts the worker hashes');
+check(/info\.page_signature/.test(html), 'the page must compare itself with the published signature');
+check(/قدیمی‌تر از سرور/.test(html), 'a stale tab must be told it is stale');
+check(html.includes('id="settingsPageSignature"') && html.includes('id="settingsServerSignature"'), 'the about page must show both signatures');
 
 response = await request('/api/version', { method: 'HEAD' });
 check(response.status === 200, 'HEAD /api/version must answer 200');

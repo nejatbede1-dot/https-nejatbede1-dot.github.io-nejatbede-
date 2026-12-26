@@ -12,8 +12,8 @@
     "test.pwa.mjs": "49ba3f2066ff8941d298e2a05f6f114df576af4f612065016dd9df20be17c84a",
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
-    "live-v211/index.js": "f08d23eac084de91288c7eb8e23d8a629f5e3fb27e2d0a9c9640e3e8df37b3f3",
-    "live-v211/index.html": "0c31916cfeaf84d0daae104af7015b812475afb27431e105ec111d450eb67bd9",
+    "live-v211/index.js": "0f24f301fbf37db0e9462e38e2ee89d1c93fc9ce87a0267d670c8fe6cdcaf97d",
+    "live-v211/index.html": "2487d9f464128a7bfb1abe7aee9330a20ea924e4144f6e5e2cecc6b6f10a58a4",
     "live-v211/manifest.json": "19e247dbf05a794259782838e9afbd149723a56ab16227a145abc74db4169e60",
     "live-v211/sw.js": "5c7537488f464e519d7b259d339f508b0e1ad57353fc76dcf6b6337be7397fb7",
     "live-v211/icons/icon-192.png": "d4c6634294ee237c8d1a0e57b1cdd626f9b6c3d97766000bd46536297becc3d6",
@@ -43,10 +43,10 @@
     "scripts/verify-reproducibility.mjs": "5c6cfb56ab24f9f3cecd9981ce649b4e41cdc3dbebc2bae6a9ac6520d196faee",
     "scripts/verify-version.mjs": "9378cbb24472b0d73530426f2ba457a631c9c29dcf5e1972b8fa495a9dcc954c",
     "scripts/bump-version.mjs": "093e8a23b0c9560c428803993b836adec348561ce44b95152c4a8d16135121dd",
-    "test.update.mjs": "038e522841a879940d118bea6d3943fb128020e3b6f0b8dd7ce7b0cd3a17679d",
+    "test.update.mjs": "e011c72a98d2bfdb1bd4d6573596d6dde4996c54e7bed4560293ccf72b375b56",
     "test.settings.mjs": "8d5d9e572ad2c9ccf1e7bd7909909761c7418fd763ed52cc5fe3deea311e9f43",
     "scripts/seed-official-posts.mjs": "490ff704fc1e16b870a8dd32a3ed790e529584cf1ce8e9729735625dc56e7938",
     "test.seed.mjs": "2a46aa3f85f29ba961866d886908e8f94d7bdf29d152f24d66dd65205a777b5a",
-    "UPDATES.md": "979eb0b59831e9b1cb4571bd58864913005bc6b2561c32469e0ccd96e40f085c"
+    "UPDATES.md": "50cd2421969e925246226e9db9c2ce7397d055791f673503894d20d282044257"
   }
 }

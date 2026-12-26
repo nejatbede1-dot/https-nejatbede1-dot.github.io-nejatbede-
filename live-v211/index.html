@@ -5462,9 +5462,12 @@ async function openDiscountProduct(id){
     var chip = $('buildVersion');
     var facts = '<dl class="settings-kv">' + kv('نسخهٔ برنامه', release.version || (chip ? chip.textContent : '—'))
       + kv('نسخهٔ سرویس‌ورکر', release.swVersion || '—') + kv('مسیر بررسی نسخه', '/api/version') + '</dl>';
+    facts = facts.replace('</dl>', kv('شناسهٔ صفحهٔ این تب', '<span id="settingsPageSignature">در حال محاسبه…</span>')
+      + kv('شناسهٔ صفحهٔ سرور', '<span id="settingsServerSignature">—</span>') + '</dl>');
     return pageHtml('درباره و نسخه', facts
       + '<div class="auth-status" id="settingsVersionStatus" role="status" aria-live="polite">در حال خواندن نسخهٔ منتشرشده…</div>'
       + '<div class="settings-actions"><button class="btn secondary" type="button" onclick="loadSettingsReleaseInfoV1()">بررسی نسخهٔ سرور</button>'
+      + '<button class="btn secondary" type="button" onclick="location.reload()">تازه‌سازی صفحه</button>'
       + '<a class="btn secondary" href="/UPDATES.md" rel="noopener">یادداشت انتشار</a></div>',
       'اگر نسخهٔ سرور از نسخهٔ این تب جدیدتر باشد، بنر به‌روزرسانی نمایش داده می‌شود.');
   }
@@ -5551,12 +5554,43 @@ async function openDiscountProduct(id){
     return false;
   };
 
+  /* Same canonical form the worker builds from the served index.html: the text of
+     every inline script, in document order. A mismatch means this tab is stale. */
+  window.pageSignatureV1 = async function () {
+    try {
+      if (!window.crypto || !window.crypto.subtle) return '';
+      var parts = [];
+      var nodes = document.querySelectorAll('script:not([src])');
+      for (var i = 0; i < nodes.length; i += 1) parts.push(nodes[i].textContent || '');
+      var bytes = new TextEncoder().encode(parts.join('\u0000'));
+      var digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      var out = '';
+      var view = new Uint8Array(digest);
+      for (var j = 0; j < 6; j += 1) out += view[j].toString(16).padStart(2, '0');
+      return out;
+    } catch (error) {
+      return '';
+    }
+  };
+
   window.loadSettingsReleaseInfoV1 = async function () {
     var status = $('settingsVersionStatus');
     try {
       var response = await fetch('/api/version', { headers: { Accept: 'application/json' }, cache: 'no-store' });
       var info = await response.json();
-      if (status) status.textContent = 'نسخهٔ سرور: ' + (info.version || '—') + ' · سرویس‌ورکر: ' + (info.sw_version || '—') + ' · تاریخ: ' + (info.released_at || '—');
+      var mine = await window.pageSignatureV1();
+      var theirs = info.page_signature || '';
+      var same = !!(mine && theirs && mine === theirs);
+      var tabChip = $('settingsPageSignature');
+      var serverChip = $('settingsServerSignature');
+      if (tabChip) tabChip.textContent = mine || '—';
+      if (serverChip) serverChip.textContent = theirs || '—';
+      if (status) {
+        var line = 'نسخهٔ سرور: ' + (info.version || '—') + ' · سرویس‌ورکر: ' + (info.sw_version || '—') + ' · تاریخ: ' + (info.released_at || '—');
+        status.textContent = same
+          ? '✅ این تب با نسخهٔ سرور یکی است. ' + line
+          : (mine && theirs ? '⚠️ این تب قدیمی‌تر از سرور است؛ یک بار صفحه را تازه کنید. ' + line : line);
+      }
       return info;
     } catch (error) {
       if (status) status.textContent = '❌ خواندن نسخهٔ سرور انجام نشد.';
