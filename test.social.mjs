@@ -154,4 +154,55 @@ check(html.includes('id="socialMoreBtn"') && html.includes('loadSocialFeed(true)
 check(html.includes("'/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset"), 'the feed must ask the server for the next page');
 check(html.includes("box.insertAdjacentHTML('beforeend',html)"), 'loading more must append instead of replacing the feed');
 
+// --- people discovery -----------------------------------------------------
+let people = await request('GET', '/api/social/people?limit=12', { token: guestToken });
+check(people.status === 200 && Array.isArray(people.json?.people), 'discovery must return a people list');
+check(!people.json.people.some((person) => person.user_id === 'guestuser'), 'discovery must leave the viewer out of the list');
+check(people.json.people.every((person) => Number(person.is_following) === 0), 'nobody is followed before the first follow');
+
+let searched = await request('GET', '/api/social/people?q=' + encodeURIComponent('author'), { token: guestToken });
+check(searched.json.people.length === 1 && searched.json.people[0].user_id === 'author', 'searching a name must narrow the list to that user');
+searched = await request('GET', '/api/social/people?q=' + encodeURIComponent('هیچ‌کس'), { token: guestToken });
+check(searched.json.people.length === 0, 'a name nobody has must return an empty list');
+
+r = await request('GET', '/api/social/people?limit=99');
+check(r.status === 400 && r.json?.error === 'invalid_limit', 'a limit above the cap must be refused');
+r = await request('POST', '/api/social/people');
+check(r.status === 405 && /GET/.test(r.allow), 'discovery is read-only');
+
+db.prepare("UPDATE profiles SET is_private = 1 WHERE user_id = 'other'").run();
+people = await request('GET', '/api/social/people?limit=12', { token: guestToken });
+check(!people.json.people.some((person) => person.user_id === 'other'), 'a private profile must stay out of discovery');
+db.prepare("UPDATE profiles SET is_private = 0 WHERE user_id = 'other'").run();
+
+// --- following list and unfollow ------------------------------------------
+r = await request('GET', '/api/social/following');
+check(r.status === 401 && r.json?.error === 'unauthorized', 'the followed list needs a session');
+
+r = await request('POST', '/api/social/follow/author', { body: {}, token: guestToken });
+check(r.status === 200 && r.json?.following === true, 'following a public profile must take effect immediately');
+let following = await request('GET', '/api/social/following', { token: guestToken });
+check(following.json.following.some((person) => person.user_id === 'author'), 'the followed list must include the new follow');
+people = await request('GET', '/api/social/people?limit=24', { token: guestToken });
+check(Number(people.json.people.find((person) => person.user_id === 'author').is_following) === 1, 'discovery must mark profiles the viewer already follows');
+
+const authorProfile = await request('GET', '/api/social/profiles/author', { token: guestToken });
+check(Number(authorProfile.json?.profile?.is_following) === 1, 'the public profile must report the follow state');
+check(Array.isArray(authorProfile.json?.posts), 'the public profile must carry the posts of that user');
+
+r = await request('DELETE', '/api/social/follow/author', { token: guestToken });
+check(r.status === 200 && r.json?.following === false, 'unfollowing must take effect immediately');
+following = await request('GET', '/api/social/following', { token: guestToken });
+check(!following.json.following.some((person) => person.user_id === 'author'), 'the followed list must drop the removed follow');
+
+// --- the three sections must reach the page -------------------------------
+check(html.includes('id="socialPeopleQuery"') && html.includes('async function loadSocialPeople('), 'the page must offer people search');
+check(html.includes('id="socialPublicCard"') && html.includes('async function openSocialProfile(userId)'), 'the page must open a user profile');
+check(html.includes('onclick="openSocialProfile(') && html.includes('👤 '), 'the feed author must open that profile');
+check(html.includes('id="socialMyStats"') && html.includes('id="socialMyPosts"') && html.includes('id="socialMyFollowing"'), 'my profile must show stats, my posts and my follows');
+check(html.includes("apiJson('/api/social/following')"), 'my profile must read the followed list');
+check(html.includes('data-follow-id=') && html.includes('async function toggleFollowUser(button)'), 'follow buttons must be wired to the follow endpoint');
+check(html.includes('async function deleteMySocialPost('), 'my posts must be deletable from the profile');
+
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
+

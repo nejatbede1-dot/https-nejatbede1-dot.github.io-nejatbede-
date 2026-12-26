@@ -8,8 +8,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v223';
-const SW_RELEASE = 'v223.0';
+const RELEASE_VERSION = 'v224';
+const SW_RELEASE = 'v224.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -1607,6 +1607,43 @@ export default {
         await env.DB.prepare("INSERT INTO profiles (id,user_id,display_name,bio,website,is_private) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,bio=excluded.bio,website=excluded.website,is_private=excluded.is_private,updated_at=CURRENT_TIMESTAMP").bind(crypto.randomUUID(),user.id,name,bio || null,website || null,privacy).run();
         const profile = await env.DB.prepare("SELECT user_id,display_name,bio,avatar_url,website,is_private,follower_count,following_count,post_count,created_at,updated_at FROM profiles WHERE user_id=?").bind(user.id).first();
         return respond({ ok: true, profile });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    // People discovery: who exists on the network, who I already follow, and
+    // whether the profile is mine. Only public profiles are listed here; a
+    // private profile stays reachable by id so a follow request can be sent.
+    if (url.pathname === '/api/social/people' && request.method === 'GET') {
+      let viewer = null; try { viewer = await getSessionUser(request, env); } catch {}
+      const viewerId = viewer?.id || '';
+      const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
+      const limit = Number(url.searchParams.get('limit') || 12);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 24) return respond({ ok: false, error: 'invalid_limit' }, 400);
+      const pattern = `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT pr.user_id,pr.display_name,pr.bio,pr.avatar_url,pr.follower_count,pr.following_count,pr.post_count," +
+          "CASE WHEN EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=pr.user_id) THEN 1 ELSE 0 END AS is_following," +
+          "CASE WHEN ?=pr.user_id THEN 1 ELSE 0 END AS is_me " +
+          "FROM profiles pr JOIN users u ON u.id=pr.user_id AND u.status='active' " +
+          "WHERE pr.is_private=0 AND pr.user_id<>? AND (?='' OR pr.display_name LIKE ? ESCAPE '\\') " +
+          "ORDER BY pr.post_count DESC,pr.follower_count DESC,pr.display_name LIMIT ?"
+        ).bind(viewerId, viewerId, viewerId, q, pattern, limit).all();
+        return respond({ ok: true, people: rows.results || [], query: q });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    // The accounts the signed-in user follows, so they can prune the list.
+    if (url.pathname === '/api/social/following' && request.method === 'GET') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT pr.user_id,pr.display_name,pr.post_count,pr.follower_count FROM follows f " +
+          "JOIN profiles pr ON pr.user_id=f.followed_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
+          "WHERE f.follower_user_id=? ORDER BY f.created_at DESC LIMIT 50"
+        ).bind(user.id).all();
+        return respond({ ok: true, following: rows.results || [] });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
@@ -3518,6 +3555,7 @@ const cartView = async (env, userId) => {
     if (url.pathname === '/api/classifieds') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/social/profile') return methodNotAllowed('PATCH, OPTIONS');
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
+    if (url.pathname === '/api/social/people' || url.pathname === '/api/social/following') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/posts') return methodNotAllowed('POST, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');

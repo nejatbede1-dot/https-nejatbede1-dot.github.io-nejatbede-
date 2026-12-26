@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v223</title>
-<script>window.NEJAT_RELEASE={version:'v223',swVersion:'v223.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v224</title>
+<script>window.NEJAT_RELEASE={version:'v224',swVersion:'v224.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1484,8 +1484,13 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div class="full"><label for="socialBio">دربارهٔ من</label><textarea id="socialBio" maxlength="300" rows="2"></textarea></div>
 <div class="full"><label><input id="socialPrivate" type="checkbox" style="width:auto"> پروفایل خصوصی (پست‌ها فقط برای دنبال‌کننده‌های تأییدشده)</label></div>
 <div class="full"><button class="btn primary" type="button" onclick="saveSocialProfile()">ذخیرهٔ پروفایل</button><div id="socialStatus" class="muted" role="status" aria-live="polite"></div></div>
+<div class="full" id="socialMyStats"></div>
+<div class="full"><h4 style="margin:10px 0 2px">پست‌های من</h4><div id="socialMyPosts" class="muted">برای دیدن پست‌هایت صفحه را تازه کن.</div></div>
+<div class="full"><h4 style="margin:10px 0 2px">دنبال‌شده‌های من</h4><div id="socialMyFollowing" class="muted"></div></div>
+<div class="full"><button class="btn secondary" type="button" onclick="loadSocialProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی پروفایل من</button></div>
 </div></div>
-<div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> دنبال‌کردن کاربر</h3><div class="row"><input id="socialFollowUserId" maxlength="64" placeholder="شناسهٔ کاربر"><button class="btn primary" type="button" onclick="followSocialUser()">دنبال‌کردن</button></div></div>
+<div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-users"/></svg> کشف افراد</h3><div class="row"><label style="flex:1">جست‌وجوی نام<input id="socialPeopleQuery" maxlength="60" placeholder="نام فروشگاه یا کاربر" onkeydown="if(event.key==='Enter')loadSocialPeople()"></label><button class="btn primary" type="button" onclick="loadSocialPeople()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجو</button></div><div id="socialPeopleList"><div class="notice">در حال بارگذاری افراد…</div></div></div>
+<div class="card hidden" id="socialPublicCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل کاربر</h3><div id="socialPublicBody"><div class="notice">از فید یا «کشف افراد» یک کاربر را انتخاب کن.</div></div><div class="row" style="margin-top:10px"><button class="btn secondary" type="button" onclick="closeSocialProfile()">بستن</button></div></div>
 <div class="card" id="socialRequestsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
 </section>
 
@@ -1728,7 +1733,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v223</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v224</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4695,7 +4700,7 @@ async function loadSocialFeed(more){
  try{
   const d=await apiJson('/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset),posts=Array.isArray(d.posts)?d.posts:[];
   const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
-  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
+  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
   if(more)box.insertAdjacentHTML('beforeend',html);
   else box.innerHTML=html||'<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';
   socialFeedOffset=offset+posts.length;
@@ -4887,7 +4892,103 @@ async function saveSocialProfile(){
  catch(e){toast('ذخیره پروفایل انجام نشد: '+e.message);}
 }
 async function loadSocialProfile(){
- try{const a=getCurrentAccount();if(!a||!a.id)return;const d=await apiJson('/api/social/profiles/'+encodeURIComponent(a.id)),p=d.profile||{};document.getElementById('socialDisplayName').value=p.display_name||a.name||'';document.getElementById('socialBio').value=p.bio||'';document.getElementById('socialWebsite').value=p.website||'';document.getElementById('socialPrivate').checked=Number(p.is_private)===1;}catch(e){}
+ try{const a=getCurrentAccount();if(!a||!a.id)return;const d=await apiJson('/api/social/profiles/'+encodeURIComponent(a.id)),p=d.profile||{};document.getElementById('socialDisplayName').value=p.display_name||a.name||'';document.getElementById('socialBio').value=p.bio||'';document.getElementById('socialWebsite').value=p.website||'';document.getElementById('socialPrivate').checked=Number(p.is_private)===1;await renderSocialMyExtras(d);}catch(e){}
+}
+function socialNum(value){return Number(value||0).toLocaleString('fa-IR');}
+function socialPersonRow(p){
+ const id=String(p.user_id||''),mine=Number(p.is_me)===1,following=Number(p.is_following)===1;
+ const initial=esc(String(p.display_name||'ک').trim().charAt(0));
+ return '<div class="row" style="justify-content:space-between;gap:8px;border-bottom:1px solid var(--border);padding:10px 0;flex-wrap:nowrap">'
+  +'<button class="btn secondary" type="button" style="flex:1;justify-content:flex-start;text-align:right;gap:8px" onclick="openSocialProfile(\''+esc(id)+'\')">'
+  +'<span style="display:inline-flex;width:30px;height:30px;min-width:30px;border-radius:50%;background:#e7f3ec;color:#176b3a;align-items:center;justify-content:center;font-weight:700">'+initial+'</span>'
+  +'<span style="display:block;line-height:1.5"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><br><small class="muted">'+socialNum(p.post_count)+' پست · '+socialNum(p.follower_count)+' دنبال‌کننده</small></span>'
+  +'</button>'
+  +(mine?'<small class="muted">خودت</small>'
+   :'<button class="btn primary" type="button" data-follow-id="'+esc(id)+'" data-following="'+(following?'1':'0')+'" onclick="toggleFollowUser(this)">'+(following?'لغو دنبال':'دنبال‌کردن')+'</button>')
+  +'</div>';
+}
+async function loadSocialPeople(){
+ const box=document.getElementById('socialPeopleList');if(!box)return;
+ const input=document.getElementById('socialPeopleQuery'),q=input&&input.value?input.value.trim():'';
+ box.innerHTML='<div class="notice">در حال جست‌وجو…</div>';
+ try{
+  const d=await apiJson('/api/social/people?limit=12'+(q?'&q='+encodeURIComponent(q):''));
+  const people=Array.isArray(d.people)?d.people:[];
+  box.innerHTML=people.length?people.map(socialPersonRow).join(''):'<div class="empty">کسی با این نام پیدا نشد. نام دیگری را امتحان کن.</div>';
+ }catch(e){box.innerHTML='<div class="notice">دریافت فهرست افراد ناموفق بود: '+esc(e.message)+'</div>';}
+}
+async function toggleFollowUser(button){
+ if(!button)return;
+ const account=getCurrentAccount();
+ if(!account||!account.loggedIn||account.role!=='customer'){toast('برای دنبال‌کردن اول با حساب مشتری وارد شو.');if(typeof showTab==='function')showTab('accountsSection');return;}
+ const id=button.getAttribute('data-follow-id'),following=button.getAttribute('data-following')==='1';
+ button.disabled=true;
+ try{
+  const d=await apiJson('/api/social/follow/'+encodeURIComponent(id),{method:following?'DELETE':'POST',body:JSON.stringify({})});
+  const nowFollowing=following?false:Boolean(d.following),pending=Boolean(d.request_pending);
+  button.setAttribute('data-following',nowFollowing?'1':'0');
+  button.textContent=pending?'درخواست داده شد':(nowFollowing?'لغو دنبال':'دنبال‌کردن');
+  if(pending){button.classList.remove('primary');button.disabled=true;}
+  toast(pending?'درخواست دنبال‌کردن فرستاده شد؛ پس از پذیرش، پست‌های خصوصی باز می‌شود.':(nowFollowing?'دنبال شد.':'از دنبال‌شده‌ها برداشته شد.'));
+  if(typeof loadSocialFeed==='function')await loadSocialFeed();
+ }catch(e){toast('انجام نشد: '+e.message);}
+ finally{if(!button.textContent.includes('درخواست'))button.disabled=false;}
+}
+function socialProfilePostHTML(post,mine){
+ const media=(Array.isArray(post.media)?post.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:320px;border-radius:10px;margin:6px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:6px 0" src="'+src+'">';}).join('');
+ return '<div style="border-top:1px solid var(--border);padding:10px 0"><p style="white-space:pre-wrap;line-height:1.9;margin:0 0 6px">'+esc(post.content||'')+'</p>'+media
+  +'<small class="muted">'+socialNum(post.like_count)+' پسند · '+socialNum(post.comment_count)+' دیدگاه · '+esc(post.created_at||'')+'</small>'
+  +(mine?' <button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="deleteMySocialPost(\''+esc(post.id)+'\')">حذف</button>':'')
+  +'</div>';
+}
+function closeSocialProfile(){
+ const card=document.getElementById('socialPublicCard');
+ if(card)card.classList.add('hidden');
+}
+async function openSocialProfile(userId){
+ if(!userId)return;
+ const card=document.getElementById('socialPublicCard'),body=document.getElementById('socialPublicBody');
+ if(!card||!body)return;
+ card.classList.remove('hidden');
+ body.innerHTML='<div class="notice">در حال دریافت پروفایل…</div>';
+ if(card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'center'});
+ try{
+  const d=await apiJson('/api/social/profiles/'+encodeURIComponent(userId));
+  const p=d.profile||{},posts=Array.isArray(d.posts)?d.posts:[],mine=Number(p.is_me)===1,following=Number(p.is_following)===1;
+  const head='<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">'
+   +'<div><b style="font-size:16px">'+esc(p.display_name||'کاربر نجات بده')+'</b>'
+   +(p.bio?'<div class="muted" style="margin-top:4px">'+esc(p.bio)+'</div>':'')
+   +(p.website?'<div class="muted" style="margin-top:4px"><a href="'+esc(p.website)+'" target="_blank" rel="noopener">'+esc(p.website)+'</a></div>':'')
+   +'<div class="muted" style="margin-top:6px">'+socialNum(p.post_count)+' پست · '+socialNum(p.follower_count)+' دنبال‌کننده · '+socialNum(p.following_count)+' دنبال‌شده</div></div>'
+   +(mine?'<small class="muted">پروفایل خودت</small>'
+    :'<button class="btn primary" type="button" data-follow-id="'+esc(p.user_id||userId)+'" data-following="'+(following?'1':'0')+'" onclick="toggleFollowUser(this)">'+(following?'لغو دنبال':'دنبال‌کردن')+'</button>')
+   +'</div>';
+  const privateNote=Number(p.is_private)===1&&!mine&&!following?'<div class="notice">این پروفایل خصوصی است؛ برای دیدن پست‌ها باید دنبال‌کردن را بپذیرد.</div>':'';
+  body.innerHTML=head+privateNote
+   +(posts.length?posts.map(post=>socialProfilePostHTML(post,mine)).join(''):(privateNote?'':'<div class="empty">این کاربر هنوز پستی منتشر نکرده است.</div>'));
+ }catch(e){body.innerHTML='<div class="notice">پروفایل دریافت نشد: '+esc(e.message)+'</div>';}
+}
+async function deleteMySocialPost(id){
+ if(!confirm('این پست حذف شود؟ پسندها و دیدگاه‌هایش هم دیده نمی‌شوند.'))return;
+ try{await apiJson('/api/social/posts/'+encodeURIComponent(id),{method:'DELETE'});toast('پست حذف شد.');await loadSocialProfile();await loadSocialFeed();}
+ catch(e){toast('حذف پست انجام نشد: '+e.message);}
+}
+async function renderSocialMyExtras(d){
+ const stats=document.getElementById('socialMyStats'),postsBox=document.getElementById('socialMyPosts'),followingBox=document.getElementById('socialMyFollowing');
+ const p=(d&&d.profile)||{};
+ if(stats)stats.innerHTML='<div class="row" style="gap:16px;flex-wrap:wrap;justify-content:space-around;background:#f6faf7;border-radius:12px;padding:10px"><div style="text-align:center"><b>'+socialNum(p.post_count)+'</b><div class="muted">پست</div></div><div style="text-align:center"><b>'+socialNum(p.follower_count)+'</b><div class="muted">دنبال‌کننده</div></div><div style="text-align:center"><b>'+socialNum(p.following_count)+'</b><div class="muted">دنبال‌شده</div></div></div>';
+ const posts=(d&&Array.isArray(d.posts))?d.posts:[];
+ if(postsBox)postsBox.innerHTML=posts.length?posts.map(post=>socialProfilePostHTML(post,true)).join(''):'<div class="empty">هنوز پستی منتشر نکرده‌ای.</div>';
+ if(followingBox){
+  followingBox.innerHTML='<div class="notice">در حال دریافت…</div>';
+  try{
+   const f=await apiJson('/api/social/following'),rows=Array.isArray(f.following)?f.following:[];
+   followingBox.innerHTML=rows.length?rows.map(r=>'<div class="row" style="justify-content:space-between;gap:8px;border-bottom:1px solid var(--border);padding:8px 0">'
+    +'<button class="btn secondary" type="button" style="flex:1;justify-content:flex-start" onclick="openSocialProfile(\''+esc(r.user_id)+'\')">'+esc(r.display_name||'کاربر')+'</button>'
+    +'<button class="btn secondary" type="button" data-follow-id="'+esc(r.user_id)+'" data-following="1" onclick="toggleFollowUser(this)">لغو دنبال</button></div>').join('')
+    :'<div class="empty">هنوز کسی را دنبال نکرده‌ای.</div>';
+  }catch(e){followingBox.innerHTML='<div class="notice">فهرست دنبال‌شده‌ها نیامد: '+esc(e.message)+'</div>';}
+ }
 }
 async function followSocialUser(){
  const id=document.getElementById('socialFollowUserId').value.trim();if(!id){toast('شناسه کاربر را وارد کنید.');return}
@@ -5389,7 +5490,7 @@ async function openDiscountProduct(id){
 
   window.syncSocialGuestState = function () {
     var guest = isGuestAccount(account());
-    ['socialComposerCard', 'socialProfileCard', 'socialFollowCard', 'socialRequestsCard'].forEach(function (id) {
+    ['socialComposerCard', 'socialProfileCard', 'socialRequestsCard'].forEach(function (id) {
       var el = $(id);
       if (el) el.classList.toggle('hidden', guest);
     });
