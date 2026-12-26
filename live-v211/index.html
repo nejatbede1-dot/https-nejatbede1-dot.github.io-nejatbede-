@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v231</title>
-<script>window.NEJAT_RELEASE={version:'v231',swVersion:'v231.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v232</title>
+<script>window.NEJAT_RELEASE={version:'v232',swVersion:'v232.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1115,7 +1115,7 @@ function runSiteWatchdogV1(){
 }
 function simulateWatchdogFailureV1(){saveWatchdogStateV1({status:'down',lastCheck:new Date().toISOString(),alerts:1,details:'🔴 شبیه‌سازی خرابی: در نسخه واقعی، نگهبان باید هشدار خصوصی مدیر را از سمت سرور ارسال کند.'});renderWatchdogV1()}
 function simulateWatchdogRecoveryV1(){saveWatchdogStateV1({status:'healthy',lastCheck:new Date().toISOString(),alerts:0,details:'🟢 شبیه‌سازی رفع مشکل: در نسخه واقعی پیام «مشکل برطرف شد» ثبت/ارسال می‌شود.'});renderWatchdogV1()}
-setTimeout(syncGatewayState,800);
+setTimeout(()=>{if(typeof syncGatewayState==='function')syncGatewayState();},800);
 document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 
 </script><section id="admin" class="hidden">
@@ -1734,7 +1734,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v231</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v232</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">

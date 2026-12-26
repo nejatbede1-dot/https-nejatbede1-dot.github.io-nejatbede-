@@ -38,7 +38,7 @@
   "devDependencies": {
     "wrangler": "^4.0.0"
   },
-  "version": "0.0.231",
+  "version": "0.0.232",
   "engines": {
     "node": ">=20.0.0"
   }
