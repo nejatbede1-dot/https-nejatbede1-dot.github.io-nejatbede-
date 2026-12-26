@@ -123,6 +123,7 @@ check(r.status === 404, 'an unknown authority must not render a payment page');
 // --- the callback is the only way to paid --------------------------------
 r = await request('GET', '/api/payments/callback?token=mock_unknown&status=ok');
 check(r.status === 303 && /payment=invalid/.test(r.location), 'an unknown authority must land on invalid');
+check(/^https:\/\/example\.com\/\?/.test(r.location), 'the gateway must return to the site root, because deep links 404');
 
 r = await request('GET', `/api/payments/callback?token=${authority}&status=fail`);
 check(r.status === 303 && /payment=failed/.test(r.location), 'a cancelled payment must land on failed');

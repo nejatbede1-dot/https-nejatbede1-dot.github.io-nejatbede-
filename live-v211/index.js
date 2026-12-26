@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v226';
-const SW_RELEASE = 'v226.0';
+const RELEASE_VERSION = 'v227';
+const SW_RELEASE = 'v227.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2858,8 +2858,10 @@ const cartView = async (env, userId) => {
       const authority = url.searchParams.get('Authority') || url.searchParams.get('authority') || url.searchParams.get('token') || '';
       const providerStatus = String(url.searchParams.get('Status') || url.searchParams.get('status') || '').trim().toLowerCase();
       let paymentOrderId = '';
+      // The site is a single page; /orders is not a route, so land on the root and
+      // let the page open the order tab itself.
       const land = (state) => {
-        const target = new URL('/orders', url.origin);
+        const target = new URL('/', url.origin);
         target.searchParams.set('payment', state);
         if (paymentOrderId) target.searchParams.set('order', paymentOrderId);
         return Response.redirect(target.toString(), 303);

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expected = process.env.RELEASE_VERSION?.trim() || 'v226';
+const expected = process.env.RELEASE_VERSION?.trim() || 'v227';
 function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 // The deployable entry point is whatever wrangler uploads, so it is read from the
 // config instead of a path that has drifted into the archive.

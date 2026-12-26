@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expected = process.env.RELEASE_VERSION?.trim() || 'v226';
+const expected = process.env.RELEASE_VERSION?.trim() || 'v227';
 const files = [
   'README.md','package.json','test.mjs','test.integration.mjs','test.cart.mjs','test.coupons.mjs','test.classifieds.mjs','test.pwa.mjs','scripts/verify-environment.mjs','scripts/verify-secrets.mjs',
   'live-v211/index.js','live-v211/index.html','live-v211/manifest.json','live-v211/sw.js','live-v211/icons/icon-192.png','live-v211/icons/icon-512.png','live-v211/core/password.js','live-v211/core/crypto.js','live-v211/core/http.js','worker/wrangler.toml','shared/monitoring.js','test.monitoring.mjs',
