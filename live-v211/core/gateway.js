@@ -6,6 +6,8 @@
 const ZARINPAL_REQUEST = 'https://payment.zarinpal.com/pg/v4/payment/request.json';
 const ZARINPAL_VERIFY = 'https://payment.zarinpal.com/pg/v4/payment/verify.json';
 const ZARINPAL_START = 'https://payment.zarinpal.com/pg/StartPay/';
+// Orders are priced in Toman and the gateway bills in Rial.
+const RIAL_PER_TOMAN = 10;
 
 export function paymentProvider(env) {
   const wanted = String(env?.PAYMENT_PROVIDER || '').trim().toLowerCase();
@@ -30,7 +32,7 @@ export async function createGatewayPayment(env, { provider, amount, orderId, cal
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         merchant_id: env.ZARINPAL_MERCHANT_ID,
-        amount: amount,
+        amount: amount * RIAL_PER_TOMAN,
         callback_url: callbackUrl,
         description: description || `سفارش ${orderId}`,
         metadata: { order_id: orderId }
@@ -53,7 +55,7 @@ export async function verifyGatewayPayment(env, { provider, authority, amount })
     const response = await fetch(ZARINPAL_VERIFY, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT_ID, amount, authority })
+      body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT_ID, amount: amount * RIAL_PER_TOMAN, authority })
     });
     const data = await response.json().catch(() => ({}));
     const code = data?.data?.code;

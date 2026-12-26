@@ -204,4 +204,35 @@ check(html.includes('💳 پرداخت سفارش'), 'the order row must label t
 check(html.includes('function handlePaymentReturn('), 'the page must read the gateway result from the url');
 check(html.includes("target.searchParams.set('payment'") === false, 'the redirect must be built on the server, not the page');
 
+// --- the real provider: amounts and the verify handshake ------------------
+const { createGatewayPayment, verifyGatewayPayment, paymentProvider } = await import('./live-v211/core/gateway.js');
+check(paymentProvider({}) === 'mock', 'the sandbox is the default provider');
+check(paymentProvider({ PAYMENT_PROVIDER: 'zarinpal' }) === null, 'zarinpal without a merchant id must resolve to nothing');
+check(paymentProvider({ PAYMENT_PROVIDER: 'zarinpal', ZARINPAL_MERCHANT_ID: 'merchant-1' }) === 'zarinpal', 'a merchant id turns the real provider on');
+
+const calls = [];
+globalThis.fetch = async (url, init) => {
+  calls.push({ url: String(url), body: JSON.parse(init.body) });
+  if (String(url).includes('/request.json')) return new Response(JSON.stringify({ data: { authority: 'A0000000000000000000000000000012345', code: 100 } }), { status: 200 });
+  return new Response(JSON.stringify({ data: { code: 100, ref_id: 123456789 } }), { status: 200 });
+};
+const realEnv = { PAYMENT_PROVIDER: 'zarinpal', ZARINPAL_MERCHANT_ID: 'merchant-1' };
+const created = await createGatewayPayment(realEnv, { provider: 'zarinpal', amount: 50000, orderId: 'o-1', callbackUrl: 'https://example.com/api/payments/callback' });
+check(created.authority === 'A0000000000000000000000000000012345', 'the authority must come from the provider');
+check(created.redirectUrl === 'https://payment.zarinpal.com/pg/StartPay/A0000000000000000000000000000012345', 'the customer must be sent to the bank page');
+check(calls[0].body.amount === 500000, 'toman must be billed as rial');
+check(calls[0].body.merchant_id === 'merchant-1' && calls[0].body.callback_url === 'https://example.com/api/payments/callback', 'the request must carry the merchant id and callback');
+const verified = await verifyGatewayPayment(realEnv, { provider: 'zarinpal', authority: created.authority, amount: 50000 });
+check(verified.paid === true && verified.refId === '123456789', 'a code 100 verify must be paid with its reference');
+check(calls[1].body.amount === 500000 && calls[1].body.authority === created.authority, 'the verify must repeat the rial amount and authority');
+globalThis.fetch = async () => new Response(JSON.stringify({ data: { code: 101, ref_id: 999 } }), { status: 200 });
+check((await verifyGatewayPayment(realEnv, { provider: 'zarinpal', authority: 'A1', amount: 1000 })).paid === true, 'code 101 (already verified) must count as paid');
+globalThis.fetch = async () => new Response(JSON.stringify({ data: { code: -51 }, errors: { code: -51 } }), { status: 200 });
+const failedVerify = await verifyGatewayPayment(realEnv, { provider: 'zarinpal', authority: 'A1', amount: 1000 });
+check(failedVerify.paid === false && failedVerify.reason.includes('-51'), 'a failed verify must never be paid and must keep the code');
+globalThis.fetch = async () => new Response(JSON.stringify({ errors: { code: -9 } }), { status: 200 });
+let threw = '';
+try { await createGatewayPayment(realEnv, { provider: 'zarinpal', amount: 1000, orderId: 'o', callbackUrl: 'c' }); } catch (error) { threw = String(error.message); }
+check(threw.startsWith('gateway_request_failed'), 'a refused request must throw instead of returning a fake url');
+
 console.log(`Payment gateway tests: PASS (${assertions} assertions)`);
