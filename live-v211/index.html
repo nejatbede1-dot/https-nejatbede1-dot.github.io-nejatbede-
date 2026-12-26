@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v213</title>
-<script>window.NEJAT_RELEASE={version:'v213',swVersion:'v213.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v214</title>
+<script>window.NEJAT_RELEASE={version:'v214',swVersion:'v214.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1425,7 +1425,8 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <section id="social" class="hidden">
 <div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
-<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button>
+<button class="btn secondary hidden" type="button" id="socialMoreBtn" onclick="loadSocialFeed(true)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> پست‌های بیشتر</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
 <div class="card hidden" id="socialGuestNote"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات حساب</button></div></div>
 <div class="card" id="socialComposerCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pen-line"/></svg> پست تازه</h3><div class="formgrid">
 <div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
@@ -1683,7 +1684,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v213</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v214</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4641,14 +4642,30 @@ document.addEventListener('DOMContentLoaded',function(){ setTimeout(function(){ 
 </script>
 
 <script>
-async function loadSocialFeed(){
+let socialFeedOffset=0;
+const SOCIAL_FEED_PAGE=20;
+async function loadSocialFeed(more){
  const box=document.getElementById('socialFeed');if(!box)return;
- box.innerHTML='<div class="notice">در حال دریافت فید از سرور...</div>';
+ const offset=more?socialFeedOffset:0;
+ if(!more)box.innerHTML='<div class="notice">در حال دریافت فید از سرور...</div>';
  try{
-  const d=await apiJson('/api/social/feed?limit=30'),posts=Array.isArray(d.posts)?d.posts:[];
-  if(!posts.length){box.innerHTML='<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';return;}
-  box.innerHTML=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">❤️ '+Number(p.like_count||0)+' · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button></div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
- }catch(e){box.innerHTML='<div class="notice">دریافت فید ناموفق بود: '+esc(e.message)+'</div>';}
+  const d=await apiJson('/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset),posts=Array.isArray(d.posts)?d.posts:[];
+  const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
+  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
+  if(more)box.insertAdjacentHTML('beforeend',html);
+  else box.innerHTML=html||'<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';
+  socialFeedOffset=offset+posts.length;
+  const moreBtn=document.getElementById('socialMoreBtn');
+  if(moreBtn)moreBtn.classList.toggle('hidden',posts.length<SOCIAL_FEED_PAGE);
+ }catch(e){
+  if(more)toast('دریافت پست‌های بیشتر ناموفق بود: '+e.message);
+  else box.innerHTML='<div class="notice">دریافت فید ناموفق بود: '+esc(e.message)+'</div>';
+ }
+}
+async function deleteSocialPost(id){
+ if(!confirm('این پست از فید حذف شود؟ پس از حذف، پسند‌ها و دیدگاه‌هایش هم دیده نمی‌شوند.'))return;
+ try{await apiJson('/api/social/posts/'+encodeURIComponent(id),{method:'DELETE'});toast('پست حذف شد.');await loadSocialFeed();}
+ catch(e){toast('حذف پست انجام نشد: '+e.message);}
 }
 /* ---- Horizontal rails ---------------------------------------------------
    scroll-snap moves the cards; this wires the parts CSS cannot: arrow keys,

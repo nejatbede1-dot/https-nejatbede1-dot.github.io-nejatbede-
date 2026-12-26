@@ -28,14 +28,15 @@
     "verify:reproducibility": "node scripts/verify-reproducibility.mjs",
     "verify:version": "node scripts/verify-version.mjs",
     "bump:version": "node scripts/bump-version.mjs",
-    "release:check": "node test.mjs && node test.integration.mjs && node test.monitoring.mjs && node test.cart.mjs && node test.coupons.mjs && node test.classifieds.mjs && node test.pwa.mjs && node test.update.mjs && node test.settings.mjs && node test.seed.mjs && node test.notify.mjs && node scripts/verify-environment.mjs && node scripts/verify-secrets.mjs && node scripts/verify-migrations.mjs && node scripts/verify-release.mjs && node scripts/verify-version.mjs && node scripts/create-release-manifest.mjs && node scripts/verify-manifest.mjs && node scripts/verify-reproducibility.mjs && ARTIFACT_CHECK_ALLOW_MANIFEST=1 ARTIFACT_CHECK_ALLOW_STAGING=1 ARTIFACT_CHECK_ALLOW_PRODUCTION=1 node scripts/verify-artifact.mjs",
+    "release:check": "node test.mjs && node test.integration.mjs && node test.monitoring.mjs && node test.cart.mjs && node test.coupons.mjs && node test.classifieds.mjs && node test.pwa.mjs && node test.update.mjs && node test.settings.mjs && node test.seed.mjs && node test.notify.mjs && node test.social.mjs && node scripts/verify-environment.mjs && node scripts/verify-secrets.mjs && node scripts/verify-migrations.mjs && node scripts/verify-release.mjs && node scripts/verify-version.mjs && node scripts/create-release-manifest.mjs && node scripts/verify-manifest.mjs && node scripts/verify-reproducibility.mjs && ARTIFACT_CHECK_ALLOW_MANIFEST=1 ARTIFACT_CHECK_ALLOW_STAGING=1 ARTIFACT_CHECK_ALLOW_PRODUCTION=1 node scripts/verify-artifact.mjs",
     "verify:environment": "node scripts/verify-environment.mjs",
-    "verify:secrets": "node scripts/verify-secrets.mjs"
+    "verify:secrets": "node scripts/verify-secrets.mjs",
+    "test:social": "node test.social.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
   },
-  "version": "0.0.213",
+  "version": "0.0.214",
   "engines": {
     "node": ">=20.0.0"
   }

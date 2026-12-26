@@ -8,9 +8,9 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v213';
-const SW_RELEASE = 'v213.0';
-const RELEASE_DATE = '2026-12-25';
+const RELEASE_VERSION = 'v214';
+const SW_RELEASE = 'v214.0';
+const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
 // count is a UX limit rather than a storage guarantee.
@@ -1739,6 +1739,28 @@ export default {
         if(Number(r?.meta?.changes||0)===1) await env.DB.batch([env.DB.prepare("UPDATE profiles SET follower_count=MAX(0,follower_count-1) WHERE user_id=?").bind(target),env.DB.prepare("UPDATE profiles SET following_count=MAX(0,following_count-1) WHERE user_id=?").bind(user.id)]);
         return respond({ok:true,following:false,request_cancelled:true});
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
+    }
+
+    // Only the author may remove a post. The row is soft-deleted so likes and
+    // comments keep their history, while the media objects leave R2 because
+    // nothing can reach them through a hidden post anymore.
+    if (socialPostMatch && !socialPostMatch[2] && request.method === 'DELETE') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const postId = decodeURIComponent(socialPostMatch[1]);
+      try {
+        const post = await env.DB.prepare("SELECT id,user_id FROM posts WHERE id=? AND is_deleted=0").bind(postId).first();
+        if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
+        if (post.user_id !== user.id) return respond({ ok:false, error:'forbidden_post_target' }, 403);
+        const media = await env.DB.prepare("SELECT storage_key FROM post_media WHERE post_id=?").bind(postId).all();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE posts SET is_published=0,is_deleted=1 WHERE id=?").bind(postId),
+          env.DB.prepare("UPDATE profiles SET post_count=MAX(0,post_count-1),updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.id)
+        ]);
+        const keys = (media?.results || []).map(row => row.storage_key).filter(Boolean);
+        if (env.SOCIAL_MEDIA && keys.length) await Promise.all(keys.map(key => env.SOCIAL_MEDIA.delete(key).catch(() => {})));
+        return respond({ ok:true, deleted:true, id:postId, removed_media:keys.length });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
     if (socialPostMatch && socialPostMatch[2]==='like' && (request.method==='POST'||request.method==='DELETE')) {
@@ -3470,6 +3492,9 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/posts') return methodNotAllowed('POST, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/comments$/.test(url.pathname)) return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/orders') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/products') return methodNotAllowed('GET, HEAD, OPTIONS');
     if (url.pathname === '/api/seller/apply') return methodNotAllowed('POST, OPTIONS');
