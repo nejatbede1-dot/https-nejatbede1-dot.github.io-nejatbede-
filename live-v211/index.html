@@ -5953,18 +5953,18 @@ async function openDiscountProduct(id){
 
   ['videoTitle', 'videoSubtitle', 'videoTemplate'].forEach(function (id) {
     var node = el(id);
-    if (node) node.addEventListener('input', function () { if (!busy) draw(0.02); });
+    if (node) node.addEventListener('input', function () { if (!busy) draw(0.35); });
   });
   var picker = el('videoPhoto');
   if (picker) picker.addEventListener('change', function () {
     var file = picker.files && picker.files[0];
     if (!file) { photo = null; draw(0.02); return; }
     var image = new Image();
-    image.onload = function () { photo = image; draw(0.02); };
+    image.onload = function () { photo = image; draw(0.35); };
     image.onerror = function () { photo = null; if (typeof toast === 'function') toast('عکس خوانده نشد.'); };
     image.src = URL.createObjectURL(file);
   });
-  draw(0.02);
+  draw(0.35);
 })();
 </script>
 </body></html>

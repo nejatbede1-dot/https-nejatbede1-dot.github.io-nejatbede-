@@ -13,7 +13,7 @@
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
     "live-v211/index.js": "704a7491dee694dc132b86bf88f3b5a0b685ed7bc22af2550b4250655114645c",
-    "live-v211/index.html": "589b97d24854cd59c8a03330a97ba0aa326912f609e143c8d53834b4f92da6d2",
+    "live-v211/index.html": "d30d8b5563ebfe13029d24a11244e6d4e3d6d34782abf20e1f2a2136f0ead543",
     "live-v211/manifest.json": "7b70f485807b947ff82e09b31e44626a6a0e9718574e8190bd7dabd462d3bb62",
     "live-v211/sw.js": "f10c5e73daa8e2d6cac0861048f3ecf149a27e040f1d7a29157b82001b3f0506",
     "live-v211/icons/icon-192.png": "d4c6634294ee237c8d1a0e57b1cdd626f9b6c3d97766000bd46536297becc3d6",
