@@ -8,8 +8,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v215';
-const SW_RELEASE = 'v215.0';
+const RELEASE_VERSION = 'v216';
+const SW_RELEASE = 'v216.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -1537,8 +1537,31 @@ export default {
     const socialMediaMatch = url.pathname.match(/^\/api\/social\/media\/([^/]+)$/);
     if (url.pathname.startsWith('/api/social/') && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
 
+    // R2 is the intended home for post media, but it has to be enabled on the
+    // account first. Until then the same interface is served from a KV namespace so
+    // photos and videos can be published today; moving to R2 later is a binding
+    // change, not a code change.
+    const socialMediaStore = (env) => {
+      if (env.SOCIAL_MEDIA) return env.SOCIAL_MEDIA;
+      if (!env.SOCIAL_KV) return null;
+      const kv = env.SOCIAL_KV;
+      return {
+        async put(key, bytes, options) {
+          await kv.put(key, bytes, { metadata: { contentType: options?.httpMetadata?.contentType || 'application/octet-stream' } });
+        },
+        async get(key) {
+          const stored = await kv.getWithMetadata(key, 'arrayBuffer');
+          if (!stored || !stored.value) return null;
+          const body = stored.value;
+          return { body, size: body.byteLength ?? body.length ?? 0, httpMetadata: { contentType: stored.metadata?.contentType || 'application/octet-stream' } };
+        },
+        async delete(key) { await kv.delete(key); }
+      };
+    };
+
     if (socialMediaMatch && request.method === 'GET') {
-      if (!env.SOCIAL_MEDIA) return respond({ ok: false, error: 'social_media_storage_unavailable' }, 503);
+      const mediaStore = socialMediaStore(env);
+      if (!mediaStore) return respond({ ok: false, error: 'social_media_storage_unavailable' }, 503);
       let mediaId = '';
       try { mediaId = decodeURIComponent(socialMediaMatch[1]); } catch { return respond({ ok: false, error: 'media_not_found' }, 404); }
       let viewer = null; try { viewer = await getSessionUser(request, env); } catch {}
@@ -1551,7 +1574,7 @@ export default {
           "SELECT 1 AS allowed WHERE ?=? OR (?='public' AND (?=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=?))) OR (?='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=?))"
         ).bind(viewer?.id || '',media.user_id,media.visibility,Number(media.is_private),viewer?.id || '',media.user_id,media.visibility,viewer?.id || '',media.user_id).first();
         if (!access) return respond({ ok: false, error: 'media_not_found' }, 404);
-        const object = await env.SOCIAL_MEDIA.get(media.storage_key);
+        const object = await mediaStore.get(media.storage_key);
         if (!object) return respond({ ok: false, error: 'media_not_found' }, 404);
         const mime = ['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(media.mime_type) ? media.mime_type : 'application/octet-stream';
         return new Response(object.body, { status: 200, headers: corsHeaders(request, env, {
@@ -1617,7 +1640,8 @@ export default {
       const user=await getSessionUser(request,env); if(!user)return respond({ok:false,error:'unauthorized'},401);
       const contentType = String(request.headers.get('Content-Type') || '').toLowerCase();
       if (contentType.startsWith('multipart/form-data')) {
-        if (!env.SOCIAL_MEDIA) return respond({ok:false,error:'social_media_storage_unavailable'},503);
+        const mediaStore = socialMediaStore(env);
+        if (!mediaStore) return respond({ok:false,error:'social_media_storage_unavailable'},503);
         const length = Number(request.headers.get('Content-Length') || 0);
         if (length > 52 * 1024 * 1024) return respond({ok:false,error:'body_too_large'},413);
         let form;
@@ -1633,8 +1657,11 @@ export default {
           const type = String(file.type || '').toLowerCase();
           const isImage = ['image/jpeg','image/png','image/webp'].includes(type);
           const isVideo = ['video/mp4','video/webm'].includes(type);
-          const max = isVideo ? 50*1024*1024 : 10*1024*1024;
-          if ((!isImage && !isVideo) || file.size>max) return respond({ok:false,error:'unsupported_media'},400);
+          // KV holds at most 25MB per value, so a clip that only R2 could store must be
+          // refused here instead of failing halfway through the write.
+          const storageCap = env.SOCIAL_MEDIA ? 50*1024*1024 : 24*1024*1024;
+          const max = isVideo ? storageCap : Math.min(10*1024*1024, storageCap);
+          if ((!isImage && !isVideo) || file.size>max) return respond({ok:false,error: file.size>max && (isImage||isVideo) ? 'media_too_large' : 'unsupported_media'},400);
           totalBytes += file.size;
           if (totalBytes > 50*1024*1024) return respond({ok:false,error:'body_too_large'},413);
           const bytes = await file.arrayBuffer();
@@ -1651,7 +1678,7 @@ export default {
         const stored = [];
         try {
           for (const item of media) {
-            await env.SOCIAL_MEDIA.put(item.key,item.bytes,{httpMetadata:{contentType:item.mime}});
+            await mediaStore.put(item.key,item.bytes,{httpMetadata:{contentType:item.mime}});
             stored.push(item.key);
           }
           const id=crypto.randomUUID();
@@ -1666,7 +1693,7 @@ export default {
           await env.DB.batch(statements);
           return respond({ok:true,post:{id,user_id:user.id,content,post_type:postType,visibility,media:media.map(item=>({id:item.id,media_type:item.type}))}},201);
         } catch {
-          await Promise.all(stored.map(key=>env.SOCIAL_MEDIA.delete(key).catch(()=>{})));
+          await Promise.all(stored.map(key=>mediaStore.delete(key).catch(()=>{})));
           return respond({ok:false,error:'database_query_failed'},503);
         }
       }
@@ -1758,7 +1785,8 @@ export default {
           env.DB.prepare("UPDATE profiles SET post_count=MAX(0,post_count-1),updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.id)
         ]);
         const keys = (media?.results || []).map(row => row.storage_key).filter(Boolean);
-        if (env.SOCIAL_MEDIA && keys.length) await Promise.all(keys.map(key => env.SOCIAL_MEDIA.delete(key).catch(() => {})));
+        const mediaStore = socialMediaStore(env);
+        if (mediaStore && keys.length) await Promise.all(keys.map(key => mediaStore.delete(key).catch(() => {})));
         return respond({ ok:true, deleted:true, id:postId, removed_media:keys.length });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }

@@ -112,4 +112,61 @@ const feed = await worker.fetch(new Request('https://example.com/api/social/feed
 const posts = (JSON.parse(await feed.text() || '{}').posts) || [];
 check(posts.some((post) => post.post_type === 'video'), 'the published clip must show up in the feed as a video post');
 
+// --- production has no R2 yet: the same route must work over KV ----------
+const kv = new Map();
+const kvEnv = {
+  ...env,
+  SOCIAL_MEDIA: undefined,
+  SOCIAL_KV: {
+    async put(key, value, options) {
+      const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : new Uint8Array(value.buffer ?? value);
+      kv.set(key, { bytes: bytes.slice(), type: options?.metadata?.contentType || '' });
+    },
+    async getWithMetadata(key) {
+      const row = kv.get(key);
+      if (!row) return { value: null, metadata: null };
+      return { value: row.bytes.slice().buffer, metadata: { contentType: row.type } };
+    },
+    async delete(key) { kv.delete(key); }
+  }
+};
+
+const publishKv = async () => {
+  const form = new FormData();
+  form.append('content', 'ویدیوی آزمایشی روی KV');
+  form.append('visibility', 'public');
+  form.append('media', new File([webm], 'video.webm', { type: 'video/webm' }));
+  const response = await worker.fetch(new Request('https://example.com/api/social/posts', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form
+  }), kvEnv);
+  return { status: response.status, json: JSON.parse(await response.text() || 'null') };
+};
+
+let kvResult = await publishKv();
+check(kvResult.status === 201, `a clip must publish when only a KV namespace is bound (saw ${kvResult.status} ${JSON.stringify(kvResult.json)})`);
+const kvKey = [...kv.keys()].find((key) => key.startsWith('social/author/'));
+check(Boolean(kvKey), 'the clip must be written to the KV namespace');
+check(kv.get(kvKey)?.type === 'video/webm', 'KV must remember the content type of the clip');
+
+const mediaId = kvResult.json.post.media[0].id;
+const served = await worker.fetch(new Request(`https://example.com/api/social/media/${mediaId}`, {
+  headers: { Authorization: `Bearer ${token}` }
+}), kvEnv);
+const servedBytes = new Uint8Array(await served.arrayBuffer());
+check(served.status === 200, 'the stored clip must be served back');
+check(served.headers.get('content-type') === 'video/webm', 'the served clip must keep its video content type');
+check(servedBytes[0] === 0x1a && servedBytes[1] === 0x45 && servedBytes[2] === 0xdf && servedBytes[3] === 0xa3, 'the served bytes must still be the recorded webm');
+
+const removed = await worker.fetch(new Request(`https://example.com/api/social/posts/${kvResult.json.post.id}`, {
+  method: 'DELETE', headers: { Authorization: `Bearer ${token}` }
+}), kvEnv);
+check(removed.status === 200, 'the post must delete cleanly on KV too');
+check(!kv.has(kvKey), 'deleting a post must clear its KV object');
+
+// R2 keeps priority once the account enables it.
+kvResult = await publishKv();
+check(kvResult.status === 201, 'the fallback must not break the R2 path');
+check([...kv.keys()].length === 1, 'a fresh publish must not duplicate objects');
+
 console.log(`Video maker tests: PASS (${assertions} assertions)`);
+

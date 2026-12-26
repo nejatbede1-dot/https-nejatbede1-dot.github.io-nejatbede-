@@ -14,6 +14,14 @@ ALLOWED_ORIGINS = "https://nejat-bede.nejatbede1.workers.dev"
 [triggers]
 crons = ["*/5 * * * *"]
 
+# Post media lives here until R2 is enabled on the account. The Worker prefers an
+# R2 binding named SOCIAL_MEDIA and falls back to this namespace, so flipping
+# storage later is a binding change only. Values are capped at 25MB by KV, while
+# the upload route caps a post at 50MB, so the route rejects what KV cannot hold.
+[[kv_namespaces]]
+binding = "SOCIAL_KV"
+id = "fb5f2eca9d274fbf8e355b69659901b5"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "nejat-bede"
