@@ -282,4 +282,8 @@ check(refused.status === 502 && refusedBody.error === 'gateway_request_failed_-1
 check(db.prepare('SELECT COUNT(*) AS n FROM payments WHERE order_id = ?').get(refusedId).n === 0, 'a refused provider must not leave a payment row');
 globalThis.fetch = realFetch;
 
+// --- the page tells the truth about which gateway is armed ---------------
+check(html.includes('id="gatewayFooterNote"') && html.includes('id="checkoutNotice"') && html.includes('id="gatewaySuccessNote"'), 'the gateway notices must be addressable');
+check(html.includes('syncGatewayState') && html.includes("fetch('/api/payments/health'"), 'the page must ask the server which gateway is armed');
+check(html.includes('پرداخت از «درگاه آزمایشی» انجام می‌شود'), 'the shipped wording must stay conservative until a live gateway answers');
 console.log(`Payment gateway tests: PASS (${assertions} assertions)`);
