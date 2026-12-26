@@ -4680,7 +4680,7 @@ async function loadSocialFeed(more){
  try{
   const d=await apiJson('/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset),posts=Array.isArray(d.posts)?d.posts:[];
   const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
-  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
+  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
   if(more)box.insertAdjacentHTML('beforeend',html);
   else box.innerHTML=html||'<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';
   socialFeedOffset=offset+posts.length;
@@ -5918,7 +5918,7 @@ async function openDiscountProduct(id){
     lastBlob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
     var url = URL.createObjectURL(lastBlob);
     var preview = el('videoPreview'), download = el('videoDownload'), post = el('videoPostBtn');
-    if (preview) { preview.src = url; preview.classList.remove('hidden'); }
+    if (preview) { preview.src = url; preview.classList.remove('hidden'); repairSocialVideoDuration(preview); }
     if (download) { download.href = url; download.download = 'nejat-bede-' + Date.now() + '.webm'; download.classList.remove('hidden'); }
     var account = typeof getCurrentAccount === 'function' ? getCurrentAccount() : null;
     var signedIn = Boolean(account && account.loggedIn);
@@ -5948,8 +5948,21 @@ async function openDiscountProduct(id){
     }
   }
 
+  // MediaRecorder writes a streamed webm with no duration header, so every player
+  // reports Infinity and the timeline cannot be scrubbed. Seeking far past the end
+  // forces the browser to compute the real length once and cache it.
+  function repairSocialVideoDuration(node) {
+    if (!node || Number.isFinite(node.duration)) return;
+    node.currentTime = 1e101;
+    node.addEventListener('timeupdate', function reset() {
+      node.removeEventListener('timeupdate', reset);
+      node.currentTime = 0;
+    });
+  }
+
   window.buildSocialVideo = render;
   window.publishSocialVideo = publish;
+  window.repairSocialVideoDuration = repairSocialVideoDuration;
 
   ['videoTitle', 'videoSubtitle', 'videoTemplate'].forEach(function (id) {
     var node = el(id);

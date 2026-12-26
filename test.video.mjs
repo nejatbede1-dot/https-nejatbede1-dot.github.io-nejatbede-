@@ -71,6 +71,9 @@ check((html.match(/<option value="(announce|offer|quote|question)"/g) || []).len
 check(/<option value="15"/.test(html) && /<option value="4"/.test(html), 'the maker must bound the clip between 4 and 15 seconds');
 check(html.includes('ctx.direction = \'rtl\''), 'canvas text must be drawn right to left');
 check(html.includes('id="videoDownload"') && html.includes('nejat-bede-'), 'the clip must be downloadable for telegram and instagram');
+check(html.includes('function repairSocialVideoDuration('), 'a recorded clip needs its missing duration repaired before the timeline works');
+check(html.includes('node.currentTime = 1e101'), 'the repair must seek past the end to force a duration');
+check(html.includes('onloadedmetadata="repairSocialVideoDuration(this)"'), 'every feed player must repair itself on metadata');
 check(html.includes('window.buildSocialVideo = render') && html.includes('window.publishSocialVideo = publish'), 'both actions must be reachable from the markup');
 
 // --- the upload route must accept a recorded webm ------------------------
