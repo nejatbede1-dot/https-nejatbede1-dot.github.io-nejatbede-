@@ -8,8 +8,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v214';
-const SW_RELEASE = 'v214.0';
+const RELEASE_VERSION = 'v215';
+const SW_RELEASE = 'v215.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item

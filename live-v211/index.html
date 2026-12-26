@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v214</title>
-<script>window.NEJAT_RELEASE={version:'v214',swVersion:'v214.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v215</title>
+<script>window.NEJAT_RELEASE={version:'v215',swVersion:'v215.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1425,6 +1425,35 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <section id="social" class="hidden">
 <div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
+<div class="card" id="videoMakerCard">
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-rocket"/></svg> ویدیوساز پست‌ها</h3>
+<p class="muted">یک ویدیوی عمودی ۷۲۰×۱۲۸۰ بساز و همان‌جا در فید منتشر کن. برای اعلان، پیشنهاد ویژه و معرفی محصول. ویدیو در گوشی هم ذخیره می‌شود تا در تلگرام و اینستاگرام هم بگذاری.</p>
+<div class="row">
+<label>قالب <select id="videoTemplate">
+<option value="announce">اعلان رسمی</option>
+<option value="offer">پیشنهاد ویژه</option>
+<option value="quote">پیام و جمله</option>
+<option value="question">سوال از کاربران</option>
+</select></label>
+<label>مدت <select id="videoSeconds">
+<option value="4">۴ ثانیه</option>
+<option value="6" selected>۶ ثانیه</option>
+<option value="10">۱۰ ثانیه</option>
+<option value="15">۱۵ ثانیه</option>
+</select></label>
+</div>
+<div class="row"><label style="flex:1">تیتر<input id="videoTitle" maxlength="60" placeholder="مثلاً: امروز ۲۰٪ تخفیف سبزیجات"></label></div>
+<div class="row"><label style="flex:1">زیرنویس<input id="videoSubtitle" maxlength="90" placeholder="مثلاً: فقط تا شب، در بازارچهٔ نجات بده"></label></div>
+<div class="row"><label style="flex:1">عکس پس‌زمینه (اختیاری)<input type="file" id="videoPhoto" accept="image/*"></label></div>
+<canvas id="videoCanvas" width="720" height="1280" style="width:100%;max-width:230px;display:block;margin:10px auto;border-radius:14px;border:1px solid var(--n-border)"></canvas>
+<div class="row" style="justify-content:center">
+<button class="btn primary" type="button" id="videoRenderBtn" onclick="buildSocialVideo()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg> ساخت ویدیو</button>
+<button class="btn secondary hidden" type="button" id="videoPostBtn" onclick="publishSocialVideo()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg> انتشار در فید</button>
+<a class="btn secondary hidden" id="videoDownload" download="nejat-bede-video.webm"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> دانلود ویدیو</a>
+</div>
+<div id="videoStatus" class="muted" style="margin-top:8px;text-align:center"></div>
+<video id="videoPreview" class="hidden" controls playsinline style="width:100%;max-width:230px;display:block;margin:10px auto;border-radius:14px"></video>
+</div>
 <div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button>
 <button class="btn secondary hidden" type="button" id="socialMoreBtn" onclick="loadSocialFeed(true)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> پست‌های بیشتر</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
 <div class="card hidden" id="socialGuestNote"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات حساب</button></div></div>
@@ -1684,7 +1713,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v214</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v215</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5726,4 +5755,216 @@ async function openDiscountProduct(id){
 })();
 </script>
 
+<script>
+// Video maker: draws a vertical clip on a canvas and records it with MediaRecorder,
+// so the feed fills with video without any server-side rendering.
+(function () {
+  var TEMPLATES = {
+    announce: { bg: ['#0f172a', '#176b3a'], eyebrow: 'اعلان رسمی نجات بده', accent: '#6ee7a2' },
+    offer: { bg: ['#7c2d12', '#b91c1c'], eyebrow: 'پیشنهاد ویژه', accent: '#fde68a' },
+    quote: { bg: ['#052e1f', '#0f172a'], eyebrow: 'پیام امروز', accent: '#a7f3d0' },
+    question: { bg: ['#0b2545', '#0f172a'], eyebrow: 'نظر تو چیست؟', accent: '#93c5fd' }
+  };
+  var canvas = document.getElementById('videoCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var photo = null, lastBlob = null, busy = false;
+  var el = function (id) { return document.getElementById(id); };
+  var value = function (id, fallback) { var node = el(id); return node && node.value ? node.value : fallback; };
+  var tpl = function () { return TEMPLATES[value('videoTemplate', 'announce')] || TEMPLATES.announce; };
+  var title = function () { return String(value('videoTitle', '') || '').trim() || 'نجات بده'; };
+  var subtitle = function () { return String(value('videoSubtitle', '') || '').trim(); };
+  var note = function (message) { var node = el('videoStatus'); if (node) node.textContent = message; };
+
+  function wrap(text, maxWidth, maxLines) {
+    var words = String(text).split(/\s+/), lines = [], line = '';
+    for (var i = 0; i < words.length; i += 1) {
+      var next = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = words[i]; }
+      else { line = next; }
+    }
+    if (line) lines.push(line);
+    return lines.slice(0, maxLines);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw(progress) {
+    var theme = tpl();
+    var gradient = ctx.createLinearGradient(0, 0, W, H);
+    gradient.addColorStop(0, theme.bg[0]);
+    gradient.addColorStop(1, theme.bg[1]);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    if (photo) {
+      var scale = Math.max(W / photo.width, H / photo.height) * (1.04 + 0.08 * progress);
+      var w = photo.width * scale, h = photo.height * scale;
+      ctx.globalAlpha = 0.94;
+      ctx.drawImage(photo, (W - w) / 2, (H - h) / 2, w, h);
+      ctx.globalAlpha = 1;
+      var shade = ctx.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, 'rgba(6,18,12,.55)');
+      shade.addColorStop(0.45, 'rgba(6,18,12,.28)');
+      shade.addColorStop(1, 'rgba(6,18,12,.82)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+
+    ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+    var brand = 'نجات بده';
+    var chipWidth = ctx.measureText(brand).width + 96;
+    ctx.fillStyle = 'rgba(255,255,255,.14)';
+    roundRect((W - chipWidth) / 2, 96, chipWidth, 78, 39);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(brand, W / 2 + 24, 148);
+    ctx.beginPath();
+    ctx.arc(W / 2 - chipWidth / 2 + 62, 135, 15, 0, Math.PI * 2);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+
+    ctx.font = 'bold 30px Tahoma, Arial, sans-serif';
+    ctx.fillStyle = theme.accent;
+    ctx.fillText(theme.eyebrow, W / 2, 252);
+
+    var ease = Math.min(1, progress * 2.6);
+    ctx.save();
+    ctx.globalAlpha = ease;
+    ctx.translate(0, (1 - ease) * 40);
+    ctx.font = 'bold 74px Tahoma, Arial, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    var lines = wrap(title(), W - 130, 4);
+    var top = H / 2 - (lines.length - 1) * 48;
+    lines.forEach(function (line, index) { ctx.fillText(line, W / 2, top + index * 96); });
+    ctx.restore();
+
+    if (subtitle()) {
+      ctx.font = '40px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,.86)';
+      wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 306 + index * 56); });
+    }
+
+    ctx.font = '30px Tahoma, Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.fillText('nejatbede.ir', W / 2, H - 124);
+
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    roundRect(90, H - 78, W - 180, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = theme.accent;
+    roundRect(90, H - 78, Math.max(12, (W - 180) * progress), 12, 6);
+    ctx.fill();
+  }
+
+  function clearOutput() {
+    lastBlob = null;
+    var preview = el('videoPreview'), post = el('videoPostBtn'), download = el('videoDownload');
+    if (preview) { preview.classList.add('hidden'); preview.removeAttribute('src'); }
+    if (post) post.classList.add('hidden');
+    if (download) { download.classList.add('hidden'); download.removeAttribute('href'); }
+  }
+
+  async function render() {
+    if (busy) return;
+    var seconds = Number(value('videoSeconds', '6'));
+    draw(0.02);
+    if (!window.MediaRecorder || typeof canvas.captureStream !== 'function') {
+      note('این مرورگر ضبط ویدیو را پشتیبانی نمی‌کند؛ با کروم یا سافاری تازه امتحان کن.');
+      return;
+    }
+    var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (type) {
+      try { return MediaRecorder.isTypeSupported(type); } catch (error) { return false; }
+    })[0] || '';
+    var stream, recorder, chunks = [];
+    try {
+      stream = canvas.captureStream(30);
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined);
+    } catch (error) {
+      note('شروع ضبط ویدیو ممکن نشد: ' + error.message);
+      return;
+    }
+    busy = true;
+    clearOutput();
+    note('در حال ساخت ویدیو… (' + seconds + ' ثانیه)');
+    recorder.ondataavailable = function (event) { if (event.data && event.data.size) chunks.push(event.data); };
+    var stopped = new Promise(function (resolve) { recorder.onstop = resolve; });
+    recorder.start(200);
+    var started = performance.now();
+    await new Promise(function (resolve) {
+      function frame(now) {
+        var progress = Math.min(1, (now - started) / (seconds * 1000));
+        draw(progress);
+        if (progress < 1) requestAnimationFrame(frame); else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach(function (track) { track.stop(); });
+    busy = false;
+    lastBlob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
+    var url = URL.createObjectURL(lastBlob);
+    var preview = el('videoPreview'), download = el('videoDownload'), post = el('videoPostBtn');
+    if (preview) { preview.src = url; preview.classList.remove('hidden'); }
+    if (download) { download.href = url; download.download = 'nejat-bede-' + Date.now() + '.webm'; download.classList.remove('hidden'); }
+    var account = typeof getCurrentAccount === 'function' ? getCurrentAccount() : null;
+    var signedIn = Boolean(account && account.loggedIn);
+    if (post) post.classList.toggle('hidden', !signedIn);
+    note('ویدیو آماده شد (' + Math.round(lastBlob.size / 1024) + ' کیلوبایت).' + (signedIn ? '' : ' برای انتشار در فید وارد حساب شو؛ فعلاً می‌توانی دانلودش کنی.'));
+  }
+
+  async function publish() {
+    if (!lastBlob) { if (typeof toast === 'function') toast('اول ویدیو را بساز.'); return; }
+    var account = typeof getCurrentAccount === 'function' ? getCurrentAccount() : null;
+    if (!account || !account.loggedIn) { if (typeof toast === 'function') toast('برای انتشار در فید وارد حساب شو.'); return; }
+    var text = [String(value('videoTitle', '') || '').trim(), subtitle()].filter(Boolean).join(' — ');
+    var isMp4 = lastBlob.type.indexOf('mp4') !== -1;
+    var form = new FormData();
+    form.append('content', text || 'ویدیوی تازه از نجات بده');
+    form.append('visibility', 'public');
+    form.append('media', new File([lastBlob], isMp4 ? 'video.mp4' : 'video.webm', { type: isMp4 ? 'video/mp4' : 'video/webm' }));
+    note('در حال انتشار…');
+    try {
+      await apiForm('/api/social/posts', form);
+      note('منتشر شد؛ در فید پایین ببین.');
+      if (typeof toast === 'function') toast('ویدیو در فید منتشر شد.');
+      if (typeof loadSocialFeed === 'function') await loadSocialFeed();
+    } catch (error) {
+      note('انتشار انجام نشد: ' + error.message);
+      if (typeof toast === 'function') toast('انتشار ویدیو انجام نشد: ' + error.message);
+    }
+  }
+
+  window.buildSocialVideo = render;
+  window.publishSocialVideo = publish;
+
+  ['videoTitle', 'videoSubtitle', 'videoTemplate'].forEach(function (id) {
+    var node = el(id);
+    if (node) node.addEventListener('input', function () { if (!busy) draw(0.02); });
+  });
+  var picker = el('videoPhoto');
+  if (picker) picker.addEventListener('change', function () {
+    var file = picker.files && picker.files[0];
+    if (!file) { photo = null; draw(0.02); return; }
+    var image = new Image();
+    image.onload = function () { photo = image; draw(0.02); };
+    image.onerror = function () { photo = null; if (typeof toast === 'function') toast('عکس خوانده نشد.'); };
+    image.src = URL.createObjectURL(file);
+  });
+  draw(0.02);
+})();
+</script>
 </body></html>

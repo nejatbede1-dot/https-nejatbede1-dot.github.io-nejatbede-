@@ -1,0 +1,112 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import worker from './live-v211/index.js';
+import { hashToken } from './live-v211/core/crypto.js';
+
+const html = fs.readFileSync(new URL('./live-v211/index.html', import.meta.url), 'utf8');
+
+const db = new DatabaseSync(':memory:');
+for (const file of fs.readdirSync(new URL('./migrations/', import.meta.url))
+  .filter((name) => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(name))
+  .sort((a, b) => Number(a.split('_')[0]) - Number(b.split('_')[0]) || a.localeCompare(b))) {
+  db.exec(fs.readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
+}
+
+let assertions = 0;
+const check = (condition, message) => {
+  assertions += 1;
+  if (!condition) throw Error(message);
+};
+
+function prepare(sql) {
+  const statement = {
+    sql,
+    params: [],
+    bind(...args) { statement.params = args; return statement; },
+    async first() { const row = db.prepare(sql).get(...statement.params); return row ? { ...row } : null; },
+    async all() { const rows = db.prepare(sql).all(...statement.params); return { results: rows.map((row) => ({ ...row })) }; },
+    async run() {
+      const result = db.prepare(sql).run(...statement.params);
+      return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+    }
+  };
+  return statement;
+}
+
+const stored = [];
+const env = {
+  CURSOR_SECRET: 'video-test-secret-0123456789abcdef',
+  DB: {
+    prepare,
+    async batch(statements) {
+      db.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => {
+          const result = db.prepare(statement.sql).run(...statement.params);
+          return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+        });
+        db.exec('COMMIT');
+        return results;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+  },
+  SOCIAL_MEDIA: {
+    async put(key, bytes, options) { stored.push({ key, size: bytes?.byteLength ?? bytes?.length ?? 0, type: options?.httpMetadata?.contentType }); },
+    async get() { return null; },
+    async delete() {}
+  }
+};
+
+// --- the page must ship a working video maker ----------------------------
+check(html.includes('id="videoMakerCard"'), 'the social tab must carry the video maker card');
+check(html.includes('id="videoCanvas" width="720" height="1280"'), 'the canvas must render a vertical 720x1280 clip');
+check(/new MediaRecorder\(/.test(html), 'the maker must record with MediaRecorder');
+check(/captureStream\(30\)/.test(html), 'the maker must capture the canvas at 30fps');
+check(html.includes("'video/webm;codecs=vp9'"), 'the maker must prefer vp9 webm, which the upload route accepts');
+check(html.includes('videoBitsPerSecond: 2500000'), 'the recording must pick a bitrate that fits the 50MB upload cap');
+check((html.match(/<option value="(announce|offer|quote|question)"/g) || []).length === 4, 'the maker must offer four templates');
+check(/<option value="15"/.test(html) && /<option value="4"/.test(html), 'the maker must bound the clip between 4 and 15 seconds');
+check(html.includes('ctx.direction = \'rtl\''), 'canvas text must be drawn right to left');
+check(html.includes('id="videoDownload"') && html.includes('nejat-bede-'), 'the clip must be downloadable for telegram and instagram');
+check(html.includes('window.buildSocialVideo = render') && html.includes('window.publishSocialVideo = publish'), 'both actions must be reachable from the markup');
+
+// --- the upload route must accept a recorded webm ------------------------
+db.prepare('INSERT INTO users (id, phone, role, status) VALUES (?,?,?,?)').run('author', '09120000001', 'customer', 'active');
+db.prepare("INSERT INTO profiles (id, user_id, display_name) VALUES ('profile-author','author','نمایهٔ author')").run();
+const token = 'author'.padEnd(64, '0').slice(0, 64).replace(/[^0-9a-f]/g, '0');
+db.prepare("INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (?,?,?,datetime('now','+1 day'))")
+  .run('session-author', 'author', await hashToken(token));
+
+const webm = new Uint8Array(2048);
+webm.set([0x1a, 0x45, 0xdf, 0xa3], 0);
+const publish = async (bytes, type) => {
+  const form = new FormData();
+  form.append('content', 'ویدیوی آزمایشی');
+  form.append('visibility', 'public');
+  form.append('media', new File([bytes], type === 'video/webm' ? 'video.webm' : 'photo.png', { type }));
+  const response = await worker.fetch(new Request('https://example.com/api/social/posts', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form
+  }), env);
+  return { status: response.status, json: JSON.parse(await response.text() || 'null') };
+};
+
+let result = await publish(webm, 'video/webm');
+check(result.status === 201, `a recorded webm must be accepted (saw ${result.status} ${JSON.stringify(result.json)})`);
+check(result.json?.post?.post_type === 'video', 'a single video upload must publish a video post');
+check(result.json?.post?.media?.length === 1 && result.json.post.media[0].media_type === 'video', 'the post must carry one video media item');
+check(stored.length === 1 && stored[0].type === 'video/webm', 'the clip must be stored with its content type');
+check(stored[0].key.startsWith('social/author/'), 'media must be stored under the author prefix');
+
+const png = new Uint8Array(64);
+png.set([0x89, 0x50, 0x4e, 0x47], 0);
+result = await publish(png, 'video/webm');
+check(result.status === 400 && result.json?.error === 'invalid_media_content', 'a file whose bytes are not a webm must be refused even if it claims video/webm');
+
+const feed = await worker.fetch(new Request('https://example.com/api/social/feed?limit=10'), env);
+const posts = (JSON.parse(await feed.text() || '{}').posts) || [];
+check(posts.some((post) => post.post_type === 'video'), 'the published clip must show up in the feed as a video post');
+
+console.log(`Video maker tests: PASS (${assertions} assertions)`);
