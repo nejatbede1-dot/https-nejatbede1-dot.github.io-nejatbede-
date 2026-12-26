@@ -85,6 +85,7 @@ const seedUser = async (id, phone, role = 'customer') => {
 const authorToken = await seedUser('author', '09120000001');
 const otherToken = await seedUser('other', '09120000002');
 const guestToken = await seedUser('guestuser', '09120000003');
+const adminToken = await seedUser('adminuser', '09120000004', 'admin');
 
 // --- authorization --------------------------------------------------------
 let r = await request('DELETE', '/api/social/posts/does-not-exist');
@@ -339,6 +340,155 @@ check(r.status === 401, 'marking read must require a session');
 check(html.includes('id="socialNotifications"') && html.includes('async function loadSocialNotifications('), 'the page must show the bell');
 check(html.includes('async function markSocialNotificationsRead(') && html.includes("apiJson('/api/social/notifications/read'"), 'the page must mark bells read');
 check(html.includes('loadSocialNotifications()') && html.includes('socialUnreadBadge'), 'the bell must load with the social tab and show a counter');
+
+// --- search: public words only, tags included ---------------------------
+const searchPost = await request('POST', '/api/social/posts', { body: { content: 'پست عمومی با #نجات برای جستجو', visibility: 'public' }, token: authorToken });
+const searchPostId = searchPost.json.post.id;
+await request('POST', '/api/social/posts', { body: { content: 'راز خصوصی #نجات', visibility: 'private' }, token: otherToken });
+r = await request('GET', '/api/social/search?q=');
+check(r.status === 400 && r.json?.error === 'invalid_query', 'an empty search must be refused');
+let found = await request('GET', '/api/social/search?q=' + encodeURIComponent('جستجو'), { token: guestToken });
+check(found.status === 200 && found.json.posts.some((post) => post.id === searchPostId), 'a text search must find the public post');
+check(!found.json.posts.some((post) => post.content.includes('راز خصوصی')), 'a private post must never be searchable');
+found = await request('GET', '/api/social/search?q=' + encodeURIComponent('#نجات'), { token: guestToken });
+check(found.json.kind === 'tag' && found.json.posts.some((post) => post.id === searchPostId), 'a hashtag search must find the tagged post');
+found = await request('GET', '/api/social/search?q=' + encodeURIComponent('%'), { token: guestToken });
+check(found.status === 200 && found.json.posts.length === 0, 'a wildcard must be treated as a literal character');
+
+// --- saving: my private shelf ------------------------------------------
+r = await request('POST', `/api/social/posts/${searchPostId}/save`);
+check(r.status === 401, 'saving must require a session');
+r = await request('POST', `/api/social/posts/${searchPostId}/save`, { token: guestToken });
+check(r.status === 200 && r.json?.saved === true, 'a reader must be able to save a post');
+r = await request('POST', `/api/social/posts/${searchPostId}/save`, { token: guestToken });
+check(r.status === 200 && r.json?.already_saved === true, 'saving twice must be idempotent');
+let shelf = await request('GET', '/api/social/saved', { token: guestToken });
+check(shelf.json.posts.some((post) => post.id === searchPostId), 'the saved shelf must list the post');
+check(Number(shelf.json.posts.find((post) => post.id === searchPostId).saved_by_me) === 1, 'the shelf must mark its own saves');
+feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(Number(feed.json.posts.find((post) => post.id === searchPostId).saved_by_me) === 1, 'the feed must show the saved state');
+r = await request('DELETE', `/api/social/posts/${searchPostId}/save`, { token: guestToken });
+check(r.status === 200 && r.json?.saved === false && r.json?.removed === true, 'unsaving must remove the row');
+shelf = await request('GET', '/api/social/saved', { token: guestToken });
+check(!shelf.json.posts.some((post) => post.id === searchPostId), 'an unsaved post must leave the shelf');
+r = await request('POST', '/api/social/posts/does-not-exist/save', { token: guestToken });
+check(r.status === 404 && r.json?.error === 'post_not_found', 'saving a missing post must be 404');
+const privatePost = (await request('POST', '/api/social/posts', { body: { content: 'خصوصی برای ذخیره', visibility: 'private' }, token: otherToken })).json.post;
+r = await request('POST', `/api/social/posts/${privatePost.id}/save`, { token: guestToken });
+check(r.status === 404, 'a private post must not be savable by a stranger');
+
+// --- replies: one level, deleted with their parent ---------------------
+const thread = await request('POST', `/api/social/posts/${searchPostId}/comments`, { body: { content: 'دیدگاه مادر' }, token: guestToken });
+const threadParent = thread.json.comment.id;
+const reply = await request('POST', `/api/social/posts/${searchPostId}/comments`, { body: { content: 'پاسخ به مادر', parent_id: threadParent }, token: otherToken });
+check(reply.status === 201 && reply.json?.comment?.parent_id === threadParent, 'a reply must remember its parent');
+const replyId = reply.json.comment.id;
+const deepReply = await request('POST', `/api/social/posts/${searchPostId}/comments`, { body: { content: 'پاسخ به پاسخ', parent_id: replyId }, token: guestToken });
+check(deepReply.status === 400 && deepReply.json?.error === 'invalid_parent_comment', 'a reply to a reply must be refused');
+const foreignParent = await request('POST', `/api/social/posts/${privatePost.id}/comments`, { body: { content: 'مادر در پست دیگر' }, token: otherToken });
+r = await request('POST', `/api/social/posts/${searchPostId}/comments`, { body: { content: 'پاسخ به مادر غریبه', parent_id: foreignParent.json.comment.id }, token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_parent_comment', 'a parent from another post must be refused');
+comments = await request('GET', `/api/social/posts/${searchPostId}/comments`);
+check(comments.json.comments.some((c) => c.id === replyId && c.parent_comment_id === threadParent), 'the thread must expose the parent link');
+const countBefore = Number(db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(searchPostId).comment_count);
+r = await request('DELETE', `/api/social/posts/${searchPostId}/comments/${threadParent}`, { token: guestToken });
+check(r.status === 200 && r.json?.removed === 2, 'deleting a parent must take its reply with it');
+const countAfter = Number(db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(searchPostId).comment_count);
+check(countAfter === countBefore - 2, 'the counter must drop by the whole removed thread');
+
+// --- profile pagination -------------------------------------------------
+const paged = await request('GET', `/api/social/profiles/author?limit=1&offset=1`, { token: guestToken });
+check(paged.status === 200 && paged.json.posts.length <= 1 && paged.json.pagination?.limit === 1, 'the profile must accept a page window');
+r = await request('GET', `/api/social/profiles/author?limit=99`, { token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'the profile must refuse an absurd page size');
+
+// --- reporting and the moderation queue --------------------------------
+r = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'spam' } });
+check(r.status === 401, 'reporting must require a session');
+r = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'nonsense' }, token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_report_reason', 'an unknown reason must be refused');
+r = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'spam', note: 'x'.repeat(501) }, token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_report_note', 'an over-long note must be refused');
+r = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'spam' }, token: authorToken });
+check(r.status === 400 && r.json?.error === 'cannot_report_own_post', 'nobody may report their own post');
+r = await request('POST', '/api/social/posts/does-not-exist/report', { body: { reason: 'spam' }, token: guestToken });
+check(r.status === 404 && r.json?.error === 'post_not_found', 'reporting a missing post must be 404');
+const report = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'spam', note: 'تبلیغ مکرر' }, token: guestToken });
+check(report.status === 201 && report.json?.report?.status === 'open', 'a stranger must be able to report a post');
+r = await request('POST', `/api/social/posts/${searchPostId}/report`, { body: { reason: 'abuse' }, token: guestToken });
+check(r.status === 409 && r.json?.error === 'already_reported', 'a second report of the same post must be refused');
+
+r = await request('GET', '/api/admin/social-reports', { token: guestToken });
+check(r.status === 403, 'the moderation queue must be admin only');
+r = await request('GET', '/api/admin/social-reports?status=weird', { token: adminToken });
+check(r.status === 400 && r.json?.error === 'invalid_status_filter', 'an unknown queue filter must be refused');
+let queue = await request('GET', '/api/admin/social-reports', { token: adminToken });
+check(queue.status === 200 && queue.json.open >= 1 && queue.json.reports.some((row) => row.id === report.json.report.id), 'the admin must see the open report');
+check(queue.json.reports[0].author_name !== undefined, 'the queue must name the author');
+r = await request('POST', `/api/admin/social-reports/${report.json.report.id}/resolve`, { body: { action: 'nonsense' }, token: adminToken });
+check(r.status === 400 && r.json?.error === 'invalid_moderation_action', 'an unknown moderation action must be refused');
+r = await request('POST', `/api/admin/social-reports/${report.json.report.id}/resolve`, { body: { action: 'dismiss' }, token: guestToken });
+check(r.status === 403, 'only an admin may resolve a report');
+r = await request('POST', `/api/admin/social-reports/${report.json.report.id}/resolve`, { body: { action: 'dismiss' }, token: adminToken });
+check(r.status === 200 && r.json?.hidden === false, 'an admin must be able to dismiss a report');
+r = await request('POST', `/api/admin/social-reports/${report.json.report.id}/resolve`, { body: { action: 'dismiss' }, token: adminToken });
+check(r.status === 409 && r.json?.error === 'already_reviewed', 'a reviewed report must not be judged twice');
+
+const hideTarget = (await request('POST', '/api/social/posts', { body: { content: 'پست برای پنهان‌سازی', visibility: 'public' }, token: otherToken })).json.post;
+const spotBefore = Number(db.prepare("SELECT post_count FROM profiles WHERE user_id = 'other'").get().post_count);
+const hideReport = await request('POST', `/api/social/posts/${hideTarget.id}/report`, { body: { reason: 'abuse' }, token: guestToken });
+await request('POST', `/api/social/posts/${hideTarget.id}/report`, { body: { reason: 'fraud' }, token: authorToken });
+r = await request('POST', `/api/admin/social-reports/${hideReport.json.report.id}/resolve`, { body: { action: 'hide' }, token: adminToken });
+check(r.status === 200 && r.json?.hidden === true, 'an admin must be able to hide a reported post');
+check(Number(db.prepare('SELECT is_published FROM posts WHERE id = ?').get(hideTarget.id).is_published) === 0, 'a hidden post must be unpublished');
+feed = await request('GET', '/api/social/feed?limit=50');
+check(!feed.json.posts.some((post) => post.id === hideTarget.id), 'a hidden post must leave the feed');
+check(Number(db.prepare("SELECT post_count FROM profiles WHERE user_id = 'other'").get().post_count) === spotBefore - 1, 'hiding a post must decrement its author count once');
+check(Number(db.prepare("SELECT COUNT(*) AS n FROM post_reports WHERE post_id = ? AND status = 'hidden'").get(hideTarget.id).n) === 2, 'hiding must close every open report on that post');
+r = await request('POST', `/api/admin/social-reports/does-not-exist/resolve`, { body: { action: 'hide' }, token: adminToken });
+check(r.status === 404 && r.json?.error === 'report_not_found', 'resolving a missing report must be 404');
+
+// --- blocking: mutual invisibility -------------------------------------
+r = await request('POST', `/api/social/blocks/${guestToken.slice(0, 0) || 'other'}`);
+check(r.status === 401, 'blocking must require a session');
+r = await request('POST', '/api/social/blocks/guestuser', { token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_block_target', 'blocking yourself must be refused');
+r = await request('POST', '/api/social/blocks/does-not-exist', { token: guestToken });
+check(r.status === 404 && r.json?.error === 'profile_not_found', 'blocking a stranger must be 404');
+db.prepare("INSERT OR IGNORE INTO follows (follower_user_id, followed_user_id) VALUES ('guestuser','other')").run();
+db.prepare("INSERT OR IGNORE INTO follows (follower_user_id, followed_user_id) VALUES ('other','guestuser')").run();
+const otherVisible = (await request('POST', '/api/social/posts', { body: { content: 'پست دیدنی دیگر', visibility: 'public' }, token: otherToken })).json.post;
+r = await request('POST', '/api/social/blocks/other', { token: guestToken });
+check(r.status === 200 && r.json?.blocked === true, 'a user must be able to block another');
+feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(!feed.json.posts.some((post) => post.user_id === 'other'), 'a blocked author must leave my feed');
+feed = await request('GET', '/api/social/feed?limit=50', { token: otherToken });
+check(!feed.json.posts.some((post) => post.user_id === 'guestuser'), 'blocking must cut the other direction too');
+r = await request('GET', '/api/social/profiles/other', { token: guestToken });
+check(r.status === 404 && r.json?.error === 'profile_not_found', 'a blocked profile must look gone');
+check(Number(db.prepare("SELECT COUNT(*) AS n FROM follows WHERE (follower_user_id='guestuser' AND followed_user_id='other') OR (follower_user_id='other' AND followed_user_id='guestuser')").get().n) === 0, 'blocking must cut the follow edges');
+let blocks = await request('GET', '/api/social/blocks', { token: guestToken });
+check(blocks.json.blocks.some((row) => row.blocked_user_id === 'other'), 'the block list must show who I blocked');
+check(Number(db.prepare("SELECT follower_count FROM profiles WHERE user_id='other'").get().follower_count) === Number(db.prepare("SELECT COUNT(*) AS n FROM follows WHERE followed_user_id='other'").get().n), 'blocking must leave the follower counters honest');
+await request('POST', `/api/social/posts/${otherVisible.id}/like`, { token: guestToken });
+const blockBell = await request('GET', '/api/social/notifications', { token: otherToken });
+check(!blockBell.json.notifications.some((n) => n.actor_user_id === 'guestuser'), 'a blocked person must not ring the bell');
+r = await request('DELETE', '/api/social/blocks/other', { token: guestToken });
+check(r.status === 200 && r.json?.blocked === false && r.json?.removed === true, 'unblocking must lift the block');
+r = await request('DELETE', '/api/social/blocks/other', { token: guestToken });
+check(r.json?.removed === false, 'unblocking twice must be idempotent');
+feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(feed.json.posts.some((post) => post.user_id === 'other'), 'the feed must show the author again after unblocking');
+
+// --- the new sections must reach the page -------------------------------
+check(html.includes('id="socialSearchQuery"') && html.includes('async function runSocialSearch(') && html.includes("'/api/social/search?limit=20&q='"), 'the page must search posts');
+check(html.includes('async function toggleSocialSave(') && html.includes("'/save'"), 'the page must save and unsave posts');
+check(html.includes('id="socialMySaved"') && html.includes('async function loadSocialSaved('), 'my profile must show the saved shelf');
+check(html.includes('async function reportSocialPost(') && html.includes("/report'"), 'the page must report a post');
+check(html.includes('async function blockSocialUser(') && html.includes('id="socialMyBlocks"') && html.includes('async function unblockSocialUser('), 'blocking must be available and reversible');
+check(html.includes('function replyToSocialComment(') && html.includes('data-parent-id'), 'a comment must be answerable');
+check(html.includes('async function loadMoreSocialProfile(') && html.includes('id="socialProfileMoreBtn"'), 'a long profile must page its posts');
+check(html.includes('id="adminSocialReports"') && html.includes('async function loadAdminSocialReports(') && html.includes('async function resolveSocialReport('), 'an admin must see and judge reports');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 
