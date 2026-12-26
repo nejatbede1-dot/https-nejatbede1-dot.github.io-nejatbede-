@@ -2,7 +2,7 @@ import worker from './live-v211/index.js';
 const env={CURSOR_SECRET:'contract-test-secret'};
 const inputGuardEnv={DB:{prepare(){throw new Error('DB should not be reached by input guard');}}};
 async function req(method,path,body,headers={},e=env){return worker.fetch(new Request('https://example.com'+path,{method,headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined}),e)}
-let r=await req('GET','/api/health'); let j=await r.json(); if(r.status!==200||j.version!=='v224') throw Error('health version contract failed');
+let r=await req('GET','/api/health'); let j=await r.json(); if(r.status!==200||j.version!=='v225') throw Error('health version contract failed');
 r=await req('GET','/api/health/db'); j=await r.json(); if(r.status!==503||j.error!=='database_not_configured') throw Error('DB readiness failed');
 r=await req('HEAD','/api/health'); if(r.status!==200) throw Error('health HEAD ready failed');
 r=await req('HEAD','/api/health',undefined,{}, {ENVIRONMENT:'production',CURSOR_SECRET:'short',ALLOWED_ORIGINS:'https://app.example.com'}); if(r.status!==503) throw Error('health HEAD config guard failed');

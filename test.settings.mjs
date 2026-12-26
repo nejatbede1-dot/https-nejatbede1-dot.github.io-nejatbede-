@@ -497,7 +497,7 @@ check(/id="socialTab"[^>]*onclick="showTab\('social'\)"/.test(page), 'the social
 
 const socialStart = page.indexOf('<section id="social"');
 const socialSection = page.slice(socialStart, page.indexOf('</section>', socialStart));
-for (const id of ['socialFeed', 'socialPostContent', 'socialPostVisibility', 'socialPostMedia', 'socialDisplayName', 'socialPrivate', 'socialFollowUserId', 'socialFollowRequests', 'socialGuestNote']) {
+for (const id of ['socialFeed', 'socialPostContent', 'socialPostVisibility', 'socialPostMedia', 'socialDisplayName', 'socialPrivate', 'socialPeopleQuery', 'socialPeopleList', 'socialPublicCard', 'socialMyStats', 'socialFollowRequests', 'socialGuestNote']) {
   check(socialSection.includes(`id="${id}"`), `the social page must render #${id}`);
 }
 check(page.includes("apiJson('/api/social/feed"), 'the social page must load the real feed endpoint');
