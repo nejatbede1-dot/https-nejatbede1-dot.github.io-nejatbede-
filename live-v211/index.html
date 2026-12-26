@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v221</title>
-<script>window.NEJAT_RELEASE={version:'v221',swVersion:'v221.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v222</title>
+<script>window.NEJAT_RELEASE={version:'v222',swVersion:'v222.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1718,7 +1718,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v221</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v222</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -6175,13 +6175,15 @@ async function openDiscountProduct(id){
       ctx.save();
       ctx.globalAlpha = cta;
       ctx.translate(0, (1 - cta) * 20);
-      ctx.fillStyle = '#ffffff';
-      roundRect(W / 2 - 190, y + cardH + 20, 380, 82, 41);
-      ctx.fill();
-      ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
-      ctx.fillStyle = '#0b3b26';
+      var ctaText = 'همین حالا سفارش بده';
+      ctx.font = 'bold 32px Tahoma, Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('همین حالا سفارش بده', W / 2, y + cardH + 74);
+      var ctaW = Math.min(W - 90, Math.max(360, ctx.measureText(ctaText).width + 76));
+      ctx.fillStyle = '#ffffff';
+      roundRect((W - ctaW) / 2, y + cardH + 20, ctaW, 82, 41);
+      ctx.fill();
+      ctx.fillStyle = '#0b3b26';
+      ctx.fillText(ctaText, W / 2, y + cardH + 74);
       ctx.restore();
     }
   }
