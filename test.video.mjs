@@ -168,5 +168,22 @@ kvResult = await publishKv();
 check(kvResult.status === 201, 'the fallback must not break the R2 path');
 check([...kv.keys()].length === 1, 'a fresh publish must not duplicate objects');
 
+// --- animated scenes -------------------------------------------------------
+for (const scene of ['logo', 'steps', 'shield', 'art', 'product']) {
+  check(new RegExp(`<option value="${scene}">`).test(html), `the maker must offer the ${scene} scene`);
+  check(new RegExp(`${scene}: \\{[^}]*layout: 'scene'`).test(html), `${scene} must be registered as a scene template`);
+}
+for (const fn of ['sceneLogo', 'sceneSteps', 'sceneShield', 'sceneArtUnderlay', 'sceneProduct']) {
+  check(new RegExp(`function ${fn}\\(`).test(html), `the maker must define ${fn}`);
+}
+check(/var SCENES = \{[^}]*logo: sceneLogo[^}]*steps: sceneSteps[^}]*shield: sceneShield[^}]*product: sceneProduct[^}]*\}/.test(html), 'SCENES must dispatch every drawn scene');
+check(/var UNDERLAYS = \{ art: sceneArtUnderlay \}/.test(html), 'the art scene must paint under the chrome');
+check(/photoInline: true/.test(html), 'the product scene must keep the photo inside the card');
+check(/hideSubtitle: true/.test(html), 'the lesson scene must reuse the subtitle as its three step labels');
+check(/ctx\.setLineDash\(\[1500, 1500\]\)/.test(html), 'the shield outline must reveal by dash offset');
+check(/globalCompositeOperation = 'lighter'/.test(html), 'the art scene must blend its colour blobs');
+check(/createRadialGradient/.test(html), 'the art scene must paint radial colour blobs');
+
 console.log(`Video maker tests: PASS (${assertions} assertions)`);
+
 

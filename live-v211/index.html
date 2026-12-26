@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v218</title>
-<script>window.NEJAT_RELEASE={version:'v218',swVersion:'v218.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v219</title>
+<script>window.NEJAT_RELEASE={version:'v219',swVersion:'v219.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1427,13 +1427,18 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
 <div class="card" id="videoMakerCard">
 <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-rocket"/></svg> ویدیوساز پست‌ها</h3>
-<p class="muted">یک ویدیوی عمودی ۷۲۰×۱۲۸۰ بساز و همان‌جا در فید منتشر کن. برای اعلان، پیشنهاد ویژه و معرفی محصول. ویدیو در گوشی هم ذخیره می‌شود تا در تلگرام و اینستاگرام هم بگذاری.</p>
+<p class="muted">یک ویدیوی عمودی ۷۲۰×۱۲۸۰ بساز و همان‌جا در فید منتشر کن. چهار قالب متنی و پنج صحنهٔ متحرک: لوگو و برند، آموزش سه‌مرحله‌ای، ایمنی و هشدار، هنری و رنگی، معرفی محصول. ویدیو در گوشی ذخیره می‌شود تا در تلگرام و اینستاگرام هم بگذاری. (صدا ندارد؛ موسیقی را بعد از دانلود در تلگرام یا کپ‌کات اضافه کن.)</p>
 <div class="row">
 <label>قالب <select id="videoTemplate">
 <option value="announce">اعلان رسمی</option>
 <option value="offer">پیشنهاد ویژه</option>
 <option value="quote">پیام و جمله</option>
 <option value="question">سوال از کاربران</option>
+<option value="logo">لوگو و برند — انیمیشن</option>
+<option value="steps">آموزش سه‌مرحله‌ای — انیمیشن</option>
+<option value="shield">ایمنی و هشدار — انیمیشن</option>
+<option value="art">هنری و رنگی — انیمیشن</option>
+<option value="product">معرفی محصول — انیمیشن</option>
 </select></label>
 <label>مدت <select id="videoSeconds">
 <option value="4">۴ ثانیه</option>
@@ -1713,7 +1718,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v218</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v219</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5759,11 +5764,18 @@ async function openDiscountProduct(id){
 // Video maker: draws a vertical clip on a canvas and records it with MediaRecorder,
 // so the feed fills with video without any server-side rendering.
 (function () {
+  // Text templates paint a gradient and set type. Scene templates animate a drawn
+  // illustration instead, so a clip can be an ad or a lesson rather than a slide.
   var TEMPLATES = {
     announce: { bg: ['#0f172a', '#176b3a'], eyebrow: 'اعلان رسمی نجات بده', accent: '#6ee7a2' },
     offer: { bg: ['#7c2d12', '#b91c1c'], eyebrow: 'پیشنهاد ویژه', accent: '#fde68a' },
     quote: { bg: ['#052e1f', '#0f172a'], eyebrow: 'پیام امروز', accent: '#a7f3d0' },
-    question: { bg: ['#0b2545', '#0f172a'], eyebrow: 'نظر تو چیست؟', accent: '#93c5fd' }
+    question: { bg: ['#0b2545', '#0f172a'], eyebrow: 'نظر تو چیست؟', accent: '#93c5fd' },
+    logo: { bg: ['#04120c', '#0b3b26'], eyebrow: 'نجات بده · برند ما', accent: '#6ee7a2', layout: 'scene', scene: 'logo' },
+    steps: { bg: ['#04203a', '#0b3b26'], eyebrow: 'راهنمای سه‌مرحله‌ای', accent: '#7dd3fc', layout: 'scene', scene: 'steps', hideSubtitle: true },
+    shield: { bg: ['#2b1605', '#0f172a'], eyebrow: 'ایمنی خرید', accent: '#fbbf24', layout: 'scene', scene: 'shield' },
+    art: { bg: ['#0a0a1f', '#1b0a2a'], eyebrow: 'نجات بده · رنگ و حرکت', accent: '#f472b6', layout: 'scene', underlay: 'art' },
+    product: { bg: ['#0b1f16', '#123b2a'], eyebrow: 'معرض تازه‌ها', accent: '#86efac', layout: 'scene', scene: 'product', photoInline: true }
   };
   var canvas = document.getElementById('videoCanvas');
   if (!canvas) return;
@@ -5798,6 +5810,417 @@ async function openDiscountProduct(id){
     ctx.closePath();
   }
 
+  function clamp01(t) { return Math.min(1, Math.max(0, t)); }
+  function easeOut(t) { return 1 - Math.pow(1 - clamp01(t), 3); }
+  function seg(progress, start, length) { return clamp01((progress - start) / length); }
+
+  function spark(x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (var i = 0; i < 8; i += 1) {
+      var angle = (i * Math.PI) / 4;
+      var radius = i % 2 ? r * 0.34 : r;
+      if (i === 0) ctx.moveTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+      else ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function iconShop(x, y, scale, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    roundRect(-44, -14, 88, 60, 10);
+    ctx.stroke();
+    for (var i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      ctx.arc(-26 + i * 26, -14, 13, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.fillRect(-7, 14, 14, 32);
+    ctx.restore();
+  }
+
+  function iconBox(x, y, scale, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -40);
+    ctx.lineTo(46, -16);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(-46, -16);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-46, -16);
+    ctx.lineTo(-46, 26);
+    ctx.lineTo(0, 50);
+    ctx.lineTo(46, 26);
+    ctx.lineTo(46, -16);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.lineTo(0, 50);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function iconTruck(x, y, scale, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    roundRect(-52, -28, 60, 44, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(8, -14);
+    ctx.lineTo(30, -14);
+    ctx.lineTo(48, 6);
+    ctx.lineTo(48, 16);
+    ctx.lineTo(8, 16);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-32, 24, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(34, 24, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Scene 1: the mark draws itself, rings pulse outward and a light sweeps across.
+  function sceneLogo(progress, theme) {
+    var centerY = 470;
+    ctx.save();
+    ctx.translate(W / 2, centerY);
+    for (var i = 0; i < 24; i += 1) {
+      var angle = progress * Math.PI * 0.6 + (i * Math.PI * 2) / 24;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 640, angle, angle + 0.055);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(110,231,162,' + (0.03 + 0.03 * Math.sin(progress * 6 + i)) + ')';
+      ctx.fill();
+    }
+    for (var ring = 0; ring < 3; ring += 1) {
+      var wave = (progress * 1.4 + ring / 3) % 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 150 + wave * 300, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(167,243,208,' + (0.32 * (1 - wave)) + ')';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    var pop = easeOut(seg(progress, 0, 0.22));
+    ctx.save();
+    ctx.translate(W / 2, centerY);
+    ctx.scale(0.72 + 0.28 * pop, 0.72 + 0.28 * pop);
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 40;
+    ctx.fillStyle = '#ffffff';
+    roundRect(-130, -130, 260, 260, 64);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(0, 0, 76, 0, Math.PI * 2);
+    ctx.fillStyle = theme.bg[1];
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(8, -4, 52, -Math.PI * 0.2, Math.PI * 0.72);
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = theme.accent;
+    ctx.stroke();
+    var sweep = seg(progress, 0.34, 0.44);
+    if (sweep > 0 && sweep < 1) {
+      ctx.save();
+      roundRect(-130, -130, 260, 260, 64);
+      ctx.clip();
+      var shineX = -260 + 620 * sweep;
+      var shine = ctx.createLinearGradient(shineX - 90, 0, shineX + 90, 0);
+      shine.addColorStop(0, 'rgba(255,255,255,0)');
+      shine.addColorStop(0.5, 'rgba(255,255,255,.8)');
+      shine.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(-140, -140, 280, 280);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Scene 2: three lesson rows slide in one by one and each gets a check mark.
+  function sceneSteps(progress, theme) {
+    var fallback = ['ثبت فروشگاه', 'گذاشتن محصول', 'فروش'];
+    var custom = String(subtitle() || '').split(/[،,|·]/).map(function (part) { return part.trim(); }).filter(Boolean);
+    var icons = [iconShop, iconBox, iconTruck];
+    ctx.textAlign = 'right';
+    for (var i = 0; i < 3; i += 1) {
+      var appear = easeOut(seg(progress, 0.05 + i * 0.22, 0.2));
+      if (appear <= 0) continue;
+      var rowY = 320 + i * 150;
+      ctx.save();
+      ctx.globalAlpha = appear;
+      ctx.translate((1 - appear) * 90, 0);
+      ctx.fillStyle = 'rgba(255,255,255,.1)';
+      roundRect(70, rowY, W - 140, 120, 26);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.16)';
+      ctx.lineWidth = 2;
+      roundRect(70, rowY, W - 140, 120, 26);
+      ctx.stroke();
+      icons[i](W - 165, rowY + 60, 1.02, theme.accent);
+      ctx.font = 'bold 38px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(custom[i] || fallback[i], W - 250, rowY + 74);
+      var done = easeOut(seg(progress, 0.05 + i * 0.22 + 0.24, 0.12));
+      ctx.beginPath();
+      ctx.arc(122, rowY + 60, 30, 0, Math.PI * 2);
+      ctx.fillStyle = done > 0.2 ? theme.accent : 'rgba(255,255,255,.16)';
+      ctx.fill();
+      if (done > 0.2) {
+        ctx.beginPath();
+        ctx.moveTo(109, rowY + 60);
+        ctx.lineTo(119, rowY + 71);
+        ctx.lineTo(135, rowY + 48);
+        ctx.strokeStyle = '#06281a';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      } else {
+        ctx.font = 'bold 30px Tahoma, Arial, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i + 1), 122, rowY + 71);
+        ctx.textAlign = 'right';
+      }
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+  }
+
+  // Scene 3: a shield outline draws itself, then the check lands inside it.
+  function sceneShield(progress, theme) {
+    var cx = W / 2, top = 320, wide = 250, tall = 300;
+    var shield = new Path2D();
+    shield.moveTo(cx, top);
+    shield.bezierCurveTo(cx + wide * 0.56, top + 44, cx + wide * 0.5, top + 152, cx, top + tall);
+    shield.bezierCurveTo(cx - wide * 0.5, top + 152, cx - wide * 0.56, top + 44, cx, top);
+    shield.closePath();
+    var drawn = easeOut(seg(progress, 0.04, 0.46));
+    ctx.save();
+    ctx.globalAlpha = drawn * 0.28;
+    ctx.fillStyle = theme.accent;
+    ctx.fill(shield);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([1500, 1500]);
+    ctx.lineDashOffset = 1500 * (1 - drawn);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = theme.accent;
+    ctx.stroke(shield);
+    ctx.setLineDash([]);
+    var check = easeOut(seg(progress, 0.46, 0.34));
+    if (check > 0) {
+      var first = Math.min(1, check * 2);
+      var second = Math.max(0, check * 2 - 1);
+      var midY = top + 140;
+      ctx.beginPath();
+      ctx.moveTo(cx - 52, midY);
+      ctx.lineTo(cx - 52 + 36 * first, midY + 36 * first);
+      if (second > 0) ctx.lineTo(cx - 16 + 70 * second, midY + 36 - 74 * second);
+      ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (drawn > 0.9) {
+      var pulse = 0.35 + 0.35 * Math.sin(progress * Math.PI * 8);
+      ctx.save();
+      ctx.globalAlpha = pulse * 0.5;
+      roundRect(cx - wide / 2 - 18, top - 18, wide + 36, tall + 36, 42);
+      ctx.setLineDash([18, 16]);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = theme.accent;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  // Scene 4: generative painting - drifting colour blobs, rising motes, one slow arc.
+  function sceneArtUnderlay(progress, theme) {
+    var blobs = [
+      { x: 0.3, y: 0.33, r: 520, rgb: '16,185,129', speed: 0.9 },
+      { x: 0.74, y: 0.27, r: 460, rgb: '59,130,246', speed: 1.35 },
+      { x: 0.56, y: 0.64, r: 560, rgb: '236,72,153', speed: 0.72 },
+      { x: 0.22, y: 0.72, r: 420, rgb: '250,204,21', speed: 1.1 }
+    ];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < blobs.length; i += 1) {
+      var blob = blobs[i];
+      var bx = W * blob.x + Math.sin(progress * Math.PI * 2 * blob.speed + i) * 92;
+      var by = H * blob.y + Math.cos(progress * Math.PI * 1.6 * blob.speed + i * 1.7) * 112;
+      var glow = ctx.createRadialGradient(bx, by, 0, bx, by, blob.r);
+      glow.addColorStop(0, 'rgba(' + blob.rgb + ',.5)');
+      glow.addColorStop(1, 'rgba(' + blob.rgb + ',0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+
+    for (var k = 0; k < 46; k += 1) {
+      var seed = k * 37.7;
+      var px = (seed * 6.3 + progress * 150 * (0.4 + (k % 5) / 5)) % (W + 120) - 60;
+      var py = H + 80 - ((seed * 3.1 + progress * 520 * (0.5 + (k % 7) / 7)) % (H + 160));
+      ctx.save();
+      ctx.globalAlpha = 0.22 + 0.5 * Math.abs(Math.sin(progress * 6 + k));
+      ctx.fillStyle = k % 3 ? '#ffffff' : theme.accent;
+      ctx.beginPath();
+      ctx.arc(px, py, 2 + (k % 4) * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(W / 2, 520);
+    ctx.rotate(progress * Math.PI * 0.8);
+    ctx.strokeStyle = 'rgba(255,255,255,.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 250, 0.2, Math.PI * 1.15);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Scene 5: a product card rises into a spotlight with a tag, sparkles and a CTA.
+  function sceneProduct(progress, theme) {
+    var cardW = 480, cardH = 360;
+    var rise = easeOut(seg(progress, 0.04, 0.4));
+    var x = (W - cardW) / 2;
+    var y = 290 + (1 - rise) * 240;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = 46;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = 'rgba(255,255,255,.97)';
+    roundRect(x, y, cardW, cardH, 30);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(x + 14, y + 14, cardW - 28, cardH - 28, 22);
+    ctx.clip();
+    if (photo) {
+      var cover = Math.max((cardW - 28) / photo.width, (cardH - 28) / photo.height);
+      ctx.drawImage(photo, x + 14 + ((cardW - 28) - photo.width * cover) / 2, y + 14 + ((cardH - 28) - photo.height * cover) / 2, photo.width * cover, photo.height * cover);
+    } else {
+      var fill = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
+      fill.addColorStop(0, theme.bg[1]);
+      fill.addColorStop(1, theme.accent);
+      ctx.fillStyle = fill;
+      ctx.fillRect(x, y, cardW, cardH);
+      iconBox(W / 2, y + cardH / 2, 2.1, '#ffffff');
+    }
+    ctx.restore();
+
+    var tag = easeOut(seg(progress, 0.34, 0.22));
+    if (tag > 0) {
+      ctx.save();
+      ctx.translate(x + cardW - 34, y + 4);
+      ctx.rotate(-0.18);
+      ctx.scale(tag, tag);
+      ctx.fillStyle = theme.accent;
+      roundRect(-118, -32, 236, 64, 32);
+      ctx.fill();
+      ctx.font = 'bold 32px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#06281a';
+      ctx.textAlign = 'center';
+      ctx.fillText('تازه رسیده', 0, 11);
+      ctx.restore();
+    }
+
+    for (var i = 0; i < 6; i += 1) {
+      var angle = progress * Math.PI * 2 + i * 1.05;
+      spark(
+        W / 2 + Math.cos(angle) * (cardW / 2 + 34),
+        y + cardH / 2 + Math.sin(angle) * (cardH / 2 + 26),
+        14 + 8 * Math.abs(Math.sin(progress * 8 + i)),
+        i % 2 ? '#ffffff' : theme.accent,
+        0.45 + 0.4 * Math.sin(progress * 5 + i)
+      );
+    }
+
+    var cta = easeOut(seg(progress, 0.55, 0.26));
+    if (cta > 0) {
+      ctx.save();
+      ctx.globalAlpha = cta;
+      ctx.translate(0, (1 - cta) * 20);
+      ctx.fillStyle = '#ffffff';
+      roundRect(W / 2 - 190, y + cardH + 44, 380, 82, 41);
+      ctx.fill();
+      ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#0b3b26';
+      ctx.textAlign = 'center';
+      ctx.fillText('همین حالا سفارش بده', W / 2, y + cardH + 98);
+      ctx.restore();
+    }
+  }
+
+  var SCENES = { logo: sceneLogo, steps: sceneSteps, shield: sceneShield, product: sceneProduct };
+  var UNDERLAYS = { art: sceneArtUnderlay };
+
+  function drawChrome(theme) {
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+    var brand = 'نجات بده';
+    var chipWidth = ctx.measureText(brand).width + 96;
+    ctx.fillStyle = 'rgba(255,255,255,.14)';
+    roundRect((W - chipWidth) / 2, 96, chipWidth, 78, 39);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(brand, W / 2 + 24, 148);
+    ctx.beginPath();
+    ctx.arc(W / 2 - chipWidth / 2 + 62, 135, 15, 0, Math.PI * 2);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+    ctx.font = 'bold 30px Tahoma, Arial, sans-serif';
+    ctx.fillStyle = theme.accent;
+    ctx.fillText(theme.eyebrow, W / 2, 252);
+  }
+
+  function drawFooter(theme, progress) {
+    ctx.font = '30px Tahoma, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.fillText('nejatbede.ir', W / 2, H - 275);
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    roundRect(90, H - 230, W - 180, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = theme.accent;
+    roundRect(90, H - 230, Math.max(12, (W - 180) * progress), 12, 6);
+    ctx.fill();
+  }
+
   function draw(progress) {
     var theme = tpl();
     var gradient = ctx.createLinearGradient(0, 0, W, H);
@@ -5806,7 +6229,7 @@ async function openDiscountProduct(id){
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, W, H);
 
-    if (photo) {
+    if (photo && !theme.photoInline) {
       var scale = Math.max(W / photo.width, H / photo.height) * (1.04 + 0.08 * progress);
       var w = photo.width * scale, h = photo.height * scale;
       ctx.globalAlpha = 0.94;
@@ -5820,54 +6243,46 @@ async function openDiscountProduct(id){
       ctx.fillRect(0, 0, W, H);
     }
 
-    ctx.direction = 'rtl';
-    ctx.textAlign = 'center';
-
-    ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
-    var brand = 'نجات بده';
-    var chipWidth = ctx.measureText(brand).width + 96;
-    ctx.fillStyle = 'rgba(255,255,255,.14)';
-    roundRect((W - chipWidth) / 2, 96, chipWidth, 78, 39);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(brand, W / 2 + 24, 148);
-    ctx.beginPath();
-    ctx.arc(W / 2 - chipWidth / 2 + 62, 135, 15, 0, Math.PI * 2);
-    ctx.fillStyle = theme.accent;
-    ctx.fill();
-
-    ctx.font = 'bold 30px Tahoma, Arial, sans-serif';
-    ctx.fillStyle = theme.accent;
-    ctx.fillText(theme.eyebrow, W / 2, 252);
+    if (theme.underlay && UNDERLAYS[theme.underlay]) UNDERLAYS[theme.underlay](progress, theme);
+    drawChrome(theme);
 
     // The title slides in but never fades: the first frame is the poster every feed
     // shows while the clip loads, so it has to be readable on its own.
     var settle = Math.min(1, progress * 8);
-    ctx.save();
-    ctx.translate(0, (1 - settle) * 28);
-    ctx.font = 'bold 74px Tahoma, Arial, sans-serif';
-    ctx.fillStyle = '#ffffff';
-    var lines = wrap(title(), W - 130, 4);
-    var top = H / 2 - (lines.length - 1) * 48;
-    lines.forEach(function (line, index) { ctx.fillText(line, W / 2, top + index * 96); });
-    ctx.restore();
-
-    if (subtitle()) {
-      ctx.font = '40px Tahoma, Arial, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,.86)';
-      wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 400 + index * 56); });
+    if (theme.layout === 'scene') {
+      if (theme.scene && SCENES[theme.scene]) SCENES[theme.scene](progress, theme);
+      ctx.save();
+      ctx.translate(0, (1 - settle) * 24);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 54px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      wrap(title(), W - 150, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 505 + index * 68); });
+      ctx.restore();
+      if (subtitle() && !theme.hideSubtitle) {
+        ctx.font = '34px Tahoma, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,.86)';
+        wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 386 + index * 46); });
+      }
+    } else {
+      ctx.textAlign = 'center';
+      ctx.save();
+      ctx.translate(0, (1 - settle) * 28);
+      ctx.font = 'bold 74px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      var lines = wrap(title(), W - 130, 4);
+      var top = H / 2 - (lines.length - 1) * 48;
+      lines.forEach(function (line, index) { ctx.fillText(line, W / 2, top + index * 96); });
+      ctx.restore();
+      if (subtitle()) {
+        ctx.font = '40px Tahoma, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,.86)';
+        wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 400 + index * 56); });
+      }
     }
 
-    ctx.font = '30px Tahoma, Arial, sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,.7)';
-    ctx.fillText('nejatbede.ir', W / 2, H - 275);
-
-    ctx.fillStyle = 'rgba(255,255,255,.18)';
-    roundRect(90, H - 230, W - 180, 12, 6);
-    ctx.fill();
-    ctx.fillStyle = theme.accent;
-    roundRect(90, H - 230, Math.max(12, (W - 180) * progress), 12, 6);
-    ctx.fill();
+    drawFooter(theme, progress);
   }
 
   function clearOutput() {
