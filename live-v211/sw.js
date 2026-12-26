@@ -4,7 +4,7 @@
 // manifest and the icons. Bump VERSION on every release - the cache name carries
 // it, and activate deletes every cache that does not match, which is what makes
 // an update replace the old shell instead of serving it forever.
-const VERSION = 'v216.0';
+const VERSION = 'v217.0';
 const CACHE_NAME = `nejat-bede-${VERSION}`;
 const SHELL = ['/', '/index.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 
