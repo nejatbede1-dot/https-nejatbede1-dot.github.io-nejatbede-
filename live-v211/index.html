@@ -634,6 +634,11 @@ html[data-theme="dark"] .settings-back{background:var(--n-surface);color:var(--n
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M12 17V7" /> <path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol></svg>
 <header><div class="brand-mark"><div class="leaf"><svg class="brand-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.22 27.21A18.5 18.5 0 1 1 32.68 7.66" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><path d="M37.98 10.46 30.8 11.19 34.56 4.13Z" fill="currentColor"/><path d="M14.5 31.5C15.5 20.5 21 14.8 32.5 13.8 31.5 24.8 26 30.8 14.5 31.5Z" fill="currentColor"/><path d="M14.5 31.5 11.6 34.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 29.1C21 25.8 25.4 21.4 29.4 17.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg></div><h1>نجات بده</h1></div><div class="nav"><button id="customerTab" class="on" onclick="showTab('customer')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-shopping-cart"/></svg> بخش مشتری</button><button id="onlineShopsTab" onclick="showTab('onlineShops')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> آنلاین‌شاپ‌ها</button><button id="discountsTab" onclick="showTab('discounts')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg> تخفیفات</button><button id="socialTab" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی</button><button id="classifiedsTab" onclick="showTab('classifieds')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-megaphone"/></svg> دیوار و آگهی‌ها</button><button id="sellerTab" onclick="showTab('seller')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-store"/></svg> پنل فروشنده</button><button id="ordersTab" onclick="showTab('orders')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"/></svg> سفارش‌های من</button><button id="adminTab" onclick="showTab('admin')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-crown"/></svg> مدیریت</button><button id="subscriptionTab" onclick="showTab('subscription')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg> اشتراک فروشگاه</button><button id="assistantTab" onclick="showTab('assistant')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bot"/></svg> دستیار هوشمند</button><button id="accountTab" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود</button><button id="registerTab" onclick="showTab('sellerRegisterSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-handshake"/></svg> ثبت فروشگاه</button><button id="settingsTab" onclick="showTab('settings')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات</button></div></header>
+<div id="installBanner" role="region" aria-label="نصب برنامه">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+<span class="install-banner-text">برنامهٔ «نجات بده» را روی گوشی نصب کن</span>
+<button id="installFab" type="button" aria-haspopup="dialog" aria-controls="installSheet">نصب کن</button>
+</div>
 
 <div class="deck-bar" id="deckBar"><span class="deck-count" id="deckCount" role="status" aria-live="polite"></span><span class="deck-dots" id="deckDots"></span><span class="deck-nav"><button class="btn secondary" type="button" data-deck-prev aria-label="صفحه قبل">›</button><button class="btn secondary" type="button" data-deck-next aria-label="صفحه بعد">‹</button></span></div>
 <div class="wrap">
@@ -5640,9 +5645,11 @@ async function openDiscountProduct(id){
 </script>
 
 <style>
-#installFab{position:fixed;inset-inline-start:14px;bottom:74px;z-index:70;display:none;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid var(--n-border);background:var(--n-surface);color:var(--n-text);box-shadow:0 8px 24px #0003;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-#installFab.show{display:inline-flex}
-#installFab svg{width:18px;height:18px}
+#installBanner{display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 14px;background:var(--n-accent-soft);border-bottom:1px solid var(--n-border);color:var(--n-text);font-size:14px;font-weight:600}
+#installBanner svg{width:20px;height:20px;color:var(--n-accent)}
+#installBanner .install-banner-text{flex:1;min-width:170px;text-align:center;line-height:1.7}
+#installFab{padding:9px 22px;border:0;border-radius:999px;background:var(--n-accent);color:var(--n-surface);font:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px #176b3a40}
+#installFab:active{transform:scale(.97)}
 #installSheet{position:fixed;inset:0;z-index:120;display:none;background:#0007;padding:16px;align-items:flex-end;justify-content:center}
 #installSheet.show{display:flex}
 #installSheet .sheet{width:100%;max-width:440px;background:var(--n-surface);color:var(--n-text);border-radius:18px;padding:18px;box-shadow:0 -10px 40px #0004}
@@ -5650,10 +5657,6 @@ async function openDiscountProduct(id){
 #installSheet ol{margin:0;padding-inline-start:20px;line-height:2;font-size:14px}
 #installSheet button{margin-top:14px;width:100%;padding:12px;border-radius:12px;border:1px solid var(--n-border);background:var(--n-surface-2);color:var(--n-text);font:inherit;cursor:pointer}
 </style>
-<button id="installFab" type="button" aria-haspopup="dialog" aria-controls="installSheet">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-<span>نصب برنامه</span>
-</button>
 <div id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
 <div class="sheet"><h3 id="installSheetTitle">نصب «نجات بده» روی گوشی</h3><ol id="installSheetSteps"></ol><button type="button" id="installSheetClose">بستن</button></div>
 </div>
@@ -5661,10 +5664,11 @@ async function openDiscountProduct(id){
 // The browser prompt when it exists; a short guide when it does not, because iOS
 // Safari, Firefox and in-app browsers never fire beforeinstallprompt.
 (function () {
+  var banner = document.getElementById('installBanner');
   var fab = document.getElementById('installFab');
   var sheet = document.getElementById('installSheet');
   var steps = document.getElementById('installSheetSteps');
-  if (!fab || !sheet || !steps) return;
+  if (!banner || !fab || !sheet || !steps) return;
   var deferred = null;
   var ua = navigator.userAgent || '';
   var inApp = /Telegram|Instagram|FBAN|FBAV|Line\//i.test(ua);
@@ -5682,17 +5686,17 @@ async function openDiscountProduct(id){
     lines.forEach(function (line) { var item = document.createElement('li'); item.textContent = line; steps.appendChild(item); });
     sheet.classList.add('show');
   };
-  var reveal = function () { if (!isStandalone()) fab.classList.add('show'); };
+  var reveal = function () { if (!isStandalone()) banner.style.display = 'flex'; };
   window.addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); deferred = event; reveal(); });
   window.addEventListener('appinstalled', function () {
-    deferred = null; fab.classList.remove('show'); sheet.classList.remove('show');
+    deferred = null; banner.style.display = 'none'; sheet.classList.remove('show');
     if (typeof toast === 'function') toast('«نجات بده» نصب شد.');
   });
   fab.addEventListener('click', function () {
     if (deferred && typeof deferred.prompt === 'function') {
       deferred.prompt();
       deferred.userChoice.then(function (choice) {
-        if (choice && choice.outcome === 'accepted') fab.classList.remove('show');
+        if (choice && choice.outcome === 'accepted') banner.style.display = 'none';
         deferred = null;
       }).catch(function () { deferred = null; });
       return;

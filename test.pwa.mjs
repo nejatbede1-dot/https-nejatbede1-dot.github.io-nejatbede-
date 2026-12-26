@@ -95,7 +95,9 @@ check(head.includes('<link rel="icon" href="/icons/favicon.svg" type="image/svg+
 check(head.includes('<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">'), 'index.html must set a png favicon fallback');
 const installUi = html.slice(html.indexOf('id="installFab"'));
 check(installUi.length > 0, 'index.html must render an install button');
-check(installUi.includes('نصب برنامه'), 'the install button must be labelled نصب برنامه');
+check(html.includes('id="installBanner"'), 'the install entry must be a banner the page layout owns');
+check(/<\/header>\s*<div id="installBanner"/.test(html), 'the install banner must sit right under the header, not float over content');
+check(installUi.includes('>نصب کن<'), 'the install button must be labelled نصب کن');
 check(installUi.includes("'beforeinstallprompt'"), 'the install button must use the browser prompt when the browser offers one');
 check(installUi.includes("'appinstalled'"), 'an installed app must drop the install button');
 check(installUi.includes('افزودن به صفحهٔ خانه'), 'iOS users must be shown the add-to-home-screen step');
