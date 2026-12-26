@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v232</title>
-<script>window.NEJAT_RELEASE={version:'v232',swVersion:'v232.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v233</title>
+<script>window.NEJAT_RELEASE={version:'v233',swVersion:'v233.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1734,7 +1734,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v232</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v233</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4497,6 +4497,8 @@ async function payMyOrder(orderId){
  }catch(e){
   const message=String(e&&e.message||'');
   if(message.includes('already_paid')){toast('این سفارش قبلا پرداخت شده است.');renderOrders();return}
+  if(message.includes('gateway_amount_too_small')){toast('مبلغ سفارش برای درگاه بانک کم است؛ حداقل ۱٬۰۰۰ تومان باشد.');return}
+  if(message.includes('gateway_request_failed_')&&message.includes('gateway_order')){toast('شناسهٔ سفارش برای بانک معتبر نیست؛ با پشتیبانی تماس بگیر.');return}
   if(message.includes('gateway_request_failed_-9')){toast('اطلاعات ارسالی به زرین‌پال ناقص است؛ به پشتیبانی اطلاع بده.');return}
   if(message.includes('gateway_request_failed_-10')){toast('کد مرچنت زرین‌پال یا دامنهٔ ثبت‌شده معتبر نیست.');return}
   if(message.includes('gateway_request_failed_-11')){toast('پذیرندگی زرین‌پال فعال نیست؛ باید در پنل زرین‌پال تأیید شود.');return}

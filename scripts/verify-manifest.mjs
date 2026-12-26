@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const expected=process.env.RELEASE_VERSION?.trim()||'v232';
+const expected=process.env.RELEASE_VERSION?.trim()||'v233';
 const mf=path.join(root,'RELEASE-MANIFEST.json');
 function fail(m){console.error(`ERROR: ${m}`);process.exit(2)}
 if(!fs.existsSync(mf)) fail('RELEASE-MANIFEST.json is missing.');

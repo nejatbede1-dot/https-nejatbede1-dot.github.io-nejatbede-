@@ -286,4 +286,152 @@ globalThis.fetch = realFetch;
 check(html.includes('id="gatewayFooterNote"') && html.includes('id="checkoutNotice"') && html.includes('id="gatewaySuccessNote"'), 'the gateway notices must be addressable');
 check(html.includes('syncGatewayState') && html.includes("fetch('/api/payments/health'"), 'the page must ask the server which gateway is armed');
 check(html.includes('پرداخت از «درگاه آزمایشی» انجام می‌شود'), 'the shipped wording must stay conservative until a live gateway answers');
+// --- Bank Melli (Sadad): the cipher and the calls ------------------------
+const nodeCrypto = await import('node:crypto');
+const des3 = await import('./live-v211/core/des3.js');
+const melliKey = nodeCrypto.randomBytes(24);
+const melliKeyB64 = melliKey.toString('base64');
+
+for (const blocks of [1, 2, 5, 12]) {
+  const plain = nodeCrypto.randomBytes(8 * blocks);
+  const cipher = nodeCrypto.createCipheriv('des-ede3-ecb', melliKey, null);
+  cipher.setAutoPadding(false);
+  const expected = Buffer.concat([cipher.update(plain), cipher.final()]);
+  check(Buffer.compare(Buffer.from(des3.tripleDesEcb(new Uint8Array(plain), new Uint8Array(melliKey))), expected) === 0, `3DES must match node:crypto on ${blocks} blocks`);
+}
+for (const sample of ['1234567890;42;500000', 'A00000000000000000000000000000123', 'x']) {
+  const cipher = nodeCrypto.createCipheriv('des-ede3-ecb', melliKey, null);
+  const expected = Buffer.concat([cipher.update(sample, 'utf8'), cipher.final()]).toString('base64');
+  check(des3.tripleDesSign(melliKeyB64, sample) === expected, 'the SignData shape must match node:crypto PKCS7 + base64');
+}
+
+const melliEnv = {
+  PAYMENT_PROVIDER: 'melli',
+  MELLI_TERMINAL_ID: '24001234',
+  MELLI_MERCHANT_ID: '000000000111222',
+  MELLI_TERMINAL_KEY: melliKeyB64
+};
+const gatewayModule = await import('./live-v211/core/gateway.js');
+check(gatewayModule.paymentProvider(melliEnv) === 'melli', 'a full Bank Melli config must arm the provider');
+check(gatewayModule.paymentProvider({ PAYMENT_PROVIDER: 'melli', MELLI_TERMINAL_ID: '1' }) === null, 'a half Bank Melli config must stay unarmed');
+check(/^(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/\d{4} \d{1,2}:\d{2}:\d{2} (AM|PM)$/.test(gatewayModule.melliLocalDateTime()), 'the bank timestamp must be MM/DD/YYYY h:mm:ss AM|PM');
+
+const bankCalls = [];
+const withBank = async (responder, run) => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const call = { url: String(url), body: init?.body ? JSON.parse(init.body) : null };
+    bankCalls.push(call);
+    return responder(call);
+  };
+  try { return await run(); } finally { globalThis.fetch = original; }
+};
+
+const json = (payload, status = 200) => new Response(JSON.stringify(payload), { status });
+const bankCreated = await withBank(() => json({ ResCode: '0', Token: 'TOKEN-ABC-123' }), () => gatewayModule.createGatewayPayment(melliEnv, {
+  provider: 'melli', amount: 50000, orderId: 'order-uuid', bankOrderId: '123456789012', callbackUrl: 'https://nejatbede.ir/api/payments/callback'
+}));
+check(bankCreated.authority === 'TOKEN-ABC-123', 'the bank token must become our authority');
+check(bankCreated.redirectUrl === 'https://sadad.shaparak.ir/VPG/Purchase?Token=TOKEN-ABC-123', 'the customer must land on the bank purchase page');
+const bankRequest = bankCalls.at(-1);
+check(bankRequest.url === 'https://sadad.shaparak.ir/VPG/api/v0/Request/PaymentRequest', 'the request must go to the Sadad endpoint');
+check(bankRequest.body.TerminalId === '24001234' && bankRequest.body.MerchantId === '000000000111222', 'the request must carry the terminal and merchant ids');
+check(bankRequest.body.Amount === 500000, 'the bank must be billed in rial');
+check(bankRequest.body.OrderId === '123456789012', 'the bank must receive its numeric order id');
+check(bankRequest.body.ReturnUrl === 'https://nejatbede.ir/api/payments/callback', 'the bank must be told where to call back');
+check(bankRequest.body.SignData === des3.tripleDesSign(melliKeyB64, `24001234;123456789012;500000`), 'SignData must sign terminal;order;amount');
+check(/^(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/\d{4} \d{1,2}:\d{2}:\d{2} (AM|PM)$/.test(bankRequest.body.LocalDateTime), 'LocalDateTime must use the bank format');
+
+let refusal = '';
+await withBank(() => json({ ResCode: '105', Description: 'terminal disabled' }), async () => {
+  try {
+    await gatewayModule.createGatewayPayment(melliEnv, { provider: 'melli', amount: 50000, bankOrderId: '123456789012', callbackUrl: 'c', orderId: 'o' });
+  } catch (error) { refusal = String(error.message); }
+});
+check(refusal === 'gateway_request_failed_105', 'a refused request must keep the bank code');
+let tiny = '';
+await withBank(() => json({ ResCode: '0', Token: 'T' }), async () => {
+  try { await gatewayModule.createGatewayPayment(melliEnv, { provider: 'melli', amount: 500, bankOrderId: '123456789012', callbackUrl: 'c', orderId: 'o' }); }
+  catch (error) { tiny = String(error.message); }
+});
+check(tiny === 'gateway_amount_too_small', 'less than 1,000 toman must be refused before calling the bank');
+
+const verifiedBank = await withBank(() => json({ ResCode: '0', Amount: 500000, OrderId: 123456789012, RetrivalRefNo: '99887766', SystemTraceNo: '55667788' }), () =>
+  gatewayModule.verifyGatewayPayment(melliEnv, { provider: 'melli', authority: 'TOKEN-ABC-123', amount: 50000 }));
+check(verifiedBank.paid === true && verifiedBank.refId === '99887766', 'a zero ResCode must settle with the retrieval reference');
+const verifyCall = bankCalls.at(-1);
+check(verifyCall.url === 'https://sadad.shaparak.ir/VPG/api/v0/Advice/Verify', 'the verify must go to the Sadad endpoint');
+check(verifyCall.body.Token === 'TOKEN-ABC-123' && verifyCall.body.SignData === des3.tripleDesSign(melliKeyB64, 'TOKEN-ABC-123'), 'the verify must sign the token');
+const mismatch = await withBank(() => json({ ResCode: '0', Amount: 900000, RetrivalRefNo: '1' }), () =>
+  gatewayModule.verifyGatewayPayment(melliEnv, { provider: 'melli', authority: 'T', amount: 50000 }));
+check(mismatch.paid === false && mismatch.reason === 'verify_amount_mismatch', 'a smaller or larger bank amount must not settle');
+const notPaid = await withBank(() => json({ ResCode: '17', Description: 'user cancelled' }), () =>
+  gatewayModule.verifyGatewayPayment(melliEnv, { provider: 'melli', authority: 'T', amount: 50000 }));
+check(notPaid.paid === false && notPaid.reason === 'verify_code_17', 'a non-zero ResCode must never settle');
+
+// --- Bank Melli through the worker, callback included -------------------
+const bankEnv = { ...env, ...melliEnv };
+const melliHealth = await (await worker.fetch(new Request('https://nejatbede.ir/api/payments/health'), bankEnv)).json();
+check(melliHealth.provider === 'melli' && melliHealth.ready === true && melliHealth.sandbox === false && melliHealth.merchant_configured === true, 'the health probe must report the bank gateway');
+const bankOrder = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const bankOrderId = bankOrder.json?.order?.id;
+await request('POST', `/api/admin/orders/${bankOrderId}/status`, { body: { status: 'approved' }, token: adminToken });
+const bankStart = await withBank((call) => (call.url.includes('Request/PaymentRequest') ? json({ ResCode: '0', Token: 'PX-TOKEN-1' }) : json({ ResCode: '0', Amount: 500000, RetrivalRefNo: 'RRN-77' })), () =>
+  worker.fetch(new Request(`https://nejatbede.ir/api/orders/${bankOrderId}/pay`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${customerToken}` }, body: '{}'
+  }), bankEnv));
+const bankStartBody = await bankStart.json();
+check(bankStart.status === 201 && bankStartBody.redirect_url === 'https://sadad.shaparak.ir/VPG/Purchase?Token=PX-TOKEN-1', 'the worker must hand the customer to the bank page');
+const bankRow = db.prepare('SELECT provider, authority, gateway_order_id FROM payments WHERE order_id = ?').get(bankOrderId);
+check(bankRow.provider === 'melli' && bankRow.authority === 'PX-TOKEN-1', 'the payment row must keep the bank token');
+check(/^[0-9]{12}$/.test(String(bankRow.gateway_order_id)), 'the payment row must keep the numeric order id given to the bank');
+
+const bankCallback = await withBank(() => json({ ResCode: '0', Amount: 500000, RetrivalRefNo: 'RRN-77' }), () =>
+  worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ResCode: '0', Token: 'PX-TOKEN-1', OrderId: String(bankRow.gateway_order_id) }).toString()
+  }), bankEnv));
+check(bankCallback.status === 303, 'the bank callback must answer with a redirect for the browser');
+check(bankCallback.headers.get('location') === `https://nejatbede.ir/?payment=paid&order=${bankOrderId}`, 'a paid bank callback must land on the order');
+const bankPaid = db.prepare('SELECT status, ref_id, paid_at FROM payments WHERE order_id = ?').get(bankOrderId);
+check(bankPaid.status === 'paid' && bankPaid.ref_id === 'RRN-77' && bankPaid.paid_at, 'the bank callback must settle the payment');
+check(db.prepare('SELECT COUNT(*) AS n FROM payment_status_audit WHERE order_id = ?').get(bankOrderId).n === 1, 'the bank callback must write exactly one audit row');
+
+const bankReplay = await withBank(() => json({ ResCode: '0', Amount: 500000, RetrivalRefNo: 'RRN-77' }), () =>
+  worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'ResCode=0&Token=PX-TOKEN-1'
+  }), bankEnv));
+check(bankReplay.status === 303 && /payment=paid/.test(bankReplay.headers.get('location')), 'a replayed bank callback must stay paid');
+check(db.prepare('SELECT COUNT(*) AS n FROM payment_status_audit WHERE order_id = ?').get(bankOrderId).n === 1, 'a replayed bank callback must not duplicate the audit row');
+
+const paidThenCancelled = await worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: 'ResCode=17&Token=PX-TOKEN-1'
+}), bankEnv);
+check(/payment=paid/.test(paidThenCancelled.headers.get('location') || ''), 'a late cancel must not undo a settled payment');
+
+const cancelOrder = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const cancelOrderId = cancelOrder.json?.order?.id;
+await request('POST', `/api/admin/orders/${cancelOrderId}/status`, { body: { status: 'approved' }, token: adminToken });
+await withBank((call) => (call.url.includes('Request/PaymentRequest') ? json({ ResCode: '0', Token: 'PX-TOKEN-2' }) : json({ ResCode: '0', Amount: 500000 })), () =>
+  worker.fetch(new Request(`https://nejatbede.ir/api/orders/${cancelOrderId}/pay`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${customerToken}` }, body: '{}'
+  }), bankEnv));
+const bankRefusedCallback = await worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: 'ResCode=17&Token=PX-TOKEN-2'
+}), bankEnv);
+check(/payment=failed/.test(bankRefusedCallback.headers.get('location') || ''), 'a cancelled bank callback must land on failed');
+check(db.prepare('SELECT status, callback_status FROM payments WHERE order_id = ?').get(cancelOrderId).status === 'failed', 'a cancelled bank callback must mark the payment failed');
+const unknownToken = await worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'ResCode=0&Token=NOPE'
+}), bankEnv);
+check(/payment=invalid/.test(unknownToken.headers.get('location') || ''), 'a token we never issued must be refused');
+const hugeBody = await worker.fetch(new Request('https://nejatbede.ir/api/payments/callback', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'x='.padEnd(20000, 'a')
+}), bankEnv);
+check(hugeBody.status === 413, 'a huge callback body must be refused');
+
 console.log(`Payment gateway tests: PASS (${assertions} assertions)`);

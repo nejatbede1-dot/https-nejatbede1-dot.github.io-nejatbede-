@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v232';
-const SW_RELEASE = 'v232.0';
+const RELEASE_VERSION = 'v233';
+const SW_RELEASE = 'v233.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2843,18 +2843,22 @@ const cartView = async (env, userId) => {
         const existing = await env.DB.prepare('SELECT id, order_id, amount, status FROM payments WHERE order_id = ? LIMIT 1').bind(orderId).first();
         if (existing && existing.status === 'paid') return respond({ ok: false, error: 'already_paid' }, 409);
         if (existing && existing.status === 'refunded') return respond({ ok: false, error: 'payment_refunded' }, 409);
+        // The bank wants a numeric order id it can echo back on the callback.
+        const bankOrderId = provider === 'melli' ? String(100000000000 + (randomHex(8).slice(0, 12).match(/./g).reduce((acc, digit) => (acc * 7 + parseInt(digit, 16)) % 900000000000, 0))) : '';
         const gateway = await createGatewayPayment(env, {
           provider,
           amount: Number(order.total_amount),
           orderId: order.id,
+          bankOrderId,
           callbackUrl: new URL('/api/payments/callback', url.origin).toString(),
           description: `سفارش ${order.id}`
         });
         if (existing) {
-          await env.DB.prepare("UPDATE payments SET provider = ?, authority = ?, status = 'pending', callback_status = NULL WHERE id = ?").bind(provider, gateway.authority, existing.id).run();
+          await env.DB.prepare("UPDATE payments SET provider = ?, authority = ?, gateway_order_id = ?, status = 'pending', callback_status = NULL WHERE id = ?")
+            .bind(provider, gateway.authority, gateway.bankOrderId || null, existing.id).run();
         } else {
-          await env.DB.prepare("INSERT INTO payments (id, order_id, amount, status, provider, authority) VALUES (?, ?, ?, 'pending', ?, ?)")
-            .bind(randomHex(16), order.id, Number(order.total_amount), provider, gateway.authority).run();
+          await env.DB.prepare("INSERT INTO payments (id, order_id, amount, status, provider, authority, gateway_order_id) VALUES (?, ?, ?, 'pending', ?, ?, ?)")
+            .bind(randomHex(16), order.id, Number(order.total_amount), provider, gateway.authority, gateway.bankOrderId || null).run();
         }
         return respond({ ok: true, provider, sandbox: gatewayStatus(env).sandbox, redirect_url: gateway.redirectUrl, amount: Number(order.total_amount), order_id: order.id }, 201);
       } catch (error) {
@@ -2868,9 +2872,30 @@ const cartView = async (env, userId) => {
     // --- gateway: provider callback ---------------------------------------
     // The one place a payment becomes paid. The authority must exist in our own
     // table and the provider must confirm settlement server to server.
-    if (url.pathname === '/api/payments/callback' && request.method === 'GET') {
-      const authority = url.searchParams.get('Authority') || url.searchParams.get('authority') || url.searchParams.get('token') || '';
-      const providerStatus = String(url.searchParams.get('Status') || url.searchParams.get('status') || '').trim().toLowerCase();
+    if (url.pathname === '/api/payments/callback' && (request.method === 'GET' || request.method === 'POST')) {
+      // Bank Melli posts a form back to ReturnUrl; the other providers use the query string.
+      let fields = url.searchParams;
+      if (request.method === 'POST') {
+        const declared = Number(request.headers.get('content-length') || 0);
+        if (declared > 16 * 1024) return respond({ ok: false, error: 'payload_too_large' }, 413);
+        let raw = '';
+        try { raw = await request.text(); } catch { raw = ''; }
+        if (raw.length > 16 * 1024) return respond({ ok: false, error: 'payload_too_large' }, 413);
+        fields = new URLSearchParams(raw);
+      }
+      const readField = (names) => {
+        for (const name of names) {
+          const direct = fields.get(name);
+          if (direct) return direct;
+        }
+        for (const [key, value] of fields.entries()) {
+          if (value && names.some((name) => name.toLowerCase() === key.toLowerCase())) return value;
+        }
+        return '';
+      };
+      const authority = readField(['Authority', 'authority', 'token', 'Token']).trim();
+      const resCode = readField(['ResCode', 'rescode']).trim();
+      const providerStatus = String(readField(['Status', 'status']) || '').trim().toLowerCase();
       let paymentOrderId = '';
       // The site is a single page; /orders is not a route, so land on the root and
       // let the page open the order tab itself.
@@ -2890,8 +2915,10 @@ const cartView = async (env, userId) => {
       if (payment.status === 'paid') return land('paid');
       if (payment.status === 'refunded') return land('refunded');
       const provider = payment.provider || 'mock';
-      const cancelled = ['nok', 'cancel', 'cancelled', 'fail', 'failed', 'false'].includes(providerStatus);
-      let verified = { paid: false, reason: 'cancelled_by_user' };
+      // Sadad reports a non-zero ResCode when the customer never paid, so skip the verify call.
+      const bankRefused = String(provider || '') === 'melli' && resCode !== '' && resCode !== '0';
+      const cancelled = bankRefused || ['nok', 'cancel', 'cancelled', 'fail', 'failed', 'false'].includes(providerStatus);
+      let verified = { paid: false, reason: bankRefused ? `bank_rescode_${resCode}` : 'cancelled_by_user' };
       if (!cancelled) {
         try { verified = await verifyGatewayPayment(env, { provider, authority, amount: Number(payment.amount) }); }
         catch { verified = { paid: false, reason: 'verify_request_failed' }; }
