@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expected = process.env.RELEASE_VERSION?.trim() || 'v227';
+const expected = process.env.RELEASE_VERSION?.trim() || 'v228';
 const output = path.join(root, 'RELEASE-MANIFEST.json');
 const files = [
   'README.md','package.json','test.mjs','test.integration.mjs','test.payments.mjs','test.cart.mjs','test.coupons.mjs','test.classifieds.mjs','test.pwa.mjs','scripts/verify-environment.mjs','scripts/verify-secrets.mjs',
