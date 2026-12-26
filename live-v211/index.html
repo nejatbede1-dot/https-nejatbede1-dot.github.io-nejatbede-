@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v217</title>
-<script>window.NEJAT_RELEASE={version:'v217',swVersion:'v217.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v218</title>
+<script>window.NEJAT_RELEASE={version:'v218',swVersion:'v218.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1713,7 +1713,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v217</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v218</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4680,7 +4680,7 @@ async function loadSocialFeed(more){
  try{
   const d=await apiJson('/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset),posts=Array.isArray(d.posts)?d.posts:[];
   const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
-  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
+  const html=posts.map(p=>{const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" style="margin:10px 0"><div class="row"><b>'+esc(p.display_name||'کاربر نجات بده')+'</b><small>'+esc(p.created_at||'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+Number(p.like_count||0)+' پسند · 💬 '+Number(p.comment_count||0)+'</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':'')+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}).join('');
   if(more)box.insertAdjacentHTML('beforeend',html);
   else box.innerHTML=html||'<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';
   socialFeedOffset=offset+posts.length;
@@ -5840,10 +5840,11 @@ async function openDiscountProduct(id){
     ctx.fillStyle = theme.accent;
     ctx.fillText(theme.eyebrow, W / 2, 252);
 
-    var ease = Math.min(1, progress * 8);
+    // The title slides in but never fades: the first frame is the poster every feed
+    // shows while the clip loads, so it has to be readable on its own.
+    var settle = Math.min(1, progress * 8);
     ctx.save();
-    ctx.globalAlpha = ease;
-    ctx.translate(0, (1 - ease) * 40);
+    ctx.translate(0, (1 - settle) * 28);
     ctx.font = 'bold 74px Tahoma, Arial, sans-serif';
     ctx.fillStyle = '#ffffff';
     var lines = wrap(title(), W - 130, 4);
