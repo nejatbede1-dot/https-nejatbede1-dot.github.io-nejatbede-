@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v222</title>
-<script>window.NEJAT_RELEASE={version:'v222',swVersion:'v222.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v223</title>
+<script>window.NEJAT_RELEASE={version:'v223',swVersion:'v223.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1427,7 +1427,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
 <div class="card" id="videoMakerCard">
 <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-rocket"/></svg> ویدیوساز پست‌ها</h3>
-<p class="muted">یک ویدیوی عمودی ۷۲۰×۱۲۸۰ بساز و همان‌جا در فید منتشر کن. چهار قالب متنی و پنج صحنهٔ متحرک: لوگو و برند، آموزش سه‌مرحله‌ای، ایمنی و هشدار، هنری و رنگی، معرفی محصول. ویدیو در گوشی ذخیره می‌شود تا در تلگرام و اینستاگرام هم بگذاری. (صدا ندارد؛ موسیقی را بعد از دانلود در تلگرام یا کپ‌کات اضافه کن.)</p>
+<p class="muted">با گوشی خودت فیلم واقعی بگیر: حالت «دوربین» را بردار، دکمهٔ ساخت را بزن، سه ثانیه شمارش می‌شود و با صدای خودت ضبط می‌شود. یا صحنهٔ متحرک بساز و روی آن صدا بگذار. خروجی ۷۲۰×۱۲۸۰ است، در گوشی ذخیره می‌شود و همان‌جا در فید منتشر می‌شود.</p>
 <div class="row">
 <label>قالب <select id="videoTemplate">
 <option value="announce">اعلان رسمی</option>
@@ -1447,6 +1447,16 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <option value="15">۱۵ ثانیه</option>
 </select></label>
 </div>
+<div class="row"><label style="flex:1">حالت <select id="videoMode">
+<option value="scene">صحنهٔ متحرک</option>
+<option value="camera">دوربین — فیلم واقعی</option>
+</select></label>
+<label style="flex:1">صدا <select id="videoAudio">
+<option value="none">بی‌صدا</option>
+<option value="mic" selected>با میکروفن (صدای خودم)</option>
+<option value="file">فایل صوتی از گوشی</option>
+</select></label></div>
+<div class="row hidden" id="videoAudioFileRow"><label style="flex:1">فایل صوتی<input type="file" id="videoAudioFile" accept="audio/*"></label></div>
 <div class="row"><label style="flex:1">تیتر<input id="videoTitle" maxlength="60" placeholder="مثلاً: امروز ۲۰٪ تخفیف سبزیجات"></label></div>
 <div class="row"><label style="flex:1">زیرنویس<input id="videoSubtitle" maxlength="90" placeholder="مثلاً: فقط تا شب، در بازارچهٔ نجات بده"></label></div>
 <div class="row"><label style="flex:1">عکس پس‌زمینه (اختیاری)<input type="file" id="videoPhoto" accept="image/*"></label></div>
@@ -1718,7 +1728,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v222</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v223</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -6296,28 +6306,72 @@ async function openDiscountProduct(id){
     if (download) { download.classList.add('hidden'); download.removeAttribute('href'); }
   }
 
-  async function render() {
-    if (busy) return;
-    var seconds = Number(value('videoSeconds', '6'));
-    draw(0.02);
-    if (!window.MediaRecorder || typeof canvas.captureStream !== 'function') {
-      note('این مرورگر ضبط ویدیو را پشتیبانی نمی‌کند؛ با کروم یا سافاری تازه امتحان کن.');
-      return;
+  function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  // Audio for a clip: silence, the phone microphone, or a track the user picks.
+  async function audioSource() {
+    var mode = value('videoAudio', 'none');
+    if (mode === 'mic') {
+      try {
+        var mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+        return { tracks: mic.getAudioTracks(), stop: function () { mic.getTracks().forEach(function (track) { track.stop(); }); } };
+      } catch (error) {
+        note('میکروفن اجازه نداد؛ ویدیو بی‌صدا ساخته می‌شود.');
+        return { tracks: [], stop: function () {} };
+      }
     }
-    var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (type) {
+    if (mode === 'file' && audioUrl) {
+      try {
+        var AudioCtor = window.AudioContext || window.webkitAudioContext;
+        var audioCtx = new AudioCtor();
+        var player = new Audio(audioUrl);
+        player.loop = true;
+        var source = audioCtx.createMediaElementSource(player);
+        var destination = audioCtx.createMediaStreamDestination();
+        source.connect(destination);
+        await audioCtx.resume();
+        await player.play();
+        return {
+          tracks: destination.stream.getAudioTracks(),
+          stop: function () { try { player.pause(); audioCtx.close(); } catch (error) {} }
+        };
+      } catch (error) {
+        note('فایل صوتی پخش نشد؛ ویدیو بی‌صدا ساخته می‌شود.');
+        return { tracks: [], stop: function () {} };
+      }
+    }
+    return { tracks: [], stop: function () {} };
+  }
+
+  function pickMime(withAudio) {
+    var candidates = withAudio
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    return candidates.filter(function (type) {
       try { return MediaRecorder.isTypeSupported(type); } catch (error) { return false; }
     })[0] || '';
-    var stream, recorder, chunks = [];
-    try {
-      stream = canvas.captureStream(30);
-      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined);
-    } catch (error) {
-      note('شروع ضبط ویدیو ممکن نشد: ' + error.message);
-      return;
+  }
+
+  async function recordWith(seconds, frameFn, audio) {
+    if (!window.MediaRecorder || typeof canvas.captureStream !== 'function') {
+      note('این مرورگر ضبط ویدیو را پشتیبانی نمی‌کند؛ با کروم یا سافاری تازه امتحان کن.');
+      if (audio && audio.stop) audio.stop();
+      return null;
     }
-    busy = true;
-    clearOutput();
-    note('در حال ساخت ویدیو… (' + seconds + ' ثانیه)');
+    var stream = canvas.captureStream(30);
+    var withAudio = Boolean(audio && audio.tracks && audio.tracks.length);
+    if (withAudio) audio.tracks.forEach(function (track) { stream.addTrack(track); });
+    var mime = pickMime(withAudio);
+    var recorder, chunks = [];
+    try {
+      recorder = new MediaRecorder(stream, mime
+        ? { mimeType: mime, videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 }
+        : undefined);
+    } catch (error) {
+      if (audio && audio.stop) audio.stop();
+      note('شروع ضبط ویدیو ممکن نشد: ' + error.message);
+      return null;
+    }
     recorder.ondataavailable = function (event) { if (event.data && event.data.size) chunks.push(event.data); };
     var stopped = new Promise(function (resolve) { recorder.onstop = resolve; });
     recorder.start(200);
@@ -6325,7 +6379,7 @@ async function openDiscountProduct(id){
     await new Promise(function (resolve) {
       function frame(now) {
         var progress = Math.min(1, (now - started) / (seconds * 1000));
-        draw(progress);
+        frameFn(progress);
         if (progress < 1) requestAnimationFrame(frame); else resolve();
       }
       requestAnimationFrame(frame);
@@ -6333,16 +6387,137 @@ async function openDiscountProduct(id){
     recorder.stop();
     await stopped;
     stream.getTracks().forEach(function (track) { track.stop(); });
-    busy = false;
-    lastBlob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
+    if (audio && audio.stop) audio.stop();
+    return new Blob(chunks, { type: (mime.split(';')[0] || 'video/webm') });
+  }
+
+  function finishRecording(blob) {
+    lastBlob = blob;
     var url = URL.createObjectURL(lastBlob);
     var preview = el('videoPreview'), download = el('videoDownload'), post = el('videoPostBtn');
-    if (preview) { preview.src = url; preview.classList.remove('hidden'); repairSocialVideoDuration(preview); }
+    if (preview) {
+      preview.src = url;
+      preview.muted = false;
+      preview.controls = true;
+      preview.classList.remove('hidden');
+      repairSocialVideoDuration(preview);
+    }
     if (download) { download.href = url; download.download = 'nejat-bede-' + Date.now() + '.webm'; download.classList.remove('hidden'); }
     var account = typeof getCurrentAccount === 'function' ? getCurrentAccount() : null;
     var signedIn = Boolean(account && account.loggedIn);
     if (post) post.classList.toggle('hidden', !signedIn);
-    note('ویدیو آماده شد (' + Math.round(lastBlob.size / 1024) + ' کیلوبایت).' + (signedIn ? '' : ' برای انتشار در فید وارد حساب شو؛ فعلاً می‌توانی دانلودش کنی.'));
+    note('ویدیو آماده شد (' + Math.round(lastBlob.size / 1024) + ' کیلوبایت).' + (signedIn ? '' : ' برای انتشار در فید وارد حساب شو؛ فعلاً می‌توانی دانلود کنی.'));
+  }
+
+  function drawCountdown(value) {
+    ctx.fillStyle = '#04120c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.font = 'bold 40px Tahoma, Arial, sans-serif';
+    ctx.fillText('آماده باش…', W / 2, H / 2 - 130);
+    ctx.fillStyle = '#6ee7a2';
+    ctx.font = 'bold 220px Tahoma, Arial, sans-serif';
+    ctx.fillText(String(value), W / 2, H / 2 + 60);
+  }
+
+  // Lays the phone camera over the whole clip, cropped to 9:16, and keeps the
+  // brand chip, domain and progress bar so a real recording still looks like us.
+  function drawCameraLive(camera, progress) {
+    ctx.fillStyle = '#04120c';
+    ctx.fillRect(0, 0, W, H);
+    if (camera && camera.videoWidth) {
+      var cover = Math.max(W / camera.videoWidth, H / camera.videoHeight);
+      var w = camera.videoWidth * cover, h = camera.videoHeight * cover;
+      ctx.drawImage(camera, (W - w) / 2, (H - h) / 2, w, h);
+      var shade = ctx.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, 'rgba(6,18,12,.42)');
+      shade.addColorStop(0.4, 'rgba(6,18,12,0)');
+      shade.addColorStop(1, 'rgba(6,18,12,.66)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawChrome({ eyebrow: 'فیلم از خودت · با صدا', accent: '#6ee7a2' });
+    if (title() !== 'نجات بده') {
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 52px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      wrap(title(), W - 150, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 470 + index * 66); });
+    }
+    if (subtitle()) {
+      ctx.font = '32px Tahoma, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      wrap(subtitle(), W - 170, 2).forEach(function (line, index) { ctx.fillText(line, W / 2, H - 360 + index * 44); });
+    }
+    if (progress < 0.12) {
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(96, 235, 16, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.restore();
+    }
+    drawFooter({ accent: '#6ee7a2' }, Math.max(0.02, progress));
+  }
+
+  async function renderCamera() {
+    if (busy) return;
+    var seconds = Number(value('videoSeconds', '6'));
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      note('این مرورگر دوربین را نمی‌دهد؛ از کروم یا سافاری تازه استفاده کن.');
+      return;
+    }
+    var wantSound = value('videoAudio', 'mic') !== 'none';
+    busy = true;
+    clearOutput();
+    var stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1920 } },
+        audio: wantSound
+      });
+    } catch (error) {
+      busy = false;
+      note('اجازهٔ دوربین یا میکروفن داده نشد؛ در پیام مرورگر «اجازه» را بزن و دوباره امتحان کن.');
+      return;
+    }
+    var camera = document.createElement('video');
+    camera.srcObject = stream;
+    camera.muted = true;
+    camera.playsInline = true;
+    camera.setAttribute('playsinline', '');
+    try { await camera.play(); } catch (error) {}
+    note('سه ثانیه دیگر ضبط شروع می‌شود…');
+    for (var count = 3; count > 0; count -= 1) {
+      drawCountdown(count);
+      await wait(900);
+    }
+    note('در حال ضبط… (' + seconds + ' ثانیه)');
+    var blob = await recordWith(seconds, function (progress) { drawCameraLive(camera, progress); }, {
+      tracks: wantSound ? stream.getAudioTracks() : [],
+      stop: function () { stream.getTracks().forEach(function (track) { track.stop(); }); }
+    });
+    stream.getTracks().forEach(function (track) { track.stop(); });
+    busy = false;
+    if (blob) finishRecording(blob);
+  }
+
+  async function render() {
+    if (busy) return;
+    if (value('videoMode', 'scene') === 'camera') { await renderCamera(); return; }
+    var seconds = Number(value('videoSeconds', '6'));
+    draw(0.02);
+    busy = true;
+    clearOutput();
+    var audio = await audioSource();
+    note('در حال ساخت ویدیو… (' + seconds + ' ثانیه)' + (audio.tracks.length ? ' با صدا' : ''));
+    var blob = await recordWith(seconds, draw, audio);
+    busy = false;
+    if (blob) finishRecording(blob);
   }
 
   async function publish() {
@@ -6386,6 +6561,17 @@ async function openDiscountProduct(id){
   ['videoTitle', 'videoSubtitle', 'videoTemplate'].forEach(function (id) {
     var node = el(id);
     if (node) node.addEventListener('input', function () { if (!busy) draw(0.35); });
+  });
+  var audioUrl = null;
+  var audioPicker = el('videoAudioFile');
+  if (audioPicker) audioPicker.addEventListener('change', function () {
+    var file = audioPicker.files && audioPicker.files[0];
+    audioUrl = file ? URL.createObjectURL(file) : null;
+  });
+  var audioMode = el('videoAudio');
+  if (audioMode) audioMode.addEventListener('change', function () {
+    var row = el('videoAudioFileRow');
+    if (row) row.classList.toggle('hidden', audioMode.value !== 'file');
   });
   var picker = el('videoPhoto');
   if (picker) picker.addEventListener('change', function () {

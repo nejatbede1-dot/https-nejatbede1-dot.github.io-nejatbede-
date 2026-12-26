@@ -184,6 +184,21 @@ check(/ctx\.setLineDash\(\[1500, 1500\]\)/.test(html), 'the shield outline must 
 check(/globalCompositeOperation = 'lighter'/.test(html), 'the art scene must blend its colour blobs');
 check(/createRadialGradient/.test(html), 'the art scene must paint radial colour blobs');
 
+// --- real camera recording with sound --------------------------------------
+check(/<option value="camera">دوربین/.test(html), 'the maker must offer a camera mode');
+check(/<option value="mic" selected>/.test(html), 'recording with the microphone must be the default');
+check(/<option value="file">فایل صوتی/.test(html), 'a local audio file must be usable as the soundtrack');
+for (const fn of ['renderCamera', 'audioSource', 'recordWith', 'drawCameraLive', 'drawCountdown', 'finishRecording']) {
+  check(new RegExp(`function ${fn}\\(`).test(html), `the maker must define ${fn}`);
+}
+check(/getUserMedia\(\{\s*\n?\s*video: \{ facingMode: 'environment'/.test(html), 'camera capture must ask for the rear camera');
+check(/audio: wantSound/.test(html), 'camera capture must request audio alongside the picture');
+check(/canvas\.captureStream\(30\)[\s\S]{0,400}stream\.addTrack\(track\)/.test(html), 'microphone audio must be mixed into the canvas stream');
+check(/codecs=vp9,opus/.test(html), 'an audio clip needs a container that carries opus');
+check(/createMediaStreamDestination/.test(html), 'a picked audio file must be routed into the recording');
+check(/videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000/.test(html), 'video and audio bitrates must stay inside the upload budget');
+
 console.log(`Video maker tests: PASS (${assertions} assertions)`);
+
 
 
