@@ -1339,7 +1339,7 @@ function refreshRoleNavigation(){
  const admin=!!(a&&a.loggedIn&&a.role==='admin');
  const set=(id,show)=>{const el=document.getElementById(id);if(el)el.style.display=show?'inline-flex':'none';};
  set('sellerTab',seller); set('ordersTab',customer); set('adminTab',admin); set('subscriptionTab',seller);
- set('settingsTab',true); set('assistantTab',!(a&&a.loggedIn&&a.role==='guest'));
+ set('settingsTab',true); set('assistantTab',admin);
 }
 
 document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();renderOrderAccountStatus();refreshRoleNavigation();});
@@ -1772,7 +1772,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
   function guestBlockedMessage(tab) {
     if (tab === 'orders') return 'سفارش‌ها نیازمند ورود واقعی است؛ حالت مهمان فقط برای دیدن بازار است.';
     if (tab === 'seller' || tab === 'subscription' || tab === 'sellerRegisterSection') return 'پنل فروشنده و اشتراک برای حساب مهمان در دسترس نیست.';
-    if (tab === 'admin' || tab === 'sellerApplicationsAdmin') return 'این بخش فقط برای مدیر سایت است.';
+    if (tab === 'admin' || tab === 'sellerApplicationsAdmin' || tab === 'assistant') return 'این بخش فقط برای مدیر سایت است؛ با حساب مدیر وارد شوید.';
     return 'این بخش در حالت مهمان در دسترس نیست؛ ابتدا وارد حساب خود شوید.';
   }
   function pageFor(key) {
@@ -1869,14 +1869,25 @@ function canOpenTab(t,quiet=false){
  const a=getCurrentAccount();
  if(t==='seller' && (!a || !a.loggedIn || a.role!=='seller'))return deny('برای ورود به پنل فروشنده، ابتدا با حساب فروشنده وارد شوید.');
  if(t==='orders' && (!a || !a.loggedIn || a.role!=='customer'))return deny('برای مشاهده سفارش‌ها، ابتدا با حساب مشتری وارد شوید.');
- if((t==='admin'||t==='sellerApplicationsAdmin'||t==='assistant') && (!a || !a.loggedIn || a.role!=='admin'))return deny('این بخش فقط برای مدیر سایت است.');
+ if((t==='admin'||t==='sellerApplicationsAdmin'||t==='assistant') && (!a || !a.loggedIn || a.role!=='admin')){
+  const why = (!a || !a.loggedIn) ? 'وارد حساب نشده‌اید' : a.role === 'customer' ? 'حساب شما مشتری است' : a.role === 'seller' ? 'حساب شما فروشنده است' : 'نقش حساب شما مدیر نیست';
+  return deny('این بخش فقط برای مدیر سایت است؛ ' + why + '.');
+ }
  if(t==='subscription' && (!a || !a.loggedIn || a.role!=='seller'))return deny('بخش اشتراک فقط برای حساب فروشنده است.');
  return true;
 }
 const NEJAT_PAGE_IDS=['marketplace','onlineShops','discounts','customer','orders','subscription','sellerApplicationsAdmin','admin','accountsSection','sellerRegisterSection','social','classifieds','seller','assistant','settings'];
 function showTab(t,updateHistory=true){
  if(!NEJAT_PAGE_IDS.includes(t)){toast('این صفحه در دسترس نیست.');return false;}
- if(!canOpenTab(t))return false;
+ if(!canOpenTab(t,true)){
+  /* Until /api/auth/me answers the role is unknown, so a tap in that window would
+     be refused as "not an admin". Verify, then retry once. */
+  if(!authSessionVerifiedV1 && typeof window.refreshAuthSessionV1 === 'function'){
+   window.refreshAuthSessionV1().then(function(){ if(canOpenTab(t,false)) showTab(t,updateHistory); });
+   return true;
+  }
+  return canOpenTab(t,false);
+ }
  window.NEJAT_CURRENT_PAGE=t;
  const visible=t==='customer'?new Set(['marketplace','customer']):new Set([t]);
  NEJAT_PAGE_IDS.forEach(id=>{

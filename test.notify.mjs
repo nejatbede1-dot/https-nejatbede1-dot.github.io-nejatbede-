@@ -132,6 +132,9 @@ for (const broken of ['', 'abc', '12345']) {
   check(/onclick="openManagerAlertsFromAdminV1\(\)"/.test(markup), 'the admin panel needs the shortcut button');
   check(/function openManagerAlertsFromAdminV1\(\) \{\s*if \(!showTab\('assistant'\)\) return false;/.test(markup), 'the shortcut must switch to the assistant page');
   check(/adminAlertShortcutCountV1/.test(markup), 'the admin card must show the alert count');
+  check(markup.includes("set('assistantTab',admin)"), 'the assistant tab must be admin-only, matching the tab permission');
+  check(/if\(!authSessionVerifiedV1 && typeof window\.refreshAuthSessionV1 === 'function'\)\{/.test(markup), 'a tap before the session resolves must verify and retry, not get refused');
+  check(/حساب شما مشتری است/.test(markup), 'a refused admin tab must say which account is signed in');
 }
 
 // --- the owner's own phone cannot be claimed by someone else -----------------
