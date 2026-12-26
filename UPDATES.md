@@ -26,6 +26,12 @@
   رد می‌شود.
 - **تأیید سروری:** فقط `ResCode=0` در پاسخ Verify (و مبلغ برابر) پرداخت را
   «پرداخت‌شده» می‌کند؛ شمارهٔ پیگیری بانک در `ref_id` می‌نشیند.
+- **روشن‌کردن درگاه:**
+  `npx wrangler secret put PAYMENT_PROVIDER` (مقدار `melli`) و
+  `MELLI_TERMINAL_ID` و `MELLI_MERCHANT_ID` و `MELLI_TERMINAL_KEY`؛ بعد
+  `PRODUCTION_DEPLOY_CONFIRM=I_UNDERSTAND npm run deploy:production` و در
+  پایان `curl -s https://nejatbede.ir/api/payments/health` باید
+  `"provider":"melli","ready":true` بدهد.
 
 ## نسخهٔ v229 و v230: آماده‌سازی درگاه واقعی
 
@@ -33,6 +39,11 @@
 - درگاه آزمایشیِ خود زرین‌پال: با `ZARINPAL_SANDBOX=true` درخواست‌ها به
   `sandbox.zarinpal.com` می‌رود، پس می‌توان کل مسیر را با API واقعی تست کرد
   بدون آنکه پولی جابه‌جا شود.
+- **مهم:** `worker/wrangler.production.toml` در هر انتشار از نو ساخته می‌شود،
+  پس تنظیمات درگاه را در آن ننویس؛ با Wrangler secret ست کن:
+  `npx wrangler secret put PAYMENT_PROVIDER --config worker/wrangler.production.toml`
+  (و همین شکل برای `ZARINPAL_MERCHANT_ID`، `ZARINPAL_SANDBOX`،
+  `MELLI_TERMINAL_ID`، `MELLI_MERCHANT_ID`، `MELLI_TERMINAL_KEY`).
 - `GET /api/payments/health` می‌گوید کدام درگاه مسلح است: `provider`،
   `ready`، `sandbox`، `merchant_configured`. هیچ کلیدی برنمی‌گرداند.
 - خطاهای زرین‌پال با پیام فارسی به کاربر نشان داده می‌شود (کد -9، -10، -11 و
