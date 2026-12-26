@@ -1,0 +1,206 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import worker from './live-v211/index.js';
+import { hashToken } from './live-v211/core/crypto.js';
+
+const html = fs.readFileSync(new URL('./live-v211/index.html', import.meta.url), 'utf8');
+
+const db = new DatabaseSync(':memory:');
+for (const file of fs.readdirSync(new URL('./migrations/', import.meta.url))
+  .filter((name) => /^\d+_[A-Za-z0-9._-]+\.sql$/.test(name))
+  .sort((a, b) => Number(a.split('_')[0]) - Number(b.split('_')[0]) || a.localeCompare(b))) {
+  db.exec(fs.readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
+}
+
+let assertions = 0;
+const check = (condition, message) => {
+  assertions += 1;
+  if (!condition) throw Error(message);
+};
+
+function prepare(sql) {
+  const statement = {
+    sql,
+    params: [],
+    bind(...args) { statement.params = args; return statement; },
+    async first() { const row = db.prepare(sql).get(...statement.params); return row ? { ...row } : null; },
+    async all() { const rows = db.prepare(sql).all(...statement.params); return { results: rows.map((row) => ({ ...row })) }; },
+    async run() {
+      const result = db.prepare(sql).run(...statement.params);
+      return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+    }
+  };
+  return statement;
+}
+
+const env = {
+  CURSOR_SECRET: 'payments-test-secret-0123456789abcdef',
+  DB: {
+    prepare,
+    async batch(statements) {
+      db.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => {
+          const result = db.prepare(statement.sql).run(...statement.params);
+          return { success: true, meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
+        });
+        db.exec('COMMIT');
+        return results;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+  }
+};
+
+const request = async (method, path, { body, token } = {}) => {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await worker.fetch(new Request('https://example.com' + path, {
+    method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  }), env);
+  const text = await response.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  return { status: response.status, json, text, location: response.headers.get('Location') || '' };
+};
+
+const seedUser = async (id, phone, role = 'customer') => {
+  db.prepare('INSERT INTO users (id, phone, role, status) VALUES (?,?,?,?)').run(id, phone, role, 'active');
+  db.prepare('INSERT INTO profiles (id, user_id, display_name) VALUES (?,?,?)').run(`profile-${id}`, id, `نمایهٔ ${id}`);
+  const token = id.padEnd(64, '0').slice(0, 64).replace(/[^0-9a-f]/g, '0');
+  db.prepare("INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (?,?,?,datetime('now','+1 day'))")
+    .run(`session-${id}`, id, await hashToken(token));
+  return token;
+};
+
+const sellerToken = await seedUser('sellerpay', '09121000001', 'seller');
+const customerToken = await seedUser('customerpay', '09121000002');
+const otherToken = await seedUser('otherpay', '09121000003');
+const adminToken = await seedUser('adminpay', '09121000004', 'admin');
+
+db.prepare("INSERT INTO products (id, seller_user_id, name, sale_price, remaining, status) VALUES ('pay-p1','sellerpay','سیب',50000,10,'active')").run();
+
+const order = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+check(order.status === 201 && order.json?.order?.id, `a customer must be able to order (saw ${order.status})`);
+const orderId = order.json.order.id;
+check(Number(order.json.order.total_amount) === 50000, 'the order total must come from the product price');
+
+// --- who may start a payment ---------------------------------------------
+let r = await request('POST', `/api/orders/${orderId}/pay`);
+check(r.status === 401 && r.json?.error === 'unauthorized', 'starting a payment needs a session');
+r = await request('POST', `/api/orders/${orderId}/pay`, { body: {}, token: otherToken });
+check(r.status === 404 && r.json?.error === 'order_not_found', 'another customer must not pay my order');
+r = await request('POST', `/api/orders/${orderId}/pay`, { body: {}, token: customerToken });
+check(r.status === 409 && r.json?.error === 'payment_order_not_approved', 'a pending order must not be paid before approval');
+check(db.prepare('SELECT COUNT(*) AS n FROM payments WHERE order_id = ?').get(orderId).n === 0, 'a refused payment must not leave a row behind');
+
+// the seller side approves, and only then may money move
+r = await request('POST', `/api/admin/orders/${orderId}/status`, { body: { status: 'approved' }, token: adminToken });
+check(r.status === 200, `an admin must be able to approve the order (saw ${r.status} ${r.text.slice(0, 120)})`);
+check(db.prepare('SELECT status FROM orders WHERE id = ?').get(orderId).status === 'approved', 'the approval must reach the order');
+
+// --- sandbox gateway ------------------------------------------------------
+r = await request('POST', `/api/orders/${orderId}/pay`, { body: {}, token: customerToken });
+check(r.status === 201 && r.json?.ok === true, `starting a payment must succeed (saw ${r.status} ${r.text.slice(0, 120)})`);
+check(r.json.provider === 'mock' && r.json.sandbox === true, 'without a merchant id the sandbox provider must be used');
+check(r.json.amount === 50000, 'the gateway must be asked for the order amount');
+const authority = String(r.json.redirect_url || '').split('/pay/')[1] || '';
+check(authority.startsWith('mock_'), 'the sandbox must hand back an authority');
+
+const payRow = db.prepare('SELECT id, status, provider, authority FROM payments WHERE order_id = ?').get(orderId);
+check(payRow && payRow.status === 'pending' && payRow.provider === 'mock' && payRow.authority === authority, 'a pending payment row must be stored with its authority');
+
+const page = await request('GET', `/pay/${authority}`);
+check(page.status === 200 && /درگاه آزمایشی/.test(page.text), 'the sandbox page must say it is a test gateway');
+check(page.text.includes('۵۰٬۰۰۰'), 'the sandbox page must show the amount in Persian digits');
+check(page.text.includes(`/api/payments/callback?token=${authority}&status=ok`), 'the sandbox success button must call the callback');
+r = await request('GET', '/pay/mock_doesnotexist');
+check(r.status === 404, 'an unknown authority must not render a payment page');
+
+// --- the callback is the only way to paid --------------------------------
+r = await request('GET', '/api/payments/callback?token=mock_unknown&status=ok');
+check(r.status === 303 && /payment=invalid/.test(r.location), 'an unknown authority must land on invalid');
+
+r = await request('GET', `/api/payments/callback?token=${authority}&status=fail`);
+check(r.status === 303 && /payment=failed/.test(r.location), 'a cancelled payment must land on failed');
+let after = db.prepare('SELECT status, paid_at FROM payments WHERE order_id = ?').get(orderId);
+check(after.status === 'failed' && !after.paid_at, 'a cancelled payment must be failed and unpaid');
+
+// retry re-arms the same row and issues a fresh authority
+r = await request('POST', `/api/orders/${orderId}/pay`, { body: {}, token: customerToken });
+check(r.status === 201, 'a failed payment must be re-armable');
+const retryAuthority = String(r.json.redirect_url || '').split('/pay/')[1] || '';
+check(retryAuthority && retryAuthority !== authority, 'a retry must use a new authority');
+after = db.prepare('SELECT status, authority FROM payments WHERE order_id = ?').get(orderId);
+check(after.status === 'pending' && after.authority === retryAuthority, 'the retry must reset the row to pending with the new authority');
+
+r = await request('GET', `/api/payments/callback?token=${retryAuthority}&status=ok`);
+check(r.status === 303 && /payment=paid/.test(r.location), 'a confirmed payment must land on paid');
+const paid = db.prepare('SELECT status, ref_id, paid_at, callback_status FROM payments WHERE order_id = ?').get(orderId);
+check(paid.status === 'paid', 'the callback must mark the payment paid');
+check(/^MOCK-/.test(String(paid.ref_id)) && paid.paid_at && paid.callback_status === 'ok', 'a paid payment must store its reference, time and callback status');
+
+const auditRows = db.prepare("SELECT from_status, to_status FROM payment_status_audit WHERE order_id = ?").all(orderId);
+check(auditRows.length === 1 && auditRows[0].to_status === 'paid', 'exactly one paid audit entry must be written');
+
+// replaying the callback must not double-write
+const replay = await request('GET', `/api/payments/callback?token=${retryAuthority}&status=ok`);
+check(replay.status === 303 && /payment=paid/.test(replay.location), 'a replayed callback must still land on paid');
+check(db.prepare('SELECT COUNT(*) AS n FROM payment_status_audit WHERE order_id = ?').get(orderId).n === 1, 'a replayed callback must not duplicate the audit trail');
+
+r = await request('POST', `/api/orders/${orderId}/pay`, { body: {}, token: customerToken });
+check(r.status === 409 && r.json?.error === 'already_paid', 'a paid order must refuse another payment');
+
+const mine = await request('GET', '/api/orders?limit=5', { token: customerToken });
+const listed = (mine.json?.orders || []).find((row) => row.id === orderId);
+check(listed && listed.payment_status === 'paid', 'the order list must report the payment as paid');
+
+const status = await request('GET', `/api/payments/${retryAuthority}`, { token: customerToken });
+check(status.status === 200 && status.json?.payment?.status === 'paid', 'the owner must be able to read the payment status');
+check(status.json?.sandbox === true, 'the payment status must say it came from the sandbox');
+r = await request('GET', `/api/payments/${retryAuthority}`, { token: otherToken });
+check(r.status === 404, 'another user must not read my payment');
+
+// --- a missing merchant id must never look like a paid gateway -----------
+env.PAYMENT_PROVIDER = 'zarinpal';
+const second = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const secondId = second.json?.order?.id;
+await request('POST', `/api/admin/orders/${secondId}/status`, { body: { status: 'approved' }, token: adminToken });
+r = await request('POST', `/api/orders/${secondId}/pay`, { body: {}, token: customerToken });
+check(r.status === 409 && r.json?.error === 'payment_gateway_not_configured', 'zarinpal without a merchant id must refuse instead of pretending');
+const secondRow = db.prepare('SELECT COUNT(*) AS n FROM payments WHERE order_id = ?').get(secondId);
+check(secondRow.n === 0, 'a refused gateway must not leave a payment row behind');
+
+env.PAYMENT_PROVIDER = 'mock';
+r = await request('POST', `/api/orders/${secondId}/pay`, { body: {}, token: customerToken });
+check(r.status === 201, 'the sandbox must come back once the provider is mock again');
+const secondAuthority = String(r.json.redirect_url || '').split('/pay/')[1] || '';
+
+// an admin still may not mark a payment paid by hand
+r = await request('POST', `/api/admin/orders/${secondId}/payment-status`, { body: { status: 'paid' }, token: adminToken });
+check(r.status === 409 && r.json?.error === 'payment_gateway_not_configured', 'an admin click must never fake a settled payment');
+const untouched = db.prepare('SELECT status FROM payments WHERE order_id = ?').get(secondId);
+check(untouched.status === 'pending', 'the refused admin action must leave the payment pending');
+
+// a cancelled order is no longer payable
+const third = await request('POST', '/api/orders', { body: { items: [{ product_id: 'pay-p1', quantity: 1 }] }, token: customerToken });
+const thirdId = third.json?.order?.id;
+r = await request('POST', `/api/orders/${thirdId}/cancel`, { body: {}, token: customerToken });
+check(r.status === 200, `a customer must be able to cancel their own pending order (saw ${r.status} ${r.text.slice(0, 100)})`);
+r = await request('POST', `/api/orders/${thirdId}/pay`, { body: {}, token: customerToken });
+check(r.status === 409 && r.json?.error === 'order_not_payable', 'a cancelled order must not start a payment');
+r = await request('GET', `/api/payments/callback?token=${secondAuthority}&status=ok`);
+check(/payment=paid/.test(r.location), 'an already-issued authority must still settle through the callback');
+
+// --- the page must reach the gateway -------------------------------------
+check(html.includes('async function payMyOrder('), 'the page must offer a pay action');
+check(html.includes("apiJson('/api/orders/'+encodeURIComponent(orderId)+'/pay'"), 'the pay action must call the pay endpoint');
+check(html.includes('function paymentStatusView(') && html.includes('✅ پرداخت شده'), 'orders must show the payment status');
+check(html.includes('💳 پرداخت سفارش'), 'the order row must label the pay button');
+check(html.includes('function handlePaymentReturn('), 'the page must read the gateway result from the url');
+check(html.includes("target.searchParams.set('payment'") === false, 'the redirect must be built on the server, not the page');
+
+console.log(`Payment gateway tests: PASS (${assertions} assertions)`);

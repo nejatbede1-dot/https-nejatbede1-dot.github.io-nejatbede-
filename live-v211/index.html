@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v225</title>
-<script>window.NEJAT_RELEASE={version:'v225',swVersion:'v225.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v226</title>
+<script>window.NEJAT_RELEASE={version:'v226',swVersion:'v226.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1733,7 +1733,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v225</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v226</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -2220,7 +2220,7 @@ document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderS
   <div style="max-width:520px;margin:7vh auto;background:#fff;border-radius:22px;padding:22px;box-shadow:0 15px 50px #0005">
     <div class="row"><h2 style="margin:0"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg> ثبت درخواست سفارش</h2><button class="btn secondary" onclick="closePayment()">بستن</button></div>
     <div id="paymentSummary" class="card" style="margin-top:15px;background:#f7faf8"></div>
-    <div class="notice">این مرحله فقط درخواست سفارش را ثبت می‌کند. هنوز درگاه بانکی متصل نیست؛ هیچ مبلغی دریافت نمی‌شود و این درخواست به معنی پرداخت یا تأیید نهایی سفارش نیست.</div>
+    <div class="notice">این مرحله فقط درخواست سفارش را ثبت می‌کند. پس از تأیید سفارش توسط فروشنده، دکمهٔ پرداخت فعال می‌شود. تا اتصال درگاه بانکی رسمی، پرداخت از «درگاه آزمایشی» انجام می‌شود و هیچ مبلغی از حساب شما کم نمی‌شود.</div>
     <button class="btn primary" style="width:100%;margin-top:10px" onclick="completePayment()">ثبت درخواست سفارش</button>
   </div>
 </div>
@@ -2229,7 +2229,11 @@ document.addEventListener('DOMContentLoaded',function(){renderCustomer();renderS
     <div style="font-size:45px"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-circle-check"/></svg></div><h2>درخواست سفارش ثبت شد</h2>
     <p class="muted">این درخواست هنوز پرداخت نشده و تأیید نهایی نیست. کد تحویل فقط پس از تأیید پرداخت نمایش داده می‌شود.</p>
     <div style="font-size:30px;font-weight:bold;letter-spacing:5px;margin:20px 0" id="deliveryCode"></div>
-    <button class="btn primary" onclick="closeSuccess()">متوجه شدم</button>
+    <div class="row" style="justify-content:center">
+      <button class="btn primary" type="button" onclick="payMyOrder(window.__lastOrderId)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-credit-card"/></svg> پرداخت این سفارش</button>
+      <button class="btn secondary" onclick="closeSuccess()">بعداً</button>
+    </div>
+    <p class="muted" style="margin-top:8px">پرداخت پس از تأیید سفارش فعال می‌شود. تا اتصال درگاه رسمی، پرداخت از «درگاه آزمایشی» انجام می‌شود و پول واقعی جابه‌جا نمی‌شود.</p>
   </div>
 </div>
 <script>
@@ -4458,6 +4462,45 @@ async function renderOrders(){
   }catch(e){box.innerHTML='<div class="error-box">❌ '+esc(e.message)+'</div>';}
 }
 /* Legacy local-only order creation removed; the idempotent server-backed checkout is defined in the current storefront module below. */
+function paymentStatusView(status){
+ const map={'unpaid':'💳 پرداخت نشده','pending':'💳 در انتظار پرداخت','paid':'✅ پرداخت شده','failed':'⚠️ پرداخت ناموفق','refunded':'↩️ برگشت خورده'};
+ return map[String(status||'unpaid')]||String(status||'');
+}
+async function payMyOrder(orderId){
+ if(!orderId){toast('سفارش مشخص نیست؛ از فهرست سفارش‌ها دوباره بزن.');return}
+ if(!currentCustomerPhone()){toast('برای پرداخت ابتدا با حساب مشتری وارد شو.');showTab('accountsSection');return}
+ try{
+  const d=await apiJson('/api/orders/'+encodeURIComponent(orderId)+'/pay',{method:'POST',body:'{}'});
+  if(!d||!d.redirect_url){toast('درگاه نشانی پرداخت نداد.');return}
+  toast(d.sandbox?'به درگاه آزمایشی می‌روید؛ پول واقعی جابه‌جا نمی‌شود.':'در حال رفتن به درگاه بانک…');
+  location.href=d.redirect_url;
+ }catch(e){
+  const message=String(e&&e.message||'');
+  if(message.includes('already_paid')){toast('این سفارش قبلا پرداخت شده است.');renderOrders();return}
+  if(message.includes('payment_order_not_approved')){toast('این سفارش هنوز تأیید نشده است؛ پس از تأیید فروشنده دکمهٔ پرداخت فعال می‌شود.');return}
+  if(message.includes('payment_gateway_not_configured')){toast('درگاه پرداخت تنظیم نشده است؛ با پشتیبانی تماس بگیر.');return}
+  toast('شروع پرداخت انجام نشد: '+message);
+ }
+}
+function handlePaymentReturn(){
+ const params=new URLSearchParams(location.search),state=params.get('payment');
+ if(!state)return;
+ const orderRef=params.get('order')||'';
+ const messages={
+  paid:'پرداخت با موفقیت ثبت شد. کد تحویل پس از تأیید سفارش نمایش داده می‌شود.',
+  failed:'پرداخت انجام نشد یا لغو شد. می‌توانی از فهرست سفارش‌ها دوباره تلاش کنی.',
+  refunded:'این پرداخت برگشت خورده است.',
+  invalid:'لینک پرداخت معتبر نبود.',
+  error:'بررسی پرداخت با خطا روبه‌رو شد؛ چند دقیقهٔ دیگر دوباره نگاه کن.'
+ };
+ toast(messages[state]||'وضعیت پرداخت نامشخص است.');
+ try{showTab('orders')}catch(e){}
+ if(typeof renderOrders==='function')renderOrders();
+ if(orderRef&&state==='paid'&&typeof refreshNotificationsV1==='function')refreshNotificationsV1();
+ params.delete('payment');params.delete('order');
+ const clean=location.pathname+(params.toString()?'?'+params.toString():'');
+ history.replaceState(null,'',clean);
+}
 async function cancelMyOrder(id){
   try{const r=await fetch('/api/orders/'+encodeURIComponent(id)+'/cancel',{method:'POST',credentials:'same-origin'});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw new Error(d.error||'لغو سفارش ناموفق بود.');toast('سفارش لغو شد.');await renderOrders();}catch(e){toast('❌ '+e.message);}
 }
@@ -4611,6 +4654,7 @@ async function completePayment(){
     delete window.__nejatBedeCheckoutKeys[checkoutFingerprint];
     if(Object.keys(pendingKeys).length)localStorage.setItem(storageKey,JSON.stringify(pendingKeys));else localStorage.removeItem(storageKey);
     await loadServerCatalog(true); closePayment();
+    window.__lastOrderId=d.order?.id||'';
     document.getElementById('deliveryCode').textContent=d.order?.delivery_code?'کد تحویل: '+String(d.order.delivery_code):'شناسه پیگیری: '+String(d.order?.id||'').slice(-8);
     document.getElementById('orderSuccess').classList.remove('hidden');
     renderOrders();
@@ -4626,10 +4670,10 @@ async function renderOrders(){
   try{
     const d=await apiJson('/api/orders');const orders=d.orders||[];
     if(!orders.length){box.innerHTML='<div class="empty">هنوز سفارشی برای این حساب ثبت نشده است.</div>';return}
-    box.innerHTML=orders.map(o=>`<div class="product" style="margin-bottom:12px"><div class="row"><b>سفارش #${esc(String(o.id).slice(-6))}</b><span class="pill">${orderStatusView(o.status)}</span></div><div style="margin:8px 0">💰 ${money(o.total_amount)} تومان · ${esc(o.created_at||'')}</div><div>${(o.items||[]).map(i=>`<div>🍱 ${esc(i.name)} — ${esc(i.shop_name||'فروشگاه')} · دریافت ${esc(i.pickup_from||'—')} تا ${esc(i.pickup_to||'—')} · تعداد ${esc(String(i.quantity))} · ${i.delivered?'✅ تحویل شد':'⏳ در انتظار تحویل'}</div>`).join('')}</div><div style="margin-top:10px;background:#edf7f0;border-radius:12px;padding:10px;text-align:center">${o.delivery_code?'کد تحویل اختصاصی: <b style="font-size:22px;letter-spacing:3px">'+esc(o.delivery_code)+'</b><div class="muted">این کد را فقط هنگام تحویل به فروشنده نشان دهید.</div>':'کد تحویل پس از تأیید پرداخت نمایش داده می‌شود.'}</div>${o.status==='pending'?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn danger" style="flex:1" onclick="cancelMyOrder('${esc(o.id)}')">لغو سفارش</button></div>`:''}</div>`).join('');
+    box.innerHTML=orders.map(o=>`<div class="product" style="margin-bottom:12px"><div class="row"><b>سفارش #${esc(String(o.id).slice(-6))}</b><span class="pill">${orderStatusView(o.status)}</span><span class="pill">${paymentStatusView(o.payment_status)}</span></div><div style="margin:8px 0">💰 ${money(o.total_amount)} تومان · ${esc(o.created_at||'')}</div><div>${(o.items||[]).map(i=>`<div>🍱 ${esc(i.name)} — ${esc(i.shop_name||'فروشگاه')} · دریافت ${esc(i.pickup_from||'—')} تا ${esc(i.pickup_to||'—')} · تعداد ${esc(String(i.quantity))} · ${i.delivered?'✅ تحویل شد':'⏳ در انتظار تحویل'}</div>`).join('')}</div><div style="margin-top:10px;background:#edf7f0;border-radius:12px;padding:10px;text-align:center">${o.delivery_code?'کد تحویل اختصاصی: <b style="font-size:22px;letter-spacing:3px">'+esc(o.delivery_code)+'</b><div class="muted">این کد را فقط هنگام تحویل به فروشنده نشان دهید.</div>':'کد تحویل پس از تأیید پرداخت نمایش داده می‌شود.'}</div>${(o.payment_status!=='paid'&&o.payment_status!=='refunded'&&o.status==='approved')?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" style="flex:1" onclick="payMyOrder('${esc(o.id)}')">💳 پرداخت سفارش</button></div>`:''}${(o.payment_status!=='paid'&&o.status==='pending')?`<div class="muted" style="margin-top:8px">⏳ پرداخت پس از تأیید سفارش توسط فروشنده فعال می‌شود.</div>`:''}${o.status==='pending'?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn danger" style="flex:1" onclick="cancelMyOrder('${esc(o.id)}')">لغو سفارش</button></div>`:''}</div>`).join('');
   }catch(e){box.innerHTML='<div class="notice">⚠️ دریافت سفارش‌ها از سرور انجام نشد.</div>'}
 }
-window.addEventListener('load',()=>{loadServerCatalog(true)});
+window.addEventListener('load',()=>{loadServerCatalog(true);setTimeout(handlePaymentReturn,600)});
 </script>
 
 <script>

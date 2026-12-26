@@ -1,0 +1,65 @@
+// Payment gateway adapters. Two providers:
+//   mock     - a sandbox page hosted by this worker; no money moves, used until a
+//              merchant account is connected. Enabled by default.
+//   zarinpal - the real thing. Turns on only when PAYMENT_PROVIDER=zarinpal and a
+//              merchant id is present, so a missing key can never look like success.
+const ZARINPAL_REQUEST = 'https://payment.zarinpal.com/pg/v4/payment/request.json';
+const ZARINPAL_VERIFY = 'https://payment.zarinpal.com/pg/v4/payment/verify.json';
+const ZARINPAL_START = 'https://payment.zarinpal.com/pg/StartPay/';
+
+export function paymentProvider(env) {
+  const wanted = String(env?.PAYMENT_PROVIDER || '').trim().toLowerCase();
+  if (wanted === 'zarinpal') return env?.ZARINPAL_MERCHANT_ID ? 'zarinpal' : null;
+  return 'mock';
+}
+
+export function randomAuthority(prefix = 'mock') {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${prefix}_${hex}`;
+}
+
+export async function createGatewayPayment(env, { provider, amount, orderId, callbackUrl, description }) {
+  if (provider === 'mock') {
+    const authority = randomAuthority('mock');
+    return { authority, redirectUrl: `/pay/${authority}` };
+  }
+  if (provider === 'zarinpal') {
+    const response = await fetch(ZARINPAL_REQUEST, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        merchant_id: env.ZARINPAL_MERCHANT_ID,
+        amount: amount,
+        callback_url: callbackUrl,
+        description: description || `سفارش ${orderId}`,
+        metadata: { order_id: orderId }
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    const authority = data?.data?.authority;
+    if (!authority) throw new Error(`gateway_request_failed_${data?.errors?.code ?? 'unknown'}`);
+    return { authority, redirectUrl: `${ZARINPAL_START}${authority}` };
+  }
+  throw new Error('gateway_not_configured');
+}
+
+export async function verifyGatewayPayment(env, { provider, authority, amount }) {
+  if (provider === 'mock') {
+    if (!String(authority || '').startsWith('mock_')) return { paid: false, reason: 'invalid_authority' };
+    return { paid: true, refId: `MOCK-${authority.slice(-8).toUpperCase()}`, raw: { sandbox: true } };
+  }
+  if (provider === 'zarinpal') {
+    const response = await fetch(ZARINPAL_VERIFY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT_ID, amount, authority })
+    });
+    const data = await response.json().catch(() => ({}));
+    const code = data?.data?.code;
+    // 100 = verified now, 101 = already verified by an earlier callback.
+    if (code === 100 || code === 101) return { paid: true, refId: String(data?.data?.ref_id || ''), raw: data?.data || {} };
+    return { paid: false, reason: `verify_code_${code ?? 'unknown'}`, raw: data };
+  }
+  return { paid: false, reason: 'gateway_not_configured' };
+}

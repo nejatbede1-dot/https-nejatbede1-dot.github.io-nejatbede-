@@ -1,6 +1,7 @@
 import { allowedOrigins, apiHeaders, jsonResponse, corsHeaders, corsPreflight } from './core/http.js';
 import { bytesToHex, randomHex, sha256Hex, hashToken, base64urlEncode, base64urlDecode, hmacSha256, hmacSha256Hex } from './core/crypto.js';
 import { hashPassword, needsRehash, parsePasswordHash, verifyPassword } from './core/password.js';
+import { paymentProvider, createGatewayPayment, verifyGatewayPayment } from './core/gateway.js';
 import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGuardian } from '../shared/monitoring.js';
 
 // Release identity. Every layer that can be cached or pinned (edge, worker,
@@ -8,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v225';
-const SW_RELEASE = 'v225.0';
+const RELEASE_VERSION = 'v226';
+const SW_RELEASE = 'v226.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2041,8 +2042,8 @@ const attachOrderItems = async (orders) => {
     itemsByOrder.get(order_id)?.push(view);
   }
   return Promise.all(orders.map(async (order) => {
-    const { delivery_code_hash, payment_status, ...view } = order;
-    return { ...view, delivery_code: order.status === 'approved' && order.payment_status === 'paid' && delivery_code_hash ? await makeDeliveryCode(env, order.id) : null, items: itemsByOrder.get(order.id) || [] };
+    const { delivery_code_hash, ...view } = order;
+    return { ...view, payment_status: order.payment_status || 'unpaid', delivery_code: order.status === 'approved' && order.payment_status === 'paid' && delivery_code_hash ? await makeDeliveryCode(env, order.id) : null, items: itemsByOrder.get(order.id) || [] };
   }));
 };
 
@@ -2801,6 +2802,152 @@ const cartView = async (env, userId) => {
         ).bind(orderId, user.id).first();
         if (!payment) return respond({ ok: false, error: 'payment_not_found' }, 404);
         return respond({ ok: true, payment });
+      } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    // --- gateway: start a payment -----------------------------------------
+    // Creates (or re-arms) the single payment row of an order and hands back the
+    // provider URL. Nothing here can mark a payment paid; only the callback can.
+    if (url.pathname.startsWith('/api/orders/') && request.method === 'POST' && url.pathname.endsWith('/pay')) {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      const limited = rateLimit(request, 'orderWrite', RATE_LIMITS.orderWrite, requestId);
+      if (limited) return limited;
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      const orderId = url.pathname.slice('/api/orders/'.length, -'/pay'.length);
+      if (!orderId || orderId.includes('/')) return respond({ ok: false, error: 'invalid_order_id' }, 400);
+      const provider = paymentProvider(env);
+      if (!provider) return respond({ ok: false, error: 'payment_gateway_not_configured' }, 409);
+      try {
+        const order = await env.DB.prepare('SELECT id, total_amount, status FROM orders WHERE id = ? AND customer_user_id = ? LIMIT 1').bind(orderId, user.id).first();
+        if (!order) return respond({ ok: false, error: 'order_not_found' }, 404);
+        if (['cancelled', 'rejected', 'delivered'].includes(String(order.status))) return respond({ ok: false, error: 'order_not_payable', status: order.status }, 409);
+        // The schema only lets an approved order settle, so pay must wait for that approval.
+        if (String(order.status) !== 'approved') return respond({ ok: false, error: 'payment_order_not_approved', status: order.status }, 409);
+        if (!(Number(order.total_amount) > 0)) return respond({ ok: false, error: 'order_amount_invalid' }, 409);
+        const existing = await env.DB.prepare('SELECT id, order_id, amount, status FROM payments WHERE order_id = ? LIMIT 1').bind(orderId).first();
+        if (existing && existing.status === 'paid') return respond({ ok: false, error: 'already_paid' }, 409);
+        if (existing && existing.status === 'refunded') return respond({ ok: false, error: 'payment_refunded' }, 409);
+        const gateway = await createGatewayPayment(env, {
+          provider,
+          amount: Number(order.total_amount),
+          orderId: order.id,
+          callbackUrl: new URL('/api/payments/callback', url.origin).toString(),
+          description: `سفارش ${order.id}`
+        });
+        if (existing) {
+          await env.DB.prepare("UPDATE payments SET provider = ?, authority = ?, status = 'pending', callback_status = NULL WHERE id = ?").bind(provider, gateway.authority, existing.id).run();
+        } else {
+          await env.DB.prepare("INSERT INTO payments (id, order_id, amount, status, provider, authority) VALUES (?, ?, ?, 'pending', ?, ?)")
+            .bind(randomHex(16), order.id, Number(order.total_amount), provider, gateway.authority).run();
+        }
+        return respond({ ok: true, provider, sandbox: provider === 'mock', redirect_url: gateway.redirectUrl, amount: Number(order.total_amount), order_id: order.id }, 201);
+      } catch (error) {
+        const message = String(error?.message || '');
+        if (message.startsWith('gateway')) return respond({ ok: false, error: message }, 502);
+        if (message.includes('UNIQUE constraint failed')) return respond({ ok: false, error: 'payment_conflict' }, 409);
+        return respond({ ok: false, error: 'database_query_failed' }, 503);
+      }
+    }
+
+    // --- gateway: provider callback ---------------------------------------
+    // The one place a payment becomes paid. The authority must exist in our own
+    // table and the provider must confirm settlement server to server.
+    if (url.pathname === '/api/payments/callback' && request.method === 'GET') {
+      const authority = url.searchParams.get('Authority') || url.searchParams.get('authority') || url.searchParams.get('token') || '';
+      const providerStatus = String(url.searchParams.get('Status') || url.searchParams.get('status') || '').trim().toLowerCase();
+      let paymentOrderId = '';
+      const land = (state) => {
+        const target = new URL('/orders', url.origin);
+        target.searchParams.set('payment', state);
+        if (paymentOrderId) target.searchParams.set('order', paymentOrderId);
+        return Response.redirect(target.toString(), 303);
+      };
+      if (!authority) return land('invalid');
+      let payment = null;
+      try {
+        payment = await env.DB.prepare('SELECT id, order_id, amount, status, provider FROM payments WHERE authority = ? LIMIT 1').bind(authority).first();
+      } catch { return land('error'); }
+      if (!payment) return land('invalid');
+      paymentOrderId = payment.order_id;
+      if (payment.status === 'paid') return land('paid');
+      if (payment.status === 'refunded') return land('refunded');
+      const provider = payment.provider || 'mock';
+      const cancelled = ['nok', 'cancel', 'cancelled', 'fail', 'failed', 'false'].includes(providerStatus);
+      let verified = { paid: false, reason: 'cancelled_by_user' };
+      if (!cancelled) {
+        try { verified = await verifyGatewayPayment(env, { provider, authority, amount: Number(payment.amount) }); }
+        catch { verified = { paid: false, reason: 'verify_request_failed' }; }
+      }
+      try {
+        if (verified.paid) {
+          const batch = await env.DB.batch([
+            env.DB.prepare("UPDATE payments SET status = 'paid', ref_id = ?, paid_at = CURRENT_TIMESTAMP, callback_status = 'ok' WHERE id = ? AND status <> 'paid'")
+              .bind(String(verified.refId || ''), payment.id),
+            env.DB.prepare("INSERT INTO payment_status_audit (payment_id, order_id, actor_user_id, from_status, to_status) SELECT ?, ?, o.customer_user_id, ?, 'paid' FROM orders o WHERE o.id = ?")
+              .bind(payment.id, payment.order_id, payment.status, payment.order_id)
+          ]);
+          const changed = Number(batch?.[0]?.meta?.changes || 0);
+          return land(changed === 1 ? 'paid' : 'paid');
+        }
+        await env.DB.prepare("UPDATE payments SET status = 'failed', callback_status = ? WHERE id = ? AND status = 'pending'")
+          .bind(String(verified.reason || 'verify_failed').slice(0, 80), payment.id).run();
+        return land('failed');
+      } catch { return land('error'); }
+    }
+
+    // --- sandbox bank page -------------------------------------------------
+    // Served only while the mock provider is active, so a real deployment can
+    // never be talked into marking a payment paid from a web page.
+    if (url.pathname.startsWith('/pay/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const token = decodeURIComponent(url.pathname.slice('/pay/'.length));
+      const mockOn = paymentProvider(env) === 'mock';
+      const page = (title, bodyHtml, status = 200) => new Response(
+        `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>` +
+        '<style>body{font-family:Tahoma,Arial,sans-serif;background:#0b3b26;color:#fff;margin:0;padding:24px;display:flex;min-height:100vh;align-items:center;justify-content:center}' +
+        '.card{background:#fff;color:#12231a;border-radius:22px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)}' +
+        'h1{font-size:19px;margin:0 0 6px}.muted{color:#5b6b62;font-size:13px;line-height:1.9}' +
+        '.amount{font-size:30px;font-weight:700;margin:14px 0;text-align:center}' +
+        'a.btn{display:block;text-align:center;padding:14px;border-radius:14px;text-decoration:none;font-weight:700;margin-top:10px}' +
+        '.ok{background:#176b3a;color:#fff}.no{background:#f1f5f2;color:#7a2b2b}' +
+        '.badge{display:inline-block;background:#fff3cd;color:#7a5b00;border-radius:999px;padding:4px 12px;font-size:12px}</style></head><body><div class="card">' +
+        bodyHtml + '</div></body></html>',
+        { status, headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } }
+      );
+      if (!mockOn) return page('درگاه غیرفعال', '<h1>درگاه آزمایشی خاموش است</h1><p class="muted">این نشانی فقط در حالت آزمایشی کار می‌کند.</p>', 404);
+      let payment = null;
+      try {
+        payment = await env.DB.prepare('SELECT p.id, p.order_id, p.amount, p.status, p.authority FROM payments p WHERE p.authority = ? LIMIT 1').bind(token).first();
+      } catch { payment = null; }
+      if (!payment) return page('پرداخت پیدا نشد', '<h1>این پرداخت پیدا نشد</h1><p class="muted">لینک منقضی شده یا پرداخت تازه‌ای ساخته شده است. از بخش سفارش‌ها دوباره پرداخت را شروع کنید.</p>', 404);
+      if (payment.status === 'paid') return page('پرداخت انجام شده', '<h1>این سفارش قبلاً پرداخت شده است</h1><p class="muted">نیازی به پرداخت دوباره نیست.</p><a class="btn ok" href="/orders?payment=paid&order=' + encodeURIComponent(payment.order_id) + '">بازگشت به سفارش‌ها</a>');
+      const amount = Number(payment.amount || 0).toLocaleString('fa-IR');
+      return page('درگاه آزمایشی نجات بده',
+        '<span class="badge">درگاه آزمایشی · پول واقعی جابه‌جا نمی‌شود</span>' +
+        '<h1>پرداخت سفارش</h1><p class="muted">شناسهٔ سفارش: ' + String(payment.order_id).slice(-8) + '</p>' +
+        '<div class="amount">' + amount + ' تومان</div>' +
+        '<p class="muted">این صفحه شبیه‌ساز درگاه بانک است تا مسیر خرید تا آخر تست شود. پس از اتصال درگاه رسمی، همین دکمه شما را به صفحهٔ بانک می‌برد.</p>' +
+        '<a class="btn ok" href="/api/payments/callback?token=' + encodeURIComponent(payment.authority) + '&status=ok">پرداخت موفق</a>' +
+        '<a class="btn no" href="/api/payments/callback?token=' + encodeURIComponent(payment.authority) + '&status=fail">انصراف از پرداخت</a>');
+    }
+
+    // --- payment status for the page --------------------------------------
+    const paymentStatusMatch = url.pathname.match(/^\/api\/payments\/([^/]+)$/);
+    if (paymentStatusMatch && request.method === 'GET') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') return respond({ ok: false, error: 'database_not_configured' }, 503);
+      let user;
+      try { user = await getSessionUser(request, env); } catch { user = null; }
+      if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      const token = decodeURIComponent(paymentStatusMatch[1]);
+      try {
+        const payment = await env.DB.prepare(
+          `SELECT p.id, p.order_id, p.amount, p.status, p.provider, p.ref_id, p.paid_at, o.status AS order_status
+           FROM payments p JOIN orders o ON o.id = p.order_id
+           WHERE p.authority = ? AND o.customer_user_id = ? LIMIT 1`
+        ).bind(token, user.id).first();
+        if (!payment) return respond({ ok: false, error: 'payment_not_found' }, 404);
+        return respond({ ok: true, payment, provider: paymentProvider(env), sandbox: paymentProvider(env) === 'mock' });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
