@@ -128,6 +128,10 @@ for (const broken of ['', 'abc', '12345']) {
   check(/function reapplyRouteAfterAuthV1\(\)/.test(markup), 'a role-gated deep link must be re-applied once the session is known');
   check(/if \(typeof reapplyRouteAfterAuthV1 === 'function'\) reapplyRouteAfterAuthV1\(\);/.test(markup), 'the re-apply must run after the session resolves');
   check(/if \(!canOpenTab\(page, true\)\) return false;/.test(markup), 'the re-apply must respect tab permissions quietly');
+  check(markup.includes('id="adminAlertsShortcutCard"'), 'the admin panel must point at the alert panel');
+  check(/onclick="openManagerAlertsFromAdminV1\(\)"/.test(markup), 'the admin panel needs the shortcut button');
+  check(/function openManagerAlertsFromAdminV1\(\) \{\s*if \(!showTab\('assistant'\)\) return false;/.test(markup), 'the shortcut must switch to the assistant page');
+  check(/adminAlertShortcutCountV1/.test(markup), 'the admin card must show the alert count');
 }
 
 // --- the owner's own phone cannot be claimed by someone else -----------------

@@ -1113,6 +1113,14 @@ function simulateWatchdogRecoveryV1(){saveWatchdogStateV1({status:'healthy',last
 document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 
 </script><section id="admin" class="hidden">
+<div class="card" id="adminAlertsShortcutCard">
+  <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-siren"/></svg> هشدارهای مدیر</h3>
+  <p class="muted" style="margin:8px 0 12px">هشدارهای مهم دستیار و ارسالشان به واتساپ در صفحهٔ «دستیار هوشمند» است. با این دکمه همان‌جا می‌روی.</p>
+  <div class="ai-alert-badge" style="display:inline-block;margin-bottom:12px">هشدارهای مهم: <span id="adminAlertShortcutCountV1">۰</span></div>
+  <div class="ai-alert-actions">
+    <button class="ai-btn" type="button" onclick="openManagerAlertsFromAdminV1()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg> رفتن به هشدارها و واتساپ</button>
+  </div>
+</div>
 <div class="card" id="adminDashboardCard" style="display:none">
   <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg> داشبورد مدیریتی «نجات بده»</h3>
   <div class="grid" style="margin-top:12px;">
@@ -3120,6 +3128,8 @@ function renderManagerAlertsV1() {
     status.innerHTML = '<span class="ai-alert-badge">هشدارهای مهم: ' + managerAlertFa(list.length) + '</span>' +
       (unread ? ' <span class="ai-alert-badge">خوانده‌نشده: ' + managerAlertFa(unread) + '</span>' : '');
   }
+  var shortcutCount = document.getElementById('adminAlertShortcutCountV1');
+  if (shortcutCount) shortcutCount.textContent = managerAlertFa(list.length);
   var box = document.getElementById('managerAlertList');
   if (box) {
     box.innerHTML = list.length ? list.map(function (alert) {
@@ -3184,6 +3194,18 @@ async function sendManagerAlertsToWhatsAppV1() {
   return managerAlertWhatsAppSayV1('واتساپ با ' + (data.name || 'شمارهٔ مدیر') + ' باز شد؛ ' + (typeof toPersianDigitsV213 === 'function' ? toPersianDigitsV213(picked.length) : picked.length) + ' هشدار آمادهٔ ارسال است.');
 }
 window.sendManagerAlertsToWhatsAppV1 = sendManagerAlertsToWhatsAppV1;
+/* The alert panel belongs to the assistant, so the admin panel gets a shortcut
+   instead of a second copy of the same state. */
+function openManagerAlertsFromAdminV1() {
+  if (!showTab('assistant')) return false;
+  if (typeof refreshManagerAlertsV1 === 'function') refreshManagerAlertsV1();
+  var panel = document.querySelector('.ai-manager-alert');
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  var note = document.getElementById('managerAlertWhatsAppNote');
+  if (note) note.textContent = '';
+  return true;
+}
+window.openManagerAlertsFromAdminV1 = openManagerAlertsFromAdminV1;
 function markAllManagerAlertsReadV1() {
   writeManagerAlertsV1(readManagerAlertsV1().map(function (alert) { alert.read = true; return alert; }));
   return renderManagerAlertsV1();
