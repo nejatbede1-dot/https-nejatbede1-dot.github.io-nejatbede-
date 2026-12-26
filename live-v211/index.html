@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v219</title>
-<script>window.NEJAT_RELEASE={version:'v219',swVersion:'v219.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v220</title>
+<script>window.NEJAT_RELEASE={version:'v220',swVersion:'v220.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1718,7 +1718,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v219</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v220</span> · ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5974,7 +5974,7 @@ async function openDiscountProduct(id){
     for (var i = 0; i < 3; i += 1) {
       var appear = easeOut(seg(progress, 0.05 + i * 0.22, 0.2));
       if (appear <= 0) continue;
-      var rowY = 320 + i * 150;
+      var rowY = 300 + i * 142;
       ctx.save();
       ctx.globalAlpha = appear;
       ctx.translate((1 - appear) * 90, 0);
@@ -6017,11 +6017,13 @@ async function openDiscountProduct(id){
 
   // Scene 3: a shield outline draws itself, then the check lands inside it.
   function sceneShield(progress, theme) {
-    var cx = W / 2, top = 320, wide = 250, tall = 300;
+    var cx = W / 2, top = 320, wide = 250, tall = 290;
     var shield = new Path2D();
-    shield.moveTo(cx, top);
-    shield.bezierCurveTo(cx + wide * 0.56, top + 44, cx + wide * 0.5, top + 152, cx, top + tall);
-    shield.bezierCurveTo(cx - wide * 0.5, top + 152, cx - wide * 0.56, top + 44, cx, top);
+    shield.moveTo(cx - wide / 2, top);
+    shield.lineTo(cx + wide / 2, top);
+    shield.lineTo(cx + wide / 2, top + tall * 0.42);
+    shield.quadraticCurveTo(cx + wide / 2, top + tall * 0.82, cx, top + tall);
+    shield.quadraticCurveTo(cx - wide / 2, top + tall * 0.82, cx - wide / 2, top + tall * 0.42);
     shield.closePath();
     var drawn = easeOut(seg(progress, 0.04, 0.46));
     ctx.save();
@@ -6051,16 +6053,15 @@ async function openDiscountProduct(id){
       ctx.stroke();
     }
     ctx.restore();
-    if (drawn > 0.9) {
-      var pulse = 0.35 + 0.35 * Math.sin(progress * Math.PI * 8);
+    if (drawn > 0.8) {
+      var pulse = 0.5 + 0.5 * Math.sin(progress * Math.PI * 8);
       ctx.save();
-      ctx.globalAlpha = pulse * 0.5;
-      roundRect(cx - wide / 2 - 18, top - 18, wide + 36, tall + 36, 42);
-      ctx.setLineDash([18, 16]);
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = theme.accent;
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.16 + 0.14 * pulse;
+      var halo = ctx.createRadialGradient(cx, top + tall * 0.45, 40, cx, top + tall * 0.45, wide * 1.15);
+      halo.addColorStop(0, theme.accent);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(cx - wide * 1.3, top - 40, wide * 2.6, tall + 120);
       ctx.restore();
     }
   }
@@ -6113,10 +6114,10 @@ async function openDiscountProduct(id){
 
   // Scene 5: a product card rises into a spotlight with a tag, sparkles and a CTA.
   function sceneProduct(progress, theme) {
-    var cardW = 480, cardH = 360;
+    var cardW = 470, cardH = 330;
     var rise = easeOut(seg(progress, 0.04, 0.4));
     var x = (W - cardW) / 2;
-    var y = 290 + (1 - rise) * 240;
+    var y = 288 + (1 - rise) * 230;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,.45)';
     ctx.shadowBlur = 46;
