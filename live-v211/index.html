@@ -5639,5 +5639,70 @@ async function openDiscountProduct(id){
 })();
 </script>
 
-</body></html>
+<style>
+#installFab{position:fixed;inset-inline-start:14px;bottom:74px;z-index:70;display:none;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid var(--n-border);background:var(--n-surface);color:var(--n-text);box-shadow:0 8px 24px #0003;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#installFab.show{display:inline-flex}
+#installFab svg{width:18px;height:18px}
+#installSheet{position:fixed;inset:0;z-index:120;display:none;background:#0007;padding:16px;align-items:flex-end;justify-content:center}
+#installSheet.show{display:flex}
+#installSheet .sheet{width:100%;max-width:440px;background:var(--n-surface);color:var(--n-text);border-radius:18px;padding:18px;box-shadow:0 -10px 40px #0004}
+#installSheet h3{margin:0 0 10px;font-size:16px}
+#installSheet ol{margin:0;padding-inline-start:20px;line-height:2;font-size:14px}
+#installSheet button{margin-top:14px;width:100%;padding:12px;border-radius:12px;border:1px solid var(--n-border);background:var(--n-surface-2);color:var(--n-text);font:inherit;cursor:pointer}
+</style>
+<button id="installFab" type="button" aria-haspopup="dialog" aria-controls="installSheet">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+<span>نصب برنامه</span>
+</button>
+<div id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
+<div class="sheet"><h3 id="installSheetTitle">نصب «نجات بده» روی گوشی</h3><ol id="installSheetSteps"></ol><button type="button" id="installSheetClose">بستن</button></div>
+</div>
+<script>
+// The browser prompt when it exists; a short guide when it does not, because iOS
+// Safari, Firefox and in-app browsers never fire beforeinstallprompt.
+(function () {
+  var fab = document.getElementById('installFab');
+  var sheet = document.getElementById('installSheet');
+  var steps = document.getElementById('installSheetSteps');
+  if (!fab || !sheet || !steps) return;
+  var deferred = null;
+  var ua = navigator.userAgent || '';
+  var inApp = /Telegram|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var isStandalone = function () {
+    try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (error) { return false; }
+  };
+  var showGuide = function () {
+    var lines = [];
+    if (inApp) lines.push('این صفحه داخل تلگرام یا اینستاگرام باز شده و اجازهٔ نصب نمی‌دهد؛ اول از منوی ⋯ گزینهٔ «باز کردن در مرورگر» را بزن.');
+    if (isIOS) lines.push('در Safari دکمهٔ «اشتراک‌گذاری» (مربع با فلش) را بزن و «افزودن به صفحهٔ خانه» را انتخاب کن.');
+    else lines.push('در Chrome منوی ⋮ را باز کن و «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.');
+    lines.push('بعد از نصب، آیکون «نجات بده» روی صفحهٔ گوشی می‌آید و برنامه بدون مرورگر باز می‌شود.');
+    steps.innerHTML = '';
+    lines.forEach(function (line) { var item = document.createElement('li'); item.textContent = line; steps.appendChild(item); });
+    sheet.classList.add('show');
+  };
+  var reveal = function () { if (!isStandalone()) fab.classList.add('show'); };
+  window.addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); deferred = event; reveal(); });
+  window.addEventListener('appinstalled', function () {
+    deferred = null; fab.classList.remove('show'); sheet.classList.remove('show');
+    if (typeof toast === 'function') toast('«نجات بده» نصب شد.');
+  });
+  fab.addEventListener('click', function () {
+    if (deferred && typeof deferred.prompt === 'function') {
+      deferred.prompt();
+      deferred.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') fab.classList.remove('show');
+        deferred = null;
+      }).catch(function () { deferred = null; });
+      return;
+    }
+    showGuide();
+  });
+  document.getElementById('installSheetClose').addEventListener('click', function () { sheet.classList.remove('show'); });
+  sheet.addEventListener('click', function (event) { if (event.target === sheet) sheet.classList.remove('show'); });
+  reveal();
+})();
+</script>
 
+</body></html>

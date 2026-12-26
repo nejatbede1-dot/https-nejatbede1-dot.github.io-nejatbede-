@@ -62,7 +62,7 @@ const { createHash } = await import('node:crypto');
 const expectedSignature = createHash('sha256').update(inlineScripts(html).join('\u0000'), 'utf8').digest('hex').slice(0, 12);
 check(/^[0-9a-f]{12}$/.test(String(info.page_signature)), '/api/version must publish a 12-hex document signature');
 check(info.page_signature === expectedSignature, 'the document signature must hash the inline scripts of index.html');
-check(inlineScripts(html).length === 37, `index.html must expose 37 inline scripts, found ${inlineScripts(html).length}`);
+check(inlineScripts(html).length === 38, `index.html must expose 38 inline scripts, found ${inlineScripts(html).length}`);
 check(/window\.pageSignatureV1 = async function/.test(html), 'the page must be able to sign itself');
 check(/script:not\(\[src\]\)/.test(html), 'the page must sign the same inline scripts the worker hashes');
 check(/info\.page_signature/.test(html), 'the page must compare itself with the published signature');

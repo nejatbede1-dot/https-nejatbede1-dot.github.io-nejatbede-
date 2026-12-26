@@ -93,6 +93,14 @@ check(head.includes('<meta name="theme-color" content="#0f172a">'), 'index.html 
 check(head.includes('<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">'), 'index.html must set the apple touch icon');
 check(head.includes('<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">'), 'index.html must set the svg favicon');
 check(head.includes('<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">'), 'index.html must set a png favicon fallback');
+const installUi = html.slice(html.indexOf('id="installFab"'));
+check(installUi.length > 0, 'index.html must render an install button');
+check(installUi.includes('نصب برنامه'), 'the install button must be labelled نصب برنامه');
+check(installUi.includes("'beforeinstallprompt'"), 'the install button must use the browser prompt when the browser offers one');
+check(installUi.includes("'appinstalled'"), 'an installed app must drop the install button');
+check(installUi.includes('افزودن به صفحهٔ خانه'), 'iOS users must be shown the add-to-home-screen step');
+check(installUi.includes('باز کردن در مرورگر'), 'in-app browsers must be told to reopen the site in a browser');
+check(installUi.includes('display-mode: standalone'), 'the button must hide itself when already installed');
 for (const [file, size] of [['/icons/favicon-32.png', 32], ['/icons/apple-touch-icon.png', 180]]) {
   const iconPath = new URL(`live-v211${file}`, root);
   check(fs.existsSync(iconPath), `${file} must exist`);
