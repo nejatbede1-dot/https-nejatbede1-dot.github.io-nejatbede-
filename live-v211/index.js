@@ -117,6 +117,40 @@ const whatsappTargetDigits = (value) => {
   return /^\d{10,15}$/.test(normalised) ? normalised : '';
 };
 
+// The owner's own line must never be claimable by someone who signs up first.
+// Numbers listed in RESERVED_PHONES are refused unless the request carries the
+// OWNER_CLAIM_CODE secret, so the protection works before any SMS provider is
+// connected.
+const normalisePhoneDigits = (value) => {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.startsWith('0') ? '98' + digits.slice(1) : digits;
+};
+
+const reservedPhones = (env) => String(env.RESERVED_PHONES || '')
+  .split(',')
+  .map((entry) => normalisePhoneDigits(entry))
+  .filter((entry) => /^\d{10,15}$/.test(entry));
+
+const isReservedPhone = (env, phone) => {
+  const wanted = normalisePhoneDigits(phone);
+  return Boolean(wanted) && reservedPhones(env).includes(wanted);
+};
+
+const constantTimeEquals = (left, right) => {
+  const a = String(left || '');
+  const b = String(right || '');
+  if (a.length !== b.length || !a.length) return false;
+  let diff = 0;
+  for (let index = 0; index < a.length; index += 1) diff |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  return diff === 0;
+};
+
+const mayClaimReservedPhone = (env, claimCode) => {
+  const expected = String(env.OWNER_CLAIM_CODE || '');
+  if (expected.length < 16) return false;
+  return constantTimeEquals(String(claimCode || '').trim(), expected);
+};
+
 const getSessionUser = async (request, env) => {
   const token = authTokenFromRequest(request);
   if (!token || !env.DB || typeof env.DB.prepare !== 'function') return null;
@@ -618,6 +652,11 @@ export default {
       const password = String(body?.password || '');
       if (utf8ByteLength(phone) > 32 || !validPhone(phone)) return respond({ ok: false, error: 'invalid_phone' }, 400);
       if (utf8ByteLength(password) > 128 || password.length < 8 || password.length > 128) return respond({ ok: false, error: 'invalid_password' }, 400);
+      // Checked before the uniqueness lookup so the answer for a reserved line
+      // does not depend on whether an account already exists on it.
+      if (isReservedPhone(env, phone) && !mayClaimReservedPhone(env, body?.claim_code)) {
+        return respond({ ok: false, error: 'phone_reserved', hint: 'owner_claim_code_required' }, 403);
+      }
       const durableLimit = await authRateLimit(env, request, 'register', phone, RATE_LIMITS.register, RATE_LIMITS.register, requestId);
       if (durableLimit) return durableLimit;
       let registerFailureStage = 'existing_user_lookup';

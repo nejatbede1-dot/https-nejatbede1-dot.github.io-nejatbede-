@@ -41,7 +41,7 @@ const prepare = (sql) => {
 };
 
 const baseEnv = () => ({
-  CURSOR_SECRET: 'notify-test-secret',
+  CURSOR_SECRET: 'notify-test-secret-0123456789abcdef',
   DB: { prepare, async batch(statements) { return statements.map((statement) => statement.run ? statement.run() : statement); } }
 });
 
@@ -125,6 +125,71 @@ for (const broken of ['', 'abc', '12345']) {
   check(/ارسال خودکار واتساپ<\/b> به اعتبارنامهٔ سرور/.test(markup), 'the panel must admit that automated sending needs a provider');
   check(/replace\(\/<\[\^>\]\*>\/g, ' '\)/.test(markup), 'alert text must drop its markup before it reaches WhatsApp');
   check(/replace\(\/&amp;\/g, '&'\)/.test(markup), 'alert text must unescape entities before it reaches WhatsApp');
+}
+
+// --- the owner's own phone cannot be claimed by someone else -----------------
+{
+  const env = baseEnv();
+  env.RESERVED_PHONES = '+989016361979, 09120000000';
+  const res = await worker.fetch(new Request('https://nejatbede.ir/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+    body: JSON.stringify({ phone: '09016361979', password: 'a-long-enough-password' })
+  }), env);
+  const data = await res.json();
+  check(res.status === 403, 'a reserved phone must be refused before anything else happens');
+  check(data.error === 'phone_reserved', 'the refusal must name the reservation');
+  check(data.hint === 'owner_claim_code_required', 'the refusal must say a claim code is needed');
+}
+
+{
+  const env = baseEnv();
+  env.RESERVED_PHONES = '989016361979';
+  env.OWNER_CLAIM_CODE = 'owner-claim-code-0123456789';
+  const res = await worker.fetch(new Request('https://nejatbede.ir/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ phone: '09016361979', password: 'a-long-enough-password', claim_code: 'wrong-code-0123456789' })
+  }), env);
+  check(res.status === 403, 'a wrong claim code must not unlock the number');
+}
+
+{
+  const env = baseEnv();
+  env.RESERVED_PHONES = '989016361979';
+  env.OWNER_CLAIM_CODE = 'owner-claim-code-0123456789';
+  const res = await worker.fetch(new Request('https://nejatbede.ir/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.11' },
+    body: JSON.stringify({ phone: '09016361979', password: 'a-long-enough-password', claim_code: 'owner-claim-code-0123456789' })
+  }), env);
+  const data = await res.json();
+  check(res.status !== 403, 'the owner, holding the claim code, must be able to register');
+  if (!data.ok) console.log('   owner register answered:', res.status, JSON.stringify(data));
+  check(data.ok === true, 'the owner registration must succeed');
+}
+
+{
+  const env = baseEnv();
+  env.RESERVED_PHONES = '09120000000';
+  const res = await worker.fetch(new Request('https://nejatbede.ir/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.12' },
+    body: JSON.stringify({ phone: '09351112233', password: 'a-long-enough-password' })
+  }), env);
+  const data = await res.json();
+  check(!(data.error === 'phone_reserved'), 'numbers outside the list must register normally');
+}
+
+{
+  const env = baseEnv();
+  env.RESERVED_PHONES = '';
+  const res = await worker.fetch(new Request('https://nejatbede.ir/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.13' },
+    body: JSON.stringify({ phone: '09016361979', password: 'a-long-enough-password' })
+  }), env);
+  check((await res.json()).error !== 'phone_reserved', 'an empty reservation list must not block anything');
 }
 
 console.log(`Owner WhatsApp alert tests: PASS (${passed} assertions)`);
