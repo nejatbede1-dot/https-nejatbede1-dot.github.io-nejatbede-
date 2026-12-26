@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v233';
-const SW_RELEASE = 'v233.0';
+const RELEASE_VERSION = 'v234';
+const SW_RELEASE = 'v234.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -587,6 +587,19 @@ const requireJsonContentType = (request) => {
   const type = request.headers.get('Content-Type') || '';
   return type.toLowerCase().startsWith('application/json');
 };
+
+// Best-effort: a notification must never fail the action that caused it, and an
+// unread duplicate of the same event would only spam the bell.
+async function notifySocial(env, { userId, actorUserId, kind, postId = null, commentId = null }) {
+  if (!userId || !actorUserId || userId === actorUserId) return false;
+  try {
+    const result = await env.DB.prepare(
+      "INSERT INTO notifications (id,user_id,actor_user_id,kind,post_id,comment_id) " +
+      "SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND actor_user_id=? AND kind=? AND COALESCE(post_id,'')=COALESCE(?,'') AND is_read=0)"
+    ).bind(crypto.randomUUID(), userId, actorUserId, kind, postId, commentId, userId, actorUserId, kind, postId).run();
+    return Number(result?.meta?.changes || 0) === 1;
+  } catch { return false; }
+}
 
 export default {
   async scheduled(event, env) {
@@ -1536,6 +1549,7 @@ export default {
     const socialFollowRequestActionMatch = url.pathname.match(/^\/api\/social\/follow-requests\/([^/]+)\/(accept|reject)$/);
     const socialPostMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)(?:\/(like|comments))?$/);
     const socialMediaMatch = url.pathname.match(/^\/api\/social\/media\/([^/]+)$/);
+    const socialCommentMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)$/);
     if (url.pathname.startsWith('/api/social/') && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
 
     // R2 is the intended home for post media, but it has to be enabled on the
@@ -1658,7 +1672,7 @@ export default {
         const p = await env.DB.prepare("SELECT p.user_id,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,p.follower_count,p.following_count,p.post_count,CASE WHEN ?=p.user_id THEN 1 ELSE 0 END AS is_me,CASE WHEN EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id) THEN 1 ELSE 0 END AS is_following FROM profiles p JOIN users u ON u.id=p.user_id AND u.status='active' WHERE p.user_id=?").bind(viewer?.id || '',viewer?.id || '',targetId).first();
         if (!p) return respond({ ok: false, error: 'profile_not_found' }, 404);
         if (Number(p.is_private) && !Number(p.is_me) && !Number(p.is_following)) return respond({ ok: true, profile: { user_id:p.user_id,display_name:p.display_name,is_private:1,follower_count:p.follower_count,following_count:p.following_count,post_count:p.post_count,is_following:false }, posts:[] });
-        const posts = await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.comment_count,posts.created_at,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT 20").bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following)).all();
+        const posts = await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.edited_at,posts.comment_count,posts.created_at,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT 20").bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following)).all();
         return respond({ ok:true,profile:p,posts:(posts.results || []).map(row=>({...row,media:JSON.parse(row.media_json || '[]')})) });
       } catch { return respond({ ok:false,error:'database_query_failed' },503); }
     }
@@ -1668,7 +1682,7 @@ export default {
       const limit=Number(url.searchParams.get('limit') || 20), offset=Number(url.searchParams.get('offset') || 0);
       if (!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000) return respond({ok:false,error:'invalid_pagination'},400);
       try {
-        const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.post_type,p.visibility,p.like_count,p.comment_count,p.created_at,pr.display_name,pr.avatar_url,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=p.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me FROM posts p JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.is_published=1 AND p.is_deleted=0 AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?").bind(viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',limit,offset).all();
+        const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.post_type,p.visibility,p.like_count,p.comment_count,p.created_at,p.edited_at,pr.display_name,pr.avatar_url,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=p.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me FROM posts p JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.is_published=1 AND p.is_deleted=0 AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?").bind(viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',limit,offset).all();
         return respond({ok:true,posts:(rows.results || []).map(row=>({...row,media:JSON.parse(row.media_json || '[]')})),pagination:{limit,offset}});
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
@@ -1777,6 +1791,7 @@ export default {
           env.DB.prepare("UPDATE profiles SET following_count=(SELECT COUNT(*) FROM follows WHERE follower_user_id=?) WHERE user_id=?").bind(followerId,followerId)
         ]);
         if(Number(results?.[1]?.meta?.changes||0)!==1)return respond({ok:false,error:'follow_request_not_found'},404);
+        if(Number(results?.[0]?.meta?.changes||0)===1) await notifySocial(env,{userId:followerId,actorUserId:owner.id,kind:'follow'});
         return respond({ok:true,accepted:true,already_following:Number(results?.[0]?.meta?.changes||0)===0});
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
@@ -1792,11 +1807,13 @@ export default {
           const already=await env.DB.prepare("SELECT 1 AS yes FROM follows WHERE follower_user_id=? AND followed_user_id=?").bind(user.id,target).first();
           if(already)return respond({ok:true,following:true,already_following:true});
           if(Number(targetProfile?.is_private)===1) {
-            await env.DB.prepare("INSERT OR IGNORE INTO follow_requests (follower_user_id,followed_user_id) VALUES (?,?)").bind(user.id,target).run();
+            const asked=await env.DB.prepare("INSERT OR IGNORE INTO follow_requests (follower_user_id,followed_user_id) VALUES (?,?)").bind(user.id,target).run();
+            if(Number(asked?.meta?.changes||0)===1) await notifySocial(env,{userId:target,actorUserId:user.id,kind:'follow_request'});
             return respond({ok:true,following:false,request_pending:true});
           }
           const r=await env.DB.prepare("INSERT OR IGNORE INTO follows (follower_user_id,followed_user_id) VALUES (?,?)").bind(user.id,target).run();
           if(Number(r?.meta?.changes||0)===1) await env.DB.batch([env.DB.prepare("UPDATE profiles SET follower_count=follower_count+1 WHERE user_id=?").bind(target),env.DB.prepare("UPDATE profiles SET following_count=following_count+1 WHERE user_id=?").bind(user.id)]);
+          if(Number(r?.meta?.changes||0)===1) await notifySocial(env,{userId:target,actorUserId:user.id,kind:'follow'});
           return respond({ok:true,following:true,already_following:Number(r?.meta?.changes||0)===0});
         }
         const r=await env.DB.prepare("DELETE FROM follows WHERE follower_user_id=? AND followed_user_id=?").bind(user.id,target).run();
@@ -1839,7 +1856,10 @@ export default {
         if(!access)return respond({ok:false,error:'post_not_found'},404);
         if(request.method==='POST'){
           const r=await env.DB.prepare("INSERT OR IGNORE INTO post_likes (post_id,user_id) VALUES (?,?)").bind(postId,user.id).run();
-          if(Number(r?.meta?.changes||0)===1)await env.DB.prepare("UPDATE posts SET like_count=like_count+1 WHERE id=?").bind(postId).run();
+          if(Number(r?.meta?.changes||0)===1){
+            await env.DB.prepare("UPDATE posts SET like_count=like_count+1 WHERE id=?").bind(postId).run();
+            await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'like',postId});
+          }
           return respond({ok:true,liked:true,already_liked:Number(r?.meta?.changes||0)===0});
         }
         const r=await env.DB.prepare("DELETE FROM post_likes WHERE post_id=? AND user_id=?").bind(postId,user.id).run();
@@ -1871,8 +1891,101 @@ export default {
           env.DB.prepare("INSERT INTO post_comments (id,post_id,user_id,content) VALUES (?,?,?,?)").bind(id,postId,user.id,content),
           env.DB.prepare("UPDATE posts SET comment_count=comment_count+1 WHERE id=?").bind(postId)
         ]);
+        await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'comment',postId,commentId:id});
         return respond({ok:true,comment:{id,post_id:postId,user_id:user.id,content}},201);
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
+    }
+
+    // The bell: what happened to me, newest first, plus the unread count.
+    if (url.pathname === '/api/social/notifications' && request.method === 'GET') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limit = Number(url.searchParams.get('limit') || 30);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return respond({ ok:false, error:'invalid_pagination' }, 400);
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT n.id,n.kind,n.post_id,n.comment_id,n.is_read,n.created_at,n.actor_user_id,pr.display_name AS actor_name," +
+          "pr.avatar_url AS actor_avatar,(SELECT substr(COALESCE(p.content,''),1,80) FROM posts p WHERE p.id=n.post_id) AS post_snippet " +
+          "FROM notifications n LEFT JOIN profiles pr ON pr.user_id=n.actor_user_id " +
+          "WHERE n.user_id=? ORDER BY n.created_at DESC, n.id DESC LIMIT ?"
+        ).bind(user.id, limit).all();
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0").bind(user.id).first();
+        return respond({ ok:true, notifications: rows.results || [], unread: Number(unread?.n || 0) });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    if (url.pathname === '/api/social/notifications/read' && request.method === 'POST') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      try {
+        const result = await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE user_id=? AND is_read=0").bind(user.id).run();
+        return respond({ ok:true, marked: Number(result?.meta?.changes || 0) });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // A comment leaves on the author's word or the post owner's; the row stays so
+    // the thread keeps its history and only the counter moves.
+    if (socialCommentMatch && request.method === 'DELETE') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const postId = decodeURIComponent(socialCommentMatch[1]);
+      const commentId = decodeURIComponent(socialCommentMatch[2]);
+      try {
+        const comment = await env.DB.prepare(
+          "SELECT c.id,c.user_id,c.is_deleted,p.user_id AS post_user_id FROM post_comments c JOIN posts p ON p.id=c.post_id WHERE c.id=? AND c.post_id=? LIMIT 1"
+        ).bind(commentId, postId).first();
+        if (!comment) return respond({ ok:false, error:'comment_not_found' }, 404);
+        if (comment.user_id !== user.id && comment.post_user_id !== user.id) return respond({ ok:false, error:'forbidden_comment_target' }, 403);
+        if (Number(comment.is_deleted)) return respond({ ok:true, deleted:true, already_deleted:true });
+        const result = await env.DB.prepare("UPDATE post_comments SET is_deleted=1, updated_at=CURRENT_TIMESTAMP WHERE id=? AND is_deleted=0").bind(commentId).run();
+        const changed = Number(result?.meta?.changes || 0) === 1;
+        if (changed) await env.DB.prepare("UPDATE posts SET comment_count=MAX(0,comment_count-1) WHERE id=?").bind(postId).run();
+        return respond({ ok:true, deleted:changed, already_deleted:!changed, id:commentId });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // Who follows me. Only my own list is exposed, so a private profile does not
+    // leak its audience through a sibling endpoint.
+    if (url.pathname === '/api/social/followers' && request.method === 'GET') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT pr.user_id,pr.display_name,pr.post_count,pr.follower_count," +
+          "CASE WHEN EXISTS(SELECT 1 FROM follows f2 WHERE f2.follower_user_id=? AND f2.followed_user_id=f.follower_user_id) THEN 1 ELSE 0 END AS is_following " +
+          "FROM follows f JOIN profiles pr ON pr.user_id=f.follower_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
+          "WHERE f.followed_user_id=? ORDER BY f.created_at DESC LIMIT 50"
+        ).bind(user.id, user.id).all();
+        return respond({ ok:true, followers: rows.results || [] });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // Editing changes the words and the audience of a post, never its media: a
+    // photo post that loses its text stays a photo post.
+    if (socialPostMatch && !socialPostMatch[2] && request.method === 'PATCH') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      if (!requireJsonContentType(request)) return respond({ ok:false, error:'content_type_required' }, 415);
+      const parsed = await parseBody(request, 8192);
+      if (parsed.error) return respond({ ok:false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const postId = decodeURIComponent(socialPostMatch[1]);
+      const body = parsed.body || {};
+      const content = String(body.content ?? '').trim();
+      const wantedVisibility = String(body.visibility ?? '').trim();
+      if (!content || utf8ByteLength(content) > 2000) return respond({ ok:false, error:'invalid_post' }, 400);
+      if (wantedVisibility && !['public','followers','private'].includes(wantedVisibility)) return respond({ ok:false, error:'invalid_post' }, 400);
+      try {
+        const post = await env.DB.prepare("SELECT id,user_id,post_type,content,visibility FROM posts WHERE id=? AND is_published=1 AND is_deleted=0").bind(postId).first();
+        if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
+        if (post.user_id !== user.id) return respond({ ok:false, error:'forbidden_post_target' }, 403);
+        const visibility = wantedVisibility || post.visibility;
+        if (content === String(post.content || '') && visibility === post.visibility) {
+          return respond({ ok:true, edited:false, post:{ id:postId, content, visibility, post_type:post.post_type } });
+        }
+        await env.DB.prepare("UPDATE posts SET content=?, visibility=?, edited_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+          .bind(content, visibility, postId).run();
+        return respond({ ok:true, edited:true, post:{ id:postId, content, visibility, post_type:post.post_type } });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
     // Seller-managed discount campaigns. Prices are calculated server-side and snapshotted at checkout.
@@ -3745,12 +3858,15 @@ const cartView = async (env, userId) => {
     if (url.pathname === '/api/classifieds') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/social/profile') return methodNotAllowed('PATCH, OPTIONS');
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
-    if (url.pathname === '/api/social/people' || url.pathname === '/api/social/following') return methodNotAllowed('GET, OPTIONS');
+    if (['/api/social/people', '/api/social/following', '/api/social/followers'].includes(url.pathname)) return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/posts') return methodNotAllowed('POST, OPTIONS');
-    if (/^\/api\/social\/posts\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, PATCH, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments$/.test(url.pathname)) return methodNotAllowed('GET, POST, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');
+    if (url.pathname === '/api/social/notifications') return methodNotAllowed('GET, OPTIONS');
+    if (url.pathname === '/api/social/notifications/read') return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/orders') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/products') return methodNotAllowed('GET, HEAD, OPTIONS');
     if (url.pathname === '/api/seller/apply') return methodNotAllowed('POST, OPTIONS');
