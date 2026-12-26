@@ -5462,8 +5462,9 @@ async function openDiscountProduct(id){
     var chip = $('buildVersion');
     var facts = '<dl class="settings-kv">' + kv('نسخهٔ برنامه', release.version || (chip ? chip.textContent : '—'))
       + kv('نسخهٔ سرویس‌ورکر', release.swVersion || '—') + kv('مسیر بررسی نسخه', '/api/version') + '</dl>';
-    facts = facts.replace('</dl>', kv('شناسهٔ صفحهٔ این تب', '<span id="settingsPageSignature">در حال محاسبه…</span>')
-      + kv('شناسهٔ صفحهٔ سرور', '<span id="settingsServerSignature">—</span>') + '</dl>');
+    /* kv() escapes its value, so these two rows carry their own markup instead. */
+    facts = facts.replace('</dl>', '<dt>' + e('شناسهٔ صفحهٔ این تب') + '</dt><dd><span id="settingsPageSignature">در حال محاسبه…</span></dd>'
+      + '<dt>' + e('شناسهٔ صفحهٔ سرور') + '</dt><dd><span id="settingsServerSignature">—</span></dd>' + '</dl>');
     return pageHtml('درباره و نسخه', facts
       + '<div class="auth-status" id="settingsVersionStatus" role="status" aria-live="polite">در حال خواندن نسخهٔ منتشرشده…</div>'
       + '<div class="settings-actions"><button class="btn secondary" type="button" onclick="loadSettingsReleaseInfoV1()">بررسی نسخهٔ سرور</button>'

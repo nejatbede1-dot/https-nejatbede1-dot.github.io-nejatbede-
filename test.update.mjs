@@ -68,6 +68,7 @@ check(/script:not\(\[src\]\)/.test(html), 'the page must sign the same inline sc
 check(/info\.page_signature/.test(html), 'the page must compare itself with the published signature');
 check(/قدیمی‌تر از سرور/.test(html), 'a stale tab must be told it is stale');
 check(html.includes('id="settingsPageSignature"') && html.includes('id="settingsServerSignature"'), 'the about page must show both signatures');
+check(!/kv\('[^']*', '<span/.test(html), 'the signature rows must not go through kv(), which escapes its value');
 
 response = await request('/api/version', { method: 'HEAD' });
 check(response.status === 200, 'HEAD /api/version must answer 200');
