@@ -279,6 +279,7 @@ check(html.includes('id="socialMyFollowers"') && html.includes("apiJson('/api/so
 check(html.includes('async function deleteSocialComment(') && html.includes('/comments/'), 'the page must delete a comment through the API');
 check(html.includes('async function editSocialPost(') && html.includes('async function editSocialPostCard('), 'the page must edit a post');
 check(html.includes('data-post-content=') && html.includes('editSocialPostCard(this)'), 'the edit button must find its post text on the card');
+check(!html.includes('💬'), 'the feed counter must read in words instead of an emoji that renders as a box on desktop');
 check(html.includes('ویرایش‌شده') && html.includes('post.edited_at'), 'an edited post must look edited');
 
 // --- notifications: the bell that brings people back --------------------

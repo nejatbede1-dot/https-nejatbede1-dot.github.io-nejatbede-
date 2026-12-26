@@ -27,9 +27,14 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   `test.coupons.mjs`, `test.classifieds.mjs`, `test.social.mjs`, `test.video.mjs`,
   `test.payments.mjs` plus environment, secret, migration, release, version,
   manifest, reproducibility and artifact verification.
-- Social: posts/comments are soft-deleted (`is_deleted`), counters move only when
-  a row actually changed, and notifications are best-effort so they can never
-  fail the action that caused them.
+- Social map: feed/search/profile (paged), posts with media, like, one-level
+  comment replies, follow + private follow requests, report + admin queue,
+  block (mutual invisibility), save, notifications. Tables: `posts`,
+  `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
+  `post_reports`, `user_blocks`, `post_saves`, `notifications`.
+- Social rules: rows are soft-deleted (`is_deleted`), counters move only when a
+  row actually changed, and notifications are best-effort so they can never fail
+  the action that caused them.
 
 ## Environment quirks
 
