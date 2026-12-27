@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v240';
-const SW_RELEASE = 'v240.0';
+const RELEASE_VERSION = 'v241';
+const SW_RELEASE = 'v241.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2238,8 +2238,9 @@ export default {
           "LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE sv.user_id=? AND p.is_published=1 AND p.is_deleted=0 " +
           "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
           "ORDER BY sv.created_at DESC, p.id DESC LIMIT ? OFFSET ?"
-        ).bind(user.id, user.id, user.id, limit, offset).all();
-        return respond({ ok:true, posts:(rows.results || []).map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset } });
+        ).bind(user.id, user.id, user.id, limit + 1, offset).all();
+        const page = (rows.results || []).slice(0, limit);
+        return respond({ ok:true, posts:page.map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 

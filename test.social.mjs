@@ -441,6 +441,14 @@ check(r.status === 200 && r.json?.already_saved === true, 'saving twice must be 
 let shelf = await request('GET', '/api/social/saved', { token: guestToken });
 check(shelf.json.posts.some((post) => post.id === searchPostId), 'the saved shelf must list the post');
 check(Number(shelf.json.posts.find((post) => post.id === searchPostId).saved_by_me) === 1, 'the shelf must mark its own saves');
+const shelfFeed = await request('GET', '/api/social/feed?limit=10', { token: guestToken });
+const shelfSecond = shelfFeed.json.posts.find((post) => post.id !== searchPostId);
+await request('POST', `/api/social/posts/${shelfSecond.id}/save`, { token: guestToken });
+const shelfPage = await request('GET', '/api/social/saved?limit=1', { token: guestToken });
+check(shelfPage.json.posts.length === 1 && shelfPage.json.pagination.has_more === true, 'a full shelf must report the next page');
+const shelfNext = await request('GET', '/api/social/saved?limit=1&offset=1', { token: guestToken });
+check(shelfNext.json.posts.length === 1 && shelfNext.json.posts[0].id !== shelfPage.json.posts[0].id, 'the shelf offset must move to the next save');
+await request('DELETE', `/api/social/posts/${shelfSecond.id}/save`, { token: guestToken });
 feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
 check(Number(feed.json.posts.find((post) => post.id === searchPostId).saved_by_me) === 1, 'the feed must show the saved state');
 r = await request('DELETE', `/api/social/posts/${searchPostId}/save`, { token: guestToken });
@@ -697,6 +705,9 @@ check(html.includes('socialRequestStore') && html.includes('درخواست‌ه�
 check(html.includes('socialBlocksStore') && html.includes('loadSocialBlocks(true)'), 'the blocked list must page in the page too');
 check(html.includes("'/api/social/notifications?limit=20&offset='"), 'the bell page must ask the server for its offset');
 check(html.includes('async function openSocialPost(') && html.includes('>دیدن پست</button>'), 'a bell must jump to the post it is about');
+check(html.includes('function queueSocialSearch(') && html.includes('oninput="queueSocialSearch()"'), 'typing must search after a pause');
+check(html.includes('data-social-more="notifications"'), 'the bell must load older events as it scrolls');
+check(html.includes('data-social-more="saved"') && html.includes('loadSocialSaved(true)'), 'the saved shelf must load its next page as it scrolls');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 

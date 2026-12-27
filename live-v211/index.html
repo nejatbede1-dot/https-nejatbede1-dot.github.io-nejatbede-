@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v240</title>
-<script>window.NEJAT_RELEASE={version:'v240',swVersion:'v240.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v241</title>
+<script>window.NEJAT_RELEASE={version:'v241',swVersion:'v241.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1501,7 +1501,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div class="full"><h4 style="margin:10px 0 2px">مسدودشده‌های من</h4><div id="socialMyBlocks" class="muted"><button class="btn secondary" type="button" onclick="loadSocialBlocks()">نمایش مسدودشده‌ها</button></div></div>
 <div class="full"><button class="btn secondary" type="button" onclick="loadSocialProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی پروفایل من</button></div>
 </div></div>
-<div class="card" id="socialSearchCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجوی پست‌ها</h3><div class="row" style="gap:8px"><input id="socialSearchQuery" class="input" style="flex:1" placeholder="واژه یا #هشتگ" onkeydown="if(event.key==='Enter')runSocialSearch()"><button class="btn primary" type="button" onclick="runSocialSearch()">جست‌وجو</button></div><div id="socialSearchResults" style="margin-top:8px"></div></div>
+<div class="card" id="socialSearchCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجوی پست‌ها</h3><div class="row" style="gap:8px"><input id="socialSearchQuery" class="input" style="flex:1" placeholder="واژه یا #هشتگ" oninput="queueSocialSearch()" onkeydown="if(event.key==='Enter')runSocialSearch()"><button class="btn primary" type="button" onclick="runSocialSearch()">جست‌وجو</button></div><div id="socialSearchResults" style="margin-top:8px"></div></div>
 <div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> کشف افراد</h3><div class="row"><label style="flex:1">جست‌وجوی نام<input id="socialPeopleQuery" maxlength="60" placeholder="نام فروشگاه یا کاربر" onkeydown="if(event.key==='Enter')loadSocialPeople()"></label><button class="btn primary" type="button" onclick="loadSocialPeople()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجو</button></div><div id="socialPeopleList"><div class="notice">در حال بارگذاری افراد…</div></div></div>
 <div class="card hidden" id="socialPublicCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل کاربر</h3><div id="socialPublicBody"><div class="notice">از فید یا «کشف افراد» یک کاربر را انتخاب کن.</div></div><div class="row" style="margin-top:10px"><button class="btn secondary" type="button" onclick="closeSocialProfile()">بستن</button></div></div>
 <div class="card" id="socialRequestsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
@@ -1747,7 +1747,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v240</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v241</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5064,14 +5064,20 @@ function replyToSocialComment(postId,commentId,name){
  input.setAttribute('placeholder','پاسخ به '+name+'…');
  input.focus();
 }
+let socialSearchTimer=null,socialSearchRun=0;
+function queueSocialSearch(){
+ clearTimeout(socialSearchTimer);
+ socialSearchTimer=setTimeout(()=>runSocialSearch(),350);
+}
 async function runSocialSearch(more){
  const input=document.getElementById('socialSearchQuery'),box=document.getElementById('socialSearchResults');
  if(!input||!box)return;
- const q=input.value.trim();
+ const q=input.value.trim(),run=++socialSearchRun;
  if(!q){box.innerHTML='<div class="notice">عبارتی برای جستجو بنویس.</div>';return}
  box.innerHTML='<div class="notice">در حال جستجو…</div>';
  try{
   const d=await apiJson('/api/social/search?limit=20&q='+encodeURIComponent(q)),posts=Array.isArray(d.posts)?d.posts:[];
+  if(run!==socialSearchRun)return;
   box.innerHTML=posts.length?posts.map(p=>'<article data-post-id="'+esc(p.id)+'" data-post-content="'+esc(p.content||'')+'" style="border-top:1px solid var(--border);padding:10px 0">'
    +'<div class="row" style="justify-content:space-between"><button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small class="muted">'+esc(p.created_at||'')+'</small></div>'
    +'<p style="white-space:pre-wrap;line-height:1.9;margin:6px 0">'+esc(p.content||'')+'</p>'
@@ -5081,15 +5087,28 @@ async function runSocialSearch(more){
    :'<div class="empty">چیزی پیدا نشد.</div>';
  }catch(e){box.innerHTML='<div class="notice">جستجو انجام نشد: '+esc(e.message)+'</div>';}
 }
-async function loadSocialSaved(){
+let socialSavedStore={rows:[],offset:0,hasMore:false,loading:false};
+async function loadSocialSaved(more){
  const box=document.getElementById('socialMySaved');
  if(!box)return;
  box.setAttribute('data-loaded','1');
- box.innerHTML='<div class="notice">در حال دریافت…</div>';
+ const store=more?socialSavedStore:{rows:[],offset:0,hasMore:false,loading:false};
+ socialSavedStore=store;
+ if(store.loading||(more&&!store.hasMore))return;
+ store.loading=true;
+ if(!more)box.innerHTML='<div class="notice">در حال دریافت…</div>';
  try{
-  const d=await apiJson('/api/social/saved?limit=20'),posts=Array.isArray(d.posts)?d.posts:[];
-  box.innerHTML=posts.length?posts.map(post=>socialProfilePostHTML(post,false)).join(''):'<div class="empty">هنوز پستی ذخیره نکرده‌ای.</div>';
+  const d=await apiJson('/api/social/saved?limit=20&offset='+store.offset),posts=Array.isArray(d.posts)?d.posts:[];
+  if(socialSavedStore!==store)return;
+  const seen=new Set(store.rows.map(p=>p.id));
+  posts.forEach(p=>{if(!seen.has(p.id)){seen.add(p.id);store.rows.push(p);}});
+  store.offset+=posts.length;
+  store.hasMore=Boolean(d.pagination&&d.pagination.has_more);
+  box.innerHTML=(store.rows.length?store.rows.map(post=>socialProfilePostHTML(post,false)).join(''):'<div class="empty">هنوز پستی ذخیره نکرده‌ای.</div>')
+   +(store.hasMore?'<div class="row" style="justify-content:center;margin-top:8px"><button class="btn secondary" type="button" onclick="loadSocialSaved(true)">ذخیره‌شده‌های بیشتر</button></div><div data-social-more="saved" style="height:1px"></div>':'');
+  watchSocialMore(box);
  }catch(e){box.innerHTML='<div class="notice">ذخیره‌شده‌ها نیامد: '+esc(e.message)+'</div>';}
+ finally{store.loading=false;}
 }
 let socialBlocksStore={rows:[],cursor:'',hasMore:false,total:0,loading:false};
 async function loadSocialBlocks(more){
@@ -5324,9 +5343,10 @@ function watchSocialMore(root){
    entries.forEach(entry=>{
     if(!entry.isIntersecting)return;
     const node=entry.target,kind=node.getAttribute('data-social-more');
-    if(kind!=='following'&&kind!=='followers')return;
     node.remove();
-    loadSocialFollowList(kind,true);
+    if(kind==='following'||kind==='followers')loadSocialFollowList(kind,true);
+    else if(kind==='notifications')loadSocialNotifications(true);
+    else if(kind==='saved')loadSocialSaved(true);
    });
   },{rootMargin:'240px 0px'});
  }
@@ -5417,6 +5437,7 @@ async function loadSocialNotifications(more){
  if(!more)box.innerHTML='<div class="notice">در حال دریافت اعلان‌ها…</div>';
  try{
   const d=await apiJson('/api/social/notifications?limit=20&offset='+store.offset),rows=Array.isArray(d.notifications)?d.notifications:[];
+  if(socialNotificationStore!==store)return;
   const seen=new Set(store.rows.map(n=>n.id));
   rows.forEach(n=>{if(!seen.has(n.id)){seen.add(n.id);store.rows.push(n);}});
   store.offset+=rows.length;
@@ -5441,7 +5462,8 @@ function renderSocialNotifications(){
   +(n.post_id?'<button class="btn secondary" type="button" style="padding:0 8px;font-size:12px;white-space:nowrap" onclick="openSocialPost(\''+esc(n.post_id)+'\')">دیدن پست</button>':'')
   +(n.actor_user_id?'<button class="btn secondary" type="button" style="padding:0 8px;font-size:12px;white-space:nowrap" onclick="openSocialProfile(\''+esc(n.actor_user_id)+'\')">پروفایل</button>':'')
   +'</div></div>').join('')
-  +(store.hasMore?'<div class="row" style="justify-content:center;margin-top:8px"><button class="btn secondary" type="button" onclick="loadSocialNotifications(true)">اعلان‌های قدیمی‌تر</button></div>':'');
+  +(store.hasMore?'<div class="row" style="justify-content:center;margin-top:8px"><button class="btn secondary" type="button" onclick="loadSocialNotifications(true)">اعلان‌های قدیمی‌تر</button></div><div data-social-more="notifications" style="height:1px"></div>':'');
+ watchSocialMore(box);
 }
 async function markSocialNotificationsRead(){
  try{
