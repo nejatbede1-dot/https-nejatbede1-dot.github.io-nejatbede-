@@ -49,6 +49,10 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - Mute hides an author from the muter's feed, search, threads and bell; block is
   mutual and hides everything both ways. Mute is never announced to the other side.
   Write paths are rate limited; a flood answers `429 rate_limited`.
+- Moderation notices: hide and restore both write a `moderation` notification to
+  the author with `note` = report reason or `restored`. That kind is deliberately
+  missing from `notification_mutes`, and the bell query exempts it from the block
+  and mute filters so a judgement cannot be silenced.
 - Moderation is reversible: `POST /api/admin/social-posts/:id/restore` republishes
   a hidden post and returns the author's `post_count` exactly once; it is a no-op
   (`changed:false`) for a published post and `409 post_deleted` for a deleted one.

@@ -1135,5 +1135,40 @@ check(feed.json.posts.some((post) => post.id === 'restore-target'), 'a restored 
 check(html.includes('id="adminSocialReportsStatus"') && html.includes('value="hidden"'), 'the admin queue must be able to list hidden reports');
 check(html.includes('async function restoreSocialPost(') && html.includes("'/restore'"), 'the admin queue must offer the restore action');
 
+// --- the author hears the decision -------------------------------------
+db.prepare("DELETE FROM notifications WHERE user_id='author'").run();
+db.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published,like_count,comment_count,created_at) VALUES ('notice-target','author','پستی که گزارش می‌شود','text','public',1,0,0,datetime('now'))").run();
+db.prepare("INSERT INTO post_reports (id,post_id,reporter_user_id,reason,note) VALUES ('notice-report','notice-target','guestuser','abuse',NULL)").run();
+r = await request('POST', '/api/admin/social-reports/notice-report/resolve', { token: adminToken, body: { action: 'hide' } });
+check(r.status === 200 && r.json?.hidden === true, 'the hide must succeed before its notice is checked');
+
+let moderationBell = await request('GET', '/api/social/notifications', { token: authorToken });
+const hideNotice = (moderationBell.json.notifications || []).find((n) => n.kind === 'moderation' && n.post_id === 'notice-target');
+check(Boolean(hideNotice), 'hiding a post must tell its author');
+check(hideNotice?.note === 'abuse', 'the notice must carry the reason it was hidden for');
+check(!hideNotice?.is_read, 'the notice must arrive unread');
+
+// Muting the admin or blocking them must not swallow the judgement.
+db.prepare("INSERT INTO notification_mutes (user_id, kind) VALUES ('author','mention')").run();
+db.prepare("INSERT INTO user_mutes (muter_user_id, muted_user_id) VALUES ('author','adminuser')").run();
+moderationBell = await request('GET', '/api/social/notifications', { token: authorToken });
+check((moderationBell.json.notifications || []).some((n) => n.kind === 'moderation' && n.post_id === 'notice-target'), 'a mute of the admin must not hide the moderation notice');
+check(moderationBell.json.unread >= 1, 'the unread counter must count the moderation notice');
+db.prepare("DELETE FROM user_mutes WHERE muter_user_id='author' AND muted_user_id='adminuser'").run();
+
+let muteRefused = false;
+try { db.prepare("INSERT INTO notification_mutes (user_id, kind) VALUES ('author','moderation')").run(); }
+catch { muteRefused = true; }
+check(muteRefused, 'moderation must not be a kind a reader can silence');
+
+r = await request('POST', '/api/admin/social-posts/notice-target/restore', { token: adminToken, body: {} });
+check(r.status === 200 && r.json?.changed === true, 'the restore must succeed before its notice is checked');
+moderationBell = await request('GET', '/api/social/notifications', { token: authorToken });
+const bothNotices = (moderationBell.json.notifications || []).filter((n) => n.kind === 'moderation' && n.post_id === 'notice-target').map((n) => n.note);
+check(bothNotices.includes('abuse') && bothNotices.includes('restored'), 'the restore must arrive as its own notice, not replace the hide one');
+
+check(html.includes("n.kind==='moderation'") && html.includes("note==='restored'"), 'the bell must speak moderation');
+check(html.includes('هرزنگاری') && html.includes('کلاهبرداری'), 'the bell must translate the reason instead of showing a code');
+
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 

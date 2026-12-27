@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v253</title>
-<script>window.NEJAT_RELEASE={version:'v253',swVersion:'v253.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v254</title>
+<script>window.NEJAT_RELEASE={version:'v254',swVersion:'v254.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1753,7 +1753,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v253</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v254</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5669,6 +5669,11 @@ function socialNotificationText(n){
  if(n.kind==='comment')return who+' روی پست تو دیدگاه گذاشت.';
  if(n.kind==='comment_like')return who+' دیدگاه تو را پسندید.';
  if(n.kind==='mention')return who+' تو را صدا زد.';
+ if(n.kind==='moderation'){
+  if(n.note==='restored')return 'پست تو پس از بازبینی دوباره منتشر شد.';
+  const why={spam:'هرزنگاری',abuse:'آزار یا توهین',fraud:'کلاهبرداری',other:'گزارش کاربر'}[n.note];
+  return 'پست تو پس از بررسی پنهان شد'+(why?' (دلیل: '+why+')':'')+'.';
+ }
  return who+' خبری برایت داشت.';
 }
 let socialNotificationStore={rows:[],offset:0,hasMore:false,loading:false};

@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v253';
-const SW_RELEASE = 'v253.0';
+const RELEASE_VERSION = 'v254';
+const SW_RELEASE = 'v254.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -606,7 +606,7 @@ const requireJsonContentType = (request) => {
 
 // Best-effort: a notification must never fail the action that caused it, and an
 // unread duplicate of the same event would only spam the bell.
-async function notifySocial(env, { userId, actorUserId, kind, postId = null, commentId = null }) {
+async function notifySocial(env, { userId, actorUserId, kind, postId = null, commentId = null, note = null }) {
   if (!userId || !actorUserId || userId === actorUserId) return false;
   try {
     const blocked = await env.DB.prepare("SELECT 1 AS x FROM user_blocks WHERE (blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?) LIMIT 1")
@@ -615,11 +615,17 @@ async function notifySocial(env, { userId, actorUserId, kind, postId = null, com
     const muted = await env.DB.prepare("SELECT 1 AS x FROM notification_mutes WHERE user_id=? AND kind=?").bind(userId, kind).first();
     if (muted) return false;
     const result = await env.DB.prepare(
-      "INSERT INTO notifications (id,user_id,actor_user_id,kind,post_id,comment_id) " +
-      "SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND actor_user_id=? AND kind=? AND COALESCE(post_id,'')=COALESCE(?,'') AND is_read=0)"
-    ).bind(crypto.randomUUID(), userId, actorUserId, kind, postId, commentId, userId, actorUserId, kind, postId).run();
+      "INSERT INTO notifications (id,user_id,actor_user_id,kind,post_id,comment_id,note) " +
+      "SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND actor_user_id=? AND kind=? AND COALESCE(post_id,'')=COALESCE(?,'') AND COALESCE(note,'')=COALESCE(?,'') AND is_read=0)"
+    ).bind(crypto.randomUUID(), userId, actorUserId, kind, postId, commentId, note, userId, actorUserId, kind, postId, note).run();
     return Number(result?.meta?.changes || 0) === 1;
   } catch { return false; }
+}
+
+// The author hears the decision, reason and all. This never becomes a mute
+// option: a removed post is not a notification a reader may switch off.
+async function notifyModeration(env, { userId, adminId, postId, note }) {
+  return notifySocial(env, { userId, actorUserId: adminId, kind: 'moderation', postId, note });
 }
 
 // A mention is @ plus the account id: display names repeat and carry spaces, so
@@ -2242,13 +2248,15 @@ export default {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 10000) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
-          "SELECT n.id,n.kind,n.post_id,n.comment_id,n.is_read,n.created_at,n.actor_user_id,pr.display_name AS actor_name," +
+          "SELECT n.id,n.kind,n.post_id,n.comment_id,n.note,n.is_read,n.created_at,n.actor_user_id,pr.display_name AS actor_name," +
           "pr.avatar_url AS actor_avatar,(SELECT substr(COALESCE(p.content,''),1,80) FROM posts p WHERE p.id=n.post_id) AS post_snippet " +
           "FROM notifications n LEFT JOIN profiles pr ON pr.user_id=n.actor_user_id " +
-          "WHERE n.user_id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=n.user_id AND b.blocked_user_id=n.actor_user_id) OR (b.blocker_user_id=n.actor_user_id AND b.blocked_user_id=n.user_id)) AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=n.user_id AND mu.muted_user_id=n.actor_user_id) ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?"
+          // A moderation notice is the one thing a block or a mute must not hide:
+          // hiding the admin who judged the post would hide the judgement itself.
+          "WHERE n.user_id=? AND (n.kind='moderation' OR (NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=n.user_id AND b.blocked_user_id=n.actor_user_id) OR (b.blocker_user_id=n.actor_user_id AND b.blocked_user_id=n.user_id)) AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=n.user_id AND mu.muted_user_id=n.actor_user_id))) ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?"
         ).bind(user.id, limit + 1, offset).all();
         const notifications = (rows.results || []).slice(0, limit);
-        const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=notifications.user_id AND b.blocked_user_id=notifications.actor_user_id) OR (b.blocker_user_id=notifications.actor_user_id AND b.blocked_user_id=notifications.user_id)) AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=notifications.user_id AND mu.muted_user_id=notifications.actor_user_id)").bind(user.id).first();
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0 AND (kind='moderation' OR (NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=notifications.user_id AND b.blocked_user_id=notifications.actor_user_id) OR (b.blocker_user_id=notifications.actor_user_id AND b.blocked_user_id=notifications.user_id)) AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=notifications.user_id AND mu.muted_user_id=notifications.actor_user_id)))").bind(user.id).first();
         return respond({ ok:true, notifications, unread: Number(unread?.n || 0), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
@@ -2470,7 +2478,7 @@ export default {
       let reportId = '';
       try { reportId = decodeURIComponent(adminSocialReportMatch[1]); } catch { return respond({ ok:false, error:'report_not_found' }, 404); }
       try {
-        const report = await env.DB.prepare("SELECT id,post_id,status FROM post_reports WHERE id=?").bind(reportId).first();
+        const report = await env.DB.prepare("SELECT id,post_id,status,reason FROM post_reports WHERE id=?").bind(reportId).first();
         if (!report) return respond({ ok:false, error:'report_not_found' }, 404);
         if (report.status !== 'open') return respond({ ok:false, error:'already_reviewed', status:report.status }, 409);
         if (action === 'dismiss') {
@@ -2488,6 +2496,7 @@ export default {
           statements.push(env.DB.prepare("UPDATE profiles SET post_count=MAX(0,post_count-1),updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(post.user_id));
         }
         await env.DB.batch(statements);
+        if (post) await notifyModeration(env, { userId: post.user_id, adminId: user.id, postId: report.post_id, note: report.reason });
         return respond({ ok:true, action:'hide', hidden:true, post_id:report.post_id });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
@@ -2512,6 +2521,7 @@ export default {
           env.DB.prepare("UPDATE posts SET is_published=1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(postId),
           env.DB.prepare("UPDATE profiles SET post_count=post_count+1,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(post.user_id)
         ]);
+        await notifyModeration(env, { userId: post.user_id, adminId: user.id, postId, note: 'restored' });
         return respond({ ok:true, published:true, changed:true, post_id:postId });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
