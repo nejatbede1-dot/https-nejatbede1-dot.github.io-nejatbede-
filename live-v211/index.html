@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v250</title>
-<script>window.NEJAT_RELEASE={version:'v250',swVersion:'v250.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v251</title>
+<script>window.NEJAT_RELEASE={version:'v251',swVersion:'v251.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1753,7 +1753,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v250</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v251</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5452,7 +5452,8 @@ function socialProfilePostHTML(post,mine){
  const media=(Array.isArray(post.media)?post.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:320px;border-radius:10px;margin:6px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:6px 0" src="'+src+'">';}).join('');
  return '<div data-post-id="'+esc(post.id)+'" data-post-content="'+esc(post.content||'')+'" style="border-top:1px solid var(--border);padding:10px 0"><p style="white-space:pre-wrap;line-height:1.9;margin:0 0 6px">'+socialRichText(post.content)+'</p>'+media
   +'<small class="muted">'+socialNum(post.like_count)+' پسند · '+socialNum(post.comment_count)+' دیدگاه · '+esc(post.created_at||'')+((post.edited_at)?' · ویرایش‌شده':'')+'</small>'
-  +(mine?' <button class="btn secondary" type="button" onclick="editSocialPostCard(this,true)">ویرایش</button> <button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="deleteMySocialPost(\''+esc(post.id)+'\')">حذف</button>'
+  +(mine?' <button class="btn secondary" type="button" onclick="toggleSocialPin(\''+esc(post.id)+'\','+(Number(post.is_pinned)===1?'true':'false')+')">'+(Number(post.is_pinned)===1?'برداشتن سنجاق':'سنجاق به بالای پروفایل')+'</button>'
+        +' <button class="btn secondary" type="button" onclick="editSocialPostCard(this,true)">ویرایش</button> <button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="deleteMySocialPost(\''+esc(post.id)+'\')">حذف</button>'
           :' <button class="btn secondary" type="button" onclick="reportSocialPost(\''+esc(post.id)+'\')">گزارش</button>')
   +' <button class="btn secondary" type="button" data-save-id="'+esc(post.id)+'" data-saved="'+(Number(post.saved_by_me)===1?'1':'0')+'" onclick="toggleSocialSave(this)">'+(Number(post.saved_by_me)===1?'ذخیره‌شده':'ذخیره')+'</button>'
   +'</div>';
@@ -5484,7 +5485,8 @@ async function openSocialProfile(userId){
    +'</div>';
   const privateNote=Number(p.is_private)===1&&!mine&&!following?(pending?'<div class="notice">درخواست دنبال‌کردن تو در انتظار پذیرش صاحب این پروفایل است.</div>':'<div class="notice">این پروفایل خصوصی است؛ برای دیدن پست‌ها باید دنبال‌کردن را بپذیرد.</div>'):'';
   socialProfileView={userId,mine,offset:posts.length};
-  body.innerHTML=head+privateNote+'<div id="socialPublicPosts">'
+  const pinned=d.pinned?('<div style="border:1px solid var(--border);border-radius:12px;padding:8px;margin:10px 0;background:rgba(23,107,58,.05)"><small class="muted">📌 سنجاق‌شده</small>'+socialProfilePostHTML(d.pinned,mine)+'</div>'):'';
+  body.innerHTML=head+privateNote+pinned+'<div id="socialPublicPosts">'
    +(posts.length?posts.map(post=>socialProfilePostHTML(post,mine)).join(''):(privateNote?'':'<div class="empty">این کاربر هنوز پستی منتشر نکرده است.</div>'))
    +'</div><div class="row" style="margin-top:8px"><button class="btn secondary hidden" type="button" id="socialProfileMoreBtn" onclick="loadMoreSocialProfile()">پست‌های بیشتر</button></div>';
   const moreBtn=document.getElementById('socialProfileMoreBtn');
@@ -5503,6 +5505,15 @@ async function loadMoreSocialProfile(){
   if(moreBtn)moreBtn.classList.toggle('hidden',posts.length<20);
  }catch(e){toast('پست‌های بیشتر نیامد: '+e.message);}
  finally{moreBtn&&moreBtn.removeAttribute('disabled');}
+}
+async function toggleSocialPin(postId,unpin){
+ try{
+  await apiJson('/api/social/posts/'+encodeURIComponent(postId)+'/pin',{method:unpin?'DELETE':'POST',body:JSON.stringify({})});
+  toast(unpin?'سنجاق برداشته شد.':'پست به بالای پروفایل سنجاق شد.');
+  const view=socialProfileView;
+  if(view&&view.userId)await openSocialProfile(view.userId);
+  await loadSocialProfile();
+ }catch(e){toast('سنجاق انجام نشد: '+e.message);}
 }
 async function deleteMySocialPost(id){
  if(!confirm('این پست حذف شود؟ پسندها و دیدگاه‌هایش هم دیده نمی‌شوند.'))return;

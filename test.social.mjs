@@ -854,6 +854,42 @@ check(hiddenQueue.json.reports.some((row) => row.id === secondReport.json.report
 r = await request('PUT', commentReportUrl, { token: guestToken });
 check(r.status === 405 && /POST/.test(r.allow), 'reporting a comment must advertise POST');
 
+// --- one pinned post above the timeline ----------------------------------
+const pinTarget = mentioned.json.post.id, secondPinTarget = longThread.json.post.id;
+const pinUrl = (id) => `/api/social/posts/${id}/pin`;
+r = await request('POST', pinUrl(pinTarget));
+check(r.status === 401, 'pinning must need a session');
+r = await request('POST', pinUrl(pinTarget), { token: guestToken });
+check(r.status === 403 && r.json?.error === 'not_your_post', 'only the author may pin a post');
+r = await request('POST', pinUrl('no-such-post'), { token: authorToken });
+check(r.status === 404 && r.json?.error === 'post_not_found', 'pinning must need a live post');
+r = await request('POST', pinUrl(pinTarget), { token: authorToken });
+check(r.status === 200 && r.json.pinned === true, 'the author must be able to pin their post');
+let profileView = await request('GET', '/api/social/profiles/author');
+check(profileView.json.pinned && profileView.json.pinned.id === pinTarget, 'the profile must carry the pinned post');
+check(!profileView.json.posts.some((post) => post.id === pinTarget), 'a pinned post must not repeat in the timeline');
+r = await request('POST', pinUrl(secondPinTarget), { token: authorToken });
+check(r.status === 200, 'a second pin must be accepted');
+profileView = await request('GET', '/api/social/profiles/author');
+check(profileView.json.pinned.id === secondPinTarget, 'pinning a second post must release the first');
+check(profileView.json.posts.some((post) => post.id === pinTarget), 'the released post must return to the timeline');
+const pinnedRow = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id='author' AND is_pinned=1").get().n;
+check(pinnedRow === 1, 'one person must never hold two pins');
+r = await request('DELETE', pinUrl(secondPinTarget), { token: authorToken });
+check(r.status === 200 && r.json.pinned === false && r.json.changed === true, 'the author must be able to take the pin down');
+profileView = await request('GET', '/api/social/profiles/author');
+check(profileView.json.pinned === null, 'no pin must mean no pinned block');
+r = await request('DELETE', pinUrl(secondPinTarget), { token: authorToken });
+check(r.status === 200 && r.json.changed === false, 'taking down an absent pin must be a quiet no-op');
+r = await request('POST', pinUrl(secretPostId), { token: otherToken });
+check(r.status === 200, 'the owner of a private post must be able to pin it');
+const strangerView = await request('GET', '/api/social/profiles/other', { token: guestToken });
+check(strangerView.json.pinned === null, 'a pinned private post must stay hidden from a stranger');
+r = await request('DELETE', pinUrl(secretPostId), { token: otherToken });
+check(r.status === 200 && r.json.pinned === false, 'the private pin must be removable');
+r = await request('PUT', pinUrl(pinTarget), { token: authorToken });
+check(r.status === 405 && /POST/.test(r.allow) && /DELETE/.test(r.allow), 'the pin endpoint must advertise POST and DELETE');
+
 // --- choosing which notifications arrive ---------------------------------
 r = await request('GET', '/api/social/notification-preferences');
 check(r.status === 401, 'notification settings must need a session');
@@ -1003,6 +1039,7 @@ check(html.includes('async function loadAdminUserReports(') && html.includes("'/
 check(html.includes('async function reportSocialComment(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/report'"), 'a comment must be reportable from its row');
 check(html.includes('id="adminCommentReports"') && html.includes('async function resolveCommentReport('), 'the admin panel must carry the comment queue');
 check(html.includes('id="socialNotificationPrefs"') && html.includes('async function saveSocialNotificationPrefs('), 'the bell must carry its own switches');
+check(html.includes('async function toggleSocialPin(') && html.includes("const pinned=d.pinned?"), 'a profile must show and manage its pinned post');
 check(html.includes('async function runSocialCommentSearch(') && html.includes("'/api/social/comments/search?limit=10&q='"), 'the search box must also reach the discussions');
 check(html.includes('id="socialSearchComments"') && html.includes('دیدگاه‌های مرتبط'), 'related comments must have their own place');
 

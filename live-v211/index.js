@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v250';
-const SW_RELEASE = 'v250.0';
+const RELEASE_VERSION = 'v251';
+const SW_RELEASE = 'v251.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -440,7 +440,7 @@ const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
 const SOCIAL_NOTIFICATION_KINDS = ['follow','follow_request','like','comment','reply','comment_like','mention'];
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialPost: 20, socialEdit: 20, socialLike: 120, socialComment: 30, socialSave: 60, socialFollow: 40, socialReport: 20, socialPreferences: 30, socialBlock: 30, socialAvatar: 20, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialPost: 20, socialEdit: 20, socialLike: 120, socialComment: 30, socialSave: 60, socialFollow: 40, socialReport: 20, socialPreferences: 30, socialPin: 30, socialBlock: 30, socialAvatar: 20, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -1594,6 +1594,7 @@ export default {
     const socialUserMatch = url.pathname.match(/^\/api\/social\/users\/([^/]+)\/(report|mute)$/);
     const adminSocialReportMatch = url.pathname.match(/^\/api\/admin\/social-reports\/([^/]+)\/resolve$/);
     const socialCommentReportMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)\/report$/);
+    const socialPinMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/pin$/);
     const adminCommentReportMatch = url.pathname.match(/^\/api\/admin\/comment-reports\/([^/]+)\/resolve$/);
     const adminUserReportMatch = url.pathname.match(/^\/api\/admin\/user-reports\/([^/]+)\/resolve$/);
     if ((url.pathname.startsWith('/api/social/') || url.pathname.startsWith('/api/admin/social-reports') || url.pathname.startsWith('/api/admin/user-reports')) && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
@@ -1806,8 +1807,10 @@ export default {
         if (Number(p.is_private) && !Number(p.is_me) && !Number(p.is_following)) return respond({ ok: true, profile: { user_id:p.user_id,display_name:p.display_name,is_private:1,follower_count:p.follower_count,following_count:p.following_count,post_count:p.post_count,is_following:false,request_pending:Number(p.request_pending)===1 }, posts:[] });
         const limit = Number(url.searchParams.get('limit') || 20), offset = Number(url.searchParams.get('offset') || 0);
         if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 10000) return respond({ ok:false, error:'invalid_pagination' }, 400);
-        const posts = await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.edited_at,posts.comment_count,posts.created_at,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me,CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=posts.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT ? OFFSET ?").bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following),limit,offset).all();
-        return respond({ ok:true,profile:p,posts:(posts.results || []).map(row=>({...row,media:JSON.parse(row.media_json || '[]')})),pagination:{limit,offset}});
+        const pinned = offset === 0 ? await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.edited_at,posts.comment_count,posts.created_at,posts.is_pinned,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me,CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=posts.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND posts.is_pinned=1 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT 1")
+          .bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following)).first() : null;
+        const posts = await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.edited_at,posts.comment_count,posts.created_at,posts.is_pinned,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me,CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=posts.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND posts.is_pinned=0 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT ? OFFSET ?").bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following),limit,offset).all();
+        return respond({ ok:true,profile:p,pinned:pinned?{...pinned,media:JSON.parse(pinned.media_json || '[]')}:null,posts:(posts.results || []).map(row=>({...row,media:JSON.parse(row.media_json || '[]')})),pagination:{limit,offset}});
       } catch { return respond({ ok:false,error:'database_query_failed' },503); }
     }
 
@@ -2257,6 +2260,31 @@ export default {
 
     // A comment is reportable on its own: the post may be fine while the reply is
     // not. One open file per reporter, so pressing twice cannot bury the queue.
+    // A pinned post sits above the profile's timeline. One per person: pinning a
+    // second post releases the first, so "pinned" always means exactly one.
+    if (socialPinMatch && (request.method === 'POST' || request.method === 'DELETE')) {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limited = rateLimit(request, 'socialPin', RATE_LIMITS.socialPin, requestId);
+      if (limited) return limited;
+      let postId = '';
+      try { postId = decodeURIComponent(socialPinMatch[1]); } catch { return respond({ ok:false, error:'post_not_found' }, 404); }
+      try {
+        const post = await env.DB.prepare("SELECT id,user_id FROM posts WHERE id=? AND is_published=1 AND is_deleted=0").bind(postId).first();
+        if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
+        if (post.user_id !== user.id) return respond({ ok:false, error:'not_your_post' }, 403);
+        if (request.method === 'DELETE') {
+          const result = await env.DB.prepare("UPDATE posts SET is_pinned=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND is_pinned=1").bind(postId).run();
+          return respond({ ok:true, pinned:false, changed:Number(result?.meta?.changes || 0) === 1 });
+        }
+        await env.DB.batch([
+          env.DB.prepare("UPDATE posts SET is_pinned=0,updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND is_pinned=1 AND id<>?").bind(user.id, postId),
+          env.DB.prepare("UPDATE posts SET is_pinned=1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(postId)
+        ]);
+        return respond({ ok:true, pinned:true, post_id:postId });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
     // Notification preferences: silence one kind without losing the rest. Old
     // notifications stay; the switch only stops new ones from being written.
     if (url.pathname === '/api/social/notification-preferences' && (request.method === 'GET' || request.method === 'PUT')) {
@@ -4574,6 +4602,7 @@ const cartView = async (env, userId) => {
     if (url.pathname === '/api/social/mutes') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/comments/search') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/notification-preferences') return methodNotAllowed('GET, PUT, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/pin$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/mute$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (url.pathname === '/api/admin/user-reports') return methodNotAllowed('GET, OPTIONS');

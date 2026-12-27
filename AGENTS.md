@@ -32,7 +32,9 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   block (mutual invisibility), mute (silent), save, notifications, post and comment
   search (FTS5), report a post, a person or a single comment (`comment_reports`),
   and per-kind notification switches (`notification_mutes`, checked inside
-  `notifySocial` so a muted kind writes no row at all). Tables: `posts`,
+  `notifySocial` so a muted kind writes no row at all).
+- One pinned post per profile (`posts.is_pinned`); the profile response carries it
+  as `pinned` and keeps it out of the paged timeline, so it never repeats. Tables: `posts`,
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
   `post_reports`, `user_blocks`, `post_saves`, `notifications`, `comment_likes`
   (per-comment likes; the counter sits on `post_comments`).

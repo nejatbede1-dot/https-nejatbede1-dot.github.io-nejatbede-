@@ -57,7 +57,7 @@ try {
     'toggleSocialMute', 'unmuteSocialUser', 'loadSocialMutes', 'loadAdminUserReports', 'resolveUserReport', 'openSocialPost',
     'runSocialCommentSearch', 'loadSocialFeed', 'reportSocialComment',
     'loadAdminCommentReports', 'resolveCommentReport',
-    'loadSocialNotificationPrefs', 'saveSocialNotificationPrefs'].map((name) => [name, typeof window[name]]));
+    'loadSocialNotificationPrefs', 'saveSocialNotificationPrefs', 'toggleSocialPin'].map((name) => [name, typeof window[name]]));
   const missingHooks = hooks.filter(([, type]) => type !== 'function').map(([name]) => name);
   check('page actors exist', missingHooks.length === 0, missingHooks.join(', '));
 
