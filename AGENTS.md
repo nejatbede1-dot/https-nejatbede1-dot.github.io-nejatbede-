@@ -34,7 +34,11 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   `post_reports`, `user_blocks`, `post_saves`, `notifications`.
 - Social rules: rows are soft-deleted (`is_deleted`), counters move only when a
   row actually changed, and notifications are best-effort so they can never fail
-  the action that caused them.
+  the action that caused them. Blocking is mutual invisibility on every route —
+  feed, profile, like, comments (read and write), save, report, media and the
+  saved shelf — not just the feed. A reply notifies the answered comment's author
+  (`kind='reply'`, migration `0013`) and the post owner; comment pages are counted
+  in root comments so replies always travel with their parent.
 
 ## Environment quirks
 

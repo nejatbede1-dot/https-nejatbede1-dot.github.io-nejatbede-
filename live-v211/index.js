@@ -9,9 +9,9 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v236';
-const SW_RELEASE = 'v236.0';
-const RELEASE_DATE = '2026-12-26';
+const RELEASE_VERSION = 'v237';
+const SW_RELEASE = 'v237.0';
+const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
 // count is a UX limit rather than a storage guarantee.
@@ -1592,6 +1592,10 @@ export default {
           "SELECT m.storage_key,m.mime_type,p.user_id,p.visibility,p.is_published,p.is_deleted,COALESCE(pr.is_private,0) AS is_private FROM post_media m JOIN posts p ON p.id=m.post_id LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE m.id=?"
         ).bind(mediaId).first();
         if (!media || !Number(media.is_published) || Number(media.is_deleted)) return respond({ ok: false, error: 'media_not_found' }, 404);
+        if (viewer) {
+          const blocked = await env.DB.prepare("SELECT 1 AS x FROM user_blocks WHERE (blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?) LIMIT 1").bind(viewer.id, media.user_id, media.user_id, viewer.id).first();
+          if (blocked) return respond({ ok: false, error: 'media_not_found' }, 404);
+        }
         const access = await env.DB.prepare(
           "SELECT 1 AS allowed WHERE ?=? OR (?='public' AND (?=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=?))) OR (?='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=?))"
         ).bind(viewer?.id || '',media.user_id,media.visibility,Number(media.is_private),viewer?.id || '',media.user_id,media.visibility,viewer?.id || '',media.user_id).first();
@@ -1678,9 +1682,9 @@ export default {
         const blockEdge = viewer ? await env.DB.prepare("SELECT 1 AS x FROM user_blocks WHERE (blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?) LIMIT 1").bind(viewer.id,targetId,targetId,viewer.id).first() : null;
         if (blockEdge) return respond({ ok:false,error:'profile_not_found' },404);
         await env.DB.prepare("INSERT INTO profiles (id,user_id,display_name) VALUES (?,?,'کاربر نجات بده') ON CONFLICT(user_id) DO NOTHING").bind(crypto.randomUUID(),targetId).run();
-        const p = await env.DB.prepare("SELECT p.user_id,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,p.follower_count,p.following_count,p.post_count,CASE WHEN ?=p.user_id THEN 1 ELSE 0 END AS is_me,CASE WHEN EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id) THEN 1 ELSE 0 END AS is_following FROM profiles p JOIN users u ON u.id=p.user_id AND u.status='active' WHERE p.user_id=?").bind(viewer?.id || '',viewer?.id || '',targetId).first();
+        const p = await env.DB.prepare("SELECT p.user_id,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,p.follower_count,p.following_count,p.post_count,CASE WHEN ?=p.user_id THEN 1 ELSE 0 END AS is_me,CASE WHEN EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id) THEN 1 ELSE 0 END AS is_following,CASE WHEN EXISTS(SELECT 1 FROM follow_requests fr WHERE fr.follower_user_id=? AND fr.followed_user_id=p.user_id) THEN 1 ELSE 0 END AS request_pending FROM profiles p JOIN users u ON u.id=p.user_id AND u.status='active' WHERE p.user_id=?").bind(viewer?.id || '',viewer?.id || '',viewer?.id || '',targetId).first();
         if (!p) return respond({ ok: false, error: 'profile_not_found' }, 404);
-        if (Number(p.is_private) && !Number(p.is_me) && !Number(p.is_following)) return respond({ ok: true, profile: { user_id:p.user_id,display_name:p.display_name,is_private:1,follower_count:p.follower_count,following_count:p.following_count,post_count:p.post_count,is_following:false }, posts:[] });
+        if (Number(p.is_private) && !Number(p.is_me) && !Number(p.is_following)) return respond({ ok: true, profile: { user_id:p.user_id,display_name:p.display_name,is_private:1,follower_count:p.follower_count,following_count:p.following_count,post_count:p.post_count,is_following:false,request_pending:Number(p.request_pending)===1 }, posts:[] });
         const limit = Number(url.searchParams.get('limit') || 20), offset = Number(url.searchParams.get('offset') || 0);
         if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 10000) return respond({ ok:false, error:'invalid_pagination' }, 400);
         const posts = await env.DB.prepare("SELECT posts.id,posts.user_id,? AS display_name,posts.content,posts.post_type,posts.visibility,posts.like_count,posts.edited_at,posts.comment_count,posts.created_at,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=posts.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=posts.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me,CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=posts.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me FROM posts WHERE posts.user_id=? AND posts.is_published=1 AND posts.is_deleted=0 AND (posts.visibility='public' OR ?=1 OR (posts.visibility='followers' AND ?=1)) ORDER BY posts.created_at DESC,posts.id DESC LIMIT ? OFFSET ?").bind(p.display_name || 'کاربر نجات بده',viewer?.id || '',viewer?.id || '',targetId,Number(p.is_me),Number(p.is_following),limit,offset).all();
@@ -1864,7 +1868,7 @@ export default {
       try {
         const post=await env.DB.prepare("SELECT id,user_id,visibility FROM posts WHERE id=? AND is_published=1 AND is_deleted=0").bind(postId).first();
         if(!post)return respond({ok:false,error:'post_not_found'},404);
-        const access=await env.DB.prepare("SELECT 1 AS allowed FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id)))").bind(postId,user.id,user.id,user.id).first();
+        const access=await env.DB.prepare("SELECT 1 AS allowed FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id)))").bind(postId,user.id,user.id,user.id,user.id,user.id).first();
         if(!access)return respond({ok:false,error:'post_not_found'},404);
         if(request.method==='POST'){
           const r=await env.DB.prepare("INSERT OR IGNORE INTO post_likes (post_id,user_id) VALUES (?,?)").bind(postId,user.id).run();
@@ -1899,18 +1903,31 @@ export default {
       try {
         const post=await env.DB.prepare("SELECT id,user_id,visibility FROM posts WHERE id=? AND is_published=1 AND is_deleted=0").bind(postId).first();
         if(!post)return respond({ok:false,error:'post_not_found'},404);
-        const access=await env.DB.prepare("SELECT 1 AS allowed FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id)))").bind(postId,user?.id || '',user?.id || '',user?.id || '').first();
+        const access=await env.DB.prepare("SELECT 1 AS allowed FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows WHERE follower_user_id=? AND followed_user_id=p.user_id)))").bind(postId,user?.id || '',user?.id || '',user?.id || '',user?.id || '',user?.id || '').first();
         if(!access)return respond({ok:false,error:'post_not_found'},404);
         // Replies are one level deep: a reply cannot be answered by another reply,
         // otherwise a thread turns into an unbounded tree nobody can read.
+        let parentAuthorId=null;
         if(parentId){
-          const parent=await env.DB.prepare("SELECT id,parent_comment_id FROM post_comments WHERE id=? AND post_id=? AND is_deleted=0").bind(parentId,postId).first();
+          const parent=await env.DB.prepare("SELECT id,user_id,parent_comment_id FROM post_comments WHERE id=? AND post_id=? AND is_deleted=0").bind(parentId,postId).first();
           if(!parent||parent.parent_comment_id)return respond({ok:false,error:'invalid_parent_comment'},400);
+          parentAuthorId=parent.user_id;
         }
         if(request.method==='GET'){
-          const limit=Number(url.searchParams.get('limit')||30);if(!Number.isInteger(limit)||limit<1||limit>50)return respond({ok:false,error:'invalid_pagination'},400);
-          const rows=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,pr.display_name FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.post_id=? AND c.is_deleted=0 ORDER BY c.created_at ASC,c.id ASC LIMIT ?").bind(postId,limit).all();
-          return respond({ok:true,comments:rows.results||[]});
+          const limit=Number(url.searchParams.get('limit')||30),offset=Number(url.searchParams.get('offset')||0);
+          if(!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000)return respond({ok:false,error:'invalid_pagination'},400);
+          // Only root comments count toward the page; their replies ride along, so a
+          // post with a year of chat can still be read from the top down.
+          const roots=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,pr.display_name FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.post_id=? AND c.is_deleted=0 AND c.parent_comment_id IS NULL ORDER BY c.created_at ASC,c.id ASC LIMIT ? OFFSET ?").bind(postId,limit+1,offset).all();
+          const page=(roots.results||[]).slice(0,limit),hasMore=(roots.results||[]).length>limit;
+          let comments=page;
+          if(page.length){
+            const replies=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,pr.display_name FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.parent_comment_id IN ("+page.map(()=>'?').join(',')+") AND c.is_deleted=0 ORDER BY c.created_at ASC,c.id ASC").bind(...page.map(root=>root.id)).all();
+            const byParent=new Map();
+            for(const reply of replies.results||[]){const list=byParent.get(reply.parent_comment_id)||[];list.push(reply);byParent.set(reply.parent_comment_id,list);}
+            comments=page.flatMap(root=>[root,...(byParent.get(root.id)||[])]);
+          }
+          return respond({ok:true,comments,pagination:{limit,offset,has_more:hasMore}});
         }
         const id=crypto.randomUUID();
         await env.DB.batch([
@@ -1918,7 +1935,14 @@ export default {
           env.DB.prepare("INSERT INTO post_comments (id,post_id,user_id,content,parent_comment_id) VALUES (?,?,?,?,?)").bind(id,postId,user.id,content,parentId),
           env.DB.prepare("UPDATE posts SET comment_count=comment_count+1 WHERE id=?").bind(postId)
         ]);
-        await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'comment',postId,commentId:id});
+        // A reply belongs to the person it answers; the post owner hears about it
+        // too unless that is the same person.
+        if(parentAuthorId){
+          await notifySocial(env,{userId:parentAuthorId,actorUserId:user.id,kind:'reply',postId,commentId:id});
+          if(post.user_id!==parentAuthorId) await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'comment',postId,commentId:id});
+        } else {
+          await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'comment',postId,commentId:id});
+        }
         return respond({ok:true,comment:{id,post_id:postId,user_id:user.id,content,parent_id:parentId}},201);
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
@@ -1936,7 +1960,7 @@ export default {
           "FROM notifications n LEFT JOIN profiles pr ON pr.user_id=n.actor_user_id " +
           "WHERE n.user_id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=n.user_id AND b.blocked_user_id=n.actor_user_id) OR (b.blocker_user_id=n.actor_user_id AND b.blocked_user_id=n.user_id)) ORDER BY n.created_at DESC, n.id DESC LIMIT ?"
         ).bind(user.id, limit).all();
-        const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0").bind(user.id).first();
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=notifications.user_id AND b.blocked_user_id=notifications.actor_user_id) OR (b.blocker_user_id=notifications.actor_user_id AND b.blocked_user_id=notifications.user_id))").bind(user.id).first();
         return respond({ ok:true, notifications: rows.results || [], unread: Number(unread?.n || 0) });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
@@ -1967,7 +1991,7 @@ export default {
       let postId = '';
       try { postId = decodeURIComponent(socialReportMatch[1]); } catch { return respond({ ok:false, error:'invalid_post_target' }, 400); }
       try {
-        const post = await env.DB.prepare("SELECT id,user_id FROM posts WHERE id=? AND is_published=1 AND is_deleted=0 LIMIT 1").bind(postId).first();
+        const post = await env.DB.prepare("SELECT p.id,p.user_id FROM posts p WHERE p.id=? AND p.is_published=1 AND p.is_deleted=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) LIMIT 1").bind(postId, user.id, user.id).first();
         if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
         if (post.user_id === user.id) return respond({ ok:false, error:'cannot_report_own_post' }, 400);
         const reportId = crypto.randomUUID();
@@ -2087,8 +2111,8 @@ export default {
       try { postId = decodeURIComponent(socialSaveMatch[1]); } catch { return respond({ ok:false, error:'invalid_post_target' }, 400); }
       try {
         const post = await env.DB.prepare(
-          "SELECT p.id FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND p.is_published=1 AND p.is_deleted=0 AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) LIMIT 1"
-        ).bind(postId, user.id, user.id, user.id).first();
+          "SELECT p.id FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND p.is_published=1 AND p.is_deleted=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) LIMIT 1"
+        ).bind(postId, user.id, user.id, user.id, user.id, user.id).first();
         if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
         if (request.method === 'POST') {
           const result = await env.DB.prepare("INSERT OR IGNORE INTO post_saves (post_id,user_id) VALUES (?,?)").bind(postId, user.id).run();
@@ -2110,8 +2134,9 @@ export default {
           "(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=p.id) AS media_json," +
           "1 AS saved_by_me FROM post_saves sv JOIN posts p ON p.id=sv.post_id JOIN users u ON u.id=p.user_id AND u.status='active' " +
           "LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE sv.user_id=? AND p.is_published=1 AND p.is_deleted=0 " +
+          "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
           "ORDER BY sv.created_at DESC, p.id DESC LIMIT ? OFFSET ?"
-        ).bind(user.id, limit, offset).all();
+        ).bind(user.id, user.id, user.id, limit, offset).all();
         return respond({ ok:true, posts:(rows.results || []).map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }

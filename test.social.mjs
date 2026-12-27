@@ -315,14 +315,32 @@ bell = await request('GET', '/api/social/notifications', { token: authorToken })
 const commentBell = bell.json.notifications.find((n) => n.kind === 'comment');
 check(Boolean(commentBell) && commentBell.actor_user_id === 'guestuser', 'a comment must ring the author bell');
 check(commentBell.comment_id, 'a comment bell must point at the comment');
+const bellCommentId = commentBell.comment_id;
+
+// A reply answers a person, so that person must hear it — the post owner is not
+// the only one with a stake in the thread.
+await request('POST', `/api/social/posts/${bellPostId}/comments`, { body: { content: 'پاسخ برای اعلان', parent_id: bellCommentId }, token: otherToken });
+const replyBell = await request('GET', '/api/social/notifications', { token: guestToken });
+const replyNotice = replyBell.json.notifications.find((n) => n.kind === 'reply');
+check(Boolean(replyNotice) && replyNotice.actor_user_id === 'other' && replyNotice.comment_id, 'a reply must ring the author of the answered comment');
+bell = await request('GET', '/api/social/notifications', { token: authorToken });
+check(bell.json.notifications.some((n) => n.kind === 'comment' && n.actor_user_id === 'other'), 'the post owner must also hear about a reply');
+await request('POST', `/api/social/posts/${bellPostId}/comments`, { body: { content: 'پاسخ به خودم', parent_id: bellCommentId }, token: guestToken });
+const selfReplyBell = await request('GET', '/api/social/notifications', { token: guestToken });
+check(!selfReplyBell.json.notifications.some((n) => n.kind === 'reply' && n.actor_user_id === 'guestuser'), 'answering my own comment must not notify me');
 
 db.prepare("DELETE FROM follows WHERE follower_user_id = 'other' AND followed_user_id = 'author'").run();
 db.prepare("UPDATE profiles SET is_private = 1 WHERE user_id = 'author'").run();
 const asked = await request('POST', '/api/social/follow/author', { token: otherToken });
 check(asked.json?.request_pending === true, 'a private profile must receive a follow request');
+const pendingProfile = await request('GET', '/api/social/profiles/author', { token: otherToken });
+check(Number(pendingProfile.json?.profile?.request_pending) === 1, 'a pending request must show on the private profile');
+check(Number(pendingProfile.json?.profile?.is_following) === 0, 'a pending request is not a follow yet');
 bell = await request('GET', '/api/social/notifications', { token: authorToken });
 check(bell.json.notifications.some((n) => n.kind === 'follow_request' && n.actor_user_id === 'other'), 'a follow request must ring the bell');
 await request('POST', '/api/social/follow-requests/other/accept', { token: authorToken });
+const acceptedProfile = await request('GET', '/api/social/profiles/author', { token: otherToken });
+check(Number(acceptedProfile.json?.profile?.request_pending) === 0 && Number(acceptedProfile.json?.profile?.is_following) === 1, 'accepting must clear the pending flag');
 const acceptedBell = await request('GET', '/api/social/notifications', { token: otherToken });
 check(acceptedBell.json.notifications.some((n) => n.kind === 'follow' && n.actor_user_id === 'author'), 'an accepted request must tell the follower');
 db.prepare("UPDATE profiles SET is_private = 0 WHERE user_id = 'author'").run();
@@ -396,6 +414,35 @@ r = await request('DELETE', `/api/social/posts/${searchPostId}/comments/${thread
 check(r.status === 200 && r.json?.removed === 2, 'deleting a parent must take its reply with it');
 const countAfter = Number(db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(searchPostId).comment_count);
 check(countAfter === countBefore - 2, 'the counter must drop by the whole removed thread');
+
+// --- a long thread pages by root, with its replies riding along ---------
+const longThread = await request('POST', '/api/social/posts', { body: { content: 'پست رشتهٔ بلند', visibility: 'public' }, token: authorToken });
+const longThreadId = longThread.json.post.id;
+const rootIds = [];
+const rootContents = ['ریشهٔ یک', 'ریشهٔ دو', 'ریشهٔ سه'];
+for (let index = 0; index < rootContents.length; index += 1) {
+  const root = await request('POST', `/api/social/posts/${longThreadId}/comments`, { body: { content: rootContents[index] }, token: guestToken });
+  rootIds.push(root.json.comment.id);
+  db.prepare('UPDATE post_comments SET created_at = ? WHERE id = ?').run(`2026-12-26 10:00:0${index + 1}`, root.json.comment.id);
+}
+const firstReply = await request('POST', `/api/social/posts/${longThreadId}/comments`, { body: { content: 'پاسخ ریشهٔ یک', parent_id: rootIds[0] }, token: otherToken });
+db.prepare('UPDATE post_comments SET created_at = ? WHERE id = ?').run('2026-12-26 10:00:04', firstReply.json.comment.id);
+const lastReply = await request('POST', `/api/social/posts/${longThreadId}/comments`, { body: { content: 'پاسخ ریشهٔ سه', parent_id: rootIds[2] }, token: otherToken });
+db.prepare('UPDATE post_comments SET created_at = ? WHERE id = ?').run('2026-12-26 10:00:05', lastReply.json.comment.id);
+
+let threadPage = await request('GET', `/api/social/posts/${longThreadId}/comments?limit=2&offset=0`);
+check(threadPage.status === 200 && threadPage.json.pagination?.limit === 2 && threadPage.json.pagination?.offset === 0, 'the thread must echo its page window');
+check(threadPage.json.comments.filter((comment) => !comment.parent_comment_id).length === 2, 'a comment page must hold only two roots');
+check(threadPage.json.pagination.has_more === true, 'a longer thread must advertise another page');
+check(threadPage.json.comments.some((comment) => comment.content === 'پاسخ ریشهٔ یک'), 'a reply must ride with its root');
+check(!threadPage.json.comments.some((comment) => comment.content === 'ریشهٔ سه'), 'a later root must stay out of the first page');
+check(!threadPage.json.comments.some((comment) => comment.content === 'پاسخ ریشهٔ سه'), 'a reply of an unseen root must stay out too');
+threadPage = await request('GET', `/api/social/posts/${longThreadId}/comments?limit=2&offset=2`);
+check(threadPage.json.comments.some((comment) => comment.content === 'ریشهٔ سه'), 'the second page must hold the rest');
+check(threadPage.json.comments.some((comment) => comment.content === 'پاسخ ریشهٔ سه'), 'the last page must carry its own reply');
+check(threadPage.json.pagination.has_more === false, 'the last page must say there is nothing more');
+r = await request('GET', `/api/social/posts/${longThreadId}/comments?offset=-1`);
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a negative comment offset must be refused');
 
 // --- profile pagination -------------------------------------------------
 const paged = await request('GET', `/api/social/profiles/author?limit=1&offset=1`, { token: guestToken });
@@ -471,9 +518,38 @@ check(Number(db.prepare("SELECT COUNT(*) AS n FROM follows WHERE (follower_user_
 let blocks = await request('GET', '/api/social/blocks', { token: guestToken });
 check(blocks.json.blocks.some((row) => row.blocked_user_id === 'other'), 'the block list must show who I blocked');
 check(Number(db.prepare("SELECT follower_count FROM profiles WHERE user_id='other'").get().follower_count) === Number(db.prepare("SELECT COUNT(*) AS n FROM follows WHERE followed_user_id='other'").get().n), 'blocking must leave the follower counters honest');
-await request('POST', `/api/social/posts/${otherVisible.id}/like`, { token: guestToken });
+// A block must hold on every door, not just the feed: knowing the post id is
+// not a way around it.
+db.prepare("INSERT INTO post_media (id, post_id, media_type, storage_key, mime_type) VALUES (?,?,?,?,?)")
+  .run('media-blocked', otherVisible.id, 'image', 'social/other/blocked.jpg', 'image/jpeg');
+db.prepare("INSERT INTO post_saves (post_id, user_id) VALUES (?,?)").run(otherVisible.id, 'guestuser');
+r = await request('POST', `/api/social/posts/${otherVisible.id}/like`, { token: guestToken });
+check(r.status === 404 && r.json?.error === 'post_not_found', 'a blocked post must not be likeable');
+r = await request('GET', `/api/social/posts/${otherVisible.id}/comments`, { token: guestToken });
+check(r.status === 404, 'a blocked thread must not be readable');
+r = await request('POST', `/api/social/posts/${otherVisible.id}/comments`, { body: { content: 'سلام' }, token: guestToken });
+check(r.status === 404, 'a blocked post must not take comments');
+r = await request('POST', `/api/social/posts/${otherVisible.id}/save`, { token: guestToken });
+check(r.status === 404, 'a blocked post must not be savable');
+r = await request('POST', `/api/social/posts/${otherVisible.id}/report`, { body: { reason: 'spam' }, token: guestToken });
+check(r.status === 404, 'a blocked post must not be reportable');
+let shelfWhileBlocked = await request('GET', '/api/social/saved', { token: guestToken });
+check(!shelfWhileBlocked.json.posts.some((post) => post.id === otherVisible.id), 'a blocked author must leave my saved shelf');
+const mediaEnv = { ...env, SOCIAL_MEDIA: { async put() {}, async get() { return { body: new Uint8Array([1, 2, 3]), size: 3, httpMetadata: { contentType: 'image/jpeg' } }; }, async delete() {} } };
+let mediaRead = await worker.fetch(new Request('https://example.com/api/social/media/media-blocked', { headers: { Authorization: `Bearer ${guestToken}` } }), mediaEnv);
+check(mediaRead.status === 404, 'a blocked reader must not fetch the media');
+mediaRead = await worker.fetch(new Request('https://example.com/api/social/media/media-blocked', { headers: { Authorization: `Bearer ${otherToken}` } }), mediaEnv);
+check(mediaRead.status === 200, 'the owner must still read their own media');
 const blockBell = await request('GET', '/api/social/notifications', { token: otherToken });
 check(!blockBell.json.notifications.some((n) => n.actor_user_id === 'guestuser'), 'a blocked person must not ring the bell');
+
+// A bell that counts what it hides is worse than no bell.
+db.prepare("DELETE FROM notifications WHERE user_id='guestuser'").run();
+db.prepare("INSERT INTO notifications (id, user_id, actor_user_id, kind, post_id) VALUES ('blocked-bell','guestuser','other','like',?)").run(otherVisible.id);
+const blockedUnread = await request('GET', '/api/social/notifications', { token: guestToken });
+check(!blockedUnread.json.notifications.some((n) => n.id === 'blocked-bell'), 'a blocked actor must stay out of the list');
+check(blockedUnread.json.unread === 0, 'a blocked actor must stay out of the unread counter');
+
 r = await request('DELETE', '/api/social/blocks/other', { token: guestToken });
 check(r.status === 200 && r.json?.blocked === false && r.json?.removed === true, 'unblocking must lift the block');
 r = await request('DELETE', '/api/social/blocks/other', { token: guestToken });
@@ -490,6 +566,10 @@ check(html.includes('async function blockSocialUser(') && html.includes('id="soc
 check(html.includes('function replyToSocialComment(') && html.includes('data-parent-id'), 'a comment must be answerable');
 check(html.includes('async function loadMoreSocialProfile(') && html.includes('id="socialProfileMoreBtn"'), 'a long profile must page its posts');
 check(html.includes('id="adminSocialReports"') && html.includes('async function loadAdminSocialReports(') && html.includes('async function resolveSocialReport('), 'an admin must see and judge reports');
+check(html.includes("n.kind==='reply'") && html.includes('به دیدگاه تو پاسخ داد'), 'the bell must read a reply as a reply, not a wall comment');
+check(html.includes('socialCommentStore') && html.includes('store.hasMore') && html.includes('دیدگاه‌های بیشتر'), 'a long thread must offer a next page');
+check(html.includes("'/comments?limit=20&offset='"), 'the thread page must ask the server for its offset');
+check(html.includes('p.request_pending') && html.includes('درخواست در انتظار'), 'a pending follow request must be visible on the profile');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 
