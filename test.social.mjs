@@ -854,6 +854,40 @@ check(hiddenQueue.json.reports.some((row) => row.id === secondReport.json.report
 r = await request('PUT', commentReportUrl, { token: guestToken });
 check(r.status === 405 && /POST/.test(r.allow), 'reporting a comment must advertise POST');
 
+// --- choosing which notifications arrive ---------------------------------
+r = await request('GET', '/api/social/notification-preferences');
+check(r.status === 401, 'notification settings must need a session');
+r = await request('GET', '/api/social/notification-preferences', { token: authorToken });
+check(r.status === 200 && Array.isArray(r.json.kinds) && r.json.kinds.length === 7, 'every notification kind must be offered');
+check(Array.isArray(r.json.muted) && r.json.muted.length === 0, 'nothing must be silenced by default');
+r = await request('PUT', '/api/social/notification-preferences', { token: authorToken, body: { muted: ['like', 'nonsense'] } });
+check(r.status === 400 && r.json?.error === 'invalid_notification_kind', 'an unknown kind must be refused');
+r = await request('PUT', '/api/social/notification-preferences', { token: authorToken, body: { muted: 'like' } });
+check(r.status === 400 && r.json?.error === 'invalid_muted_list', 'the muted list must be a list');
+r = await request('PUT', '/api/social/notification-preferences', { token: authorToken, body: { muted: ['like', 'like'] } });
+check(r.status === 200 && r.json.muted.length === 1 && r.json.muted[0] === 'like', 'duplicates must collapse');
+r = await request('GET', '/api/social/notification-preferences', { token: authorToken });
+check(r.json.muted.length === 1 && r.json.muted[0] === 'like', 'the choice must survive a reload');
+
+const likeCount = () => db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id='author' AND kind='like'").get().n;
+const commentCount = () => db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id='author' AND kind='comment'").get().n;
+db.prepare("DELETE FROM post_likes WHERE post_id=? AND user_id='other'").run(talkId);
+db.prepare("DELETE FROM notifications WHERE user_id='author' AND kind IN ('like','comment')").run();
+await request('POST', `/api/social/posts/${talkId}/like`, { token: otherToken });
+check(likeCount() === 0, 'a silenced kind must not write a notification');
+const commentsBefore = commentCount();
+const mutedComment = await request('POST', `/api/social/posts/${talkId}/comments`, { body: { content: 'دیدگاه در زمان بی‌صدایی' }, token: guestToken });
+check(mutedComment.status === 201 && commentCount() === commentsBefore + 1, 'the other kinds must keep working while one is silenced');
+
+r = await request('PUT', '/api/social/notification-preferences', { token: authorToken, body: { muted: [] } });
+check(r.status === 200 && r.json.muted.length === 0, 'the switches must all turn back on');
+db.prepare("DELETE FROM post_likes WHERE post_id=? AND user_id='other'").run(talkId);
+db.prepare("DELETE FROM notifications WHERE user_id='author' AND kind='like'").run();
+await request('POST', `/api/social/posts/${talkId}/like`, { token: otherToken });
+check(likeCount() === 1, 'turning the switch back on must let the next notification through');
+r = await request('POST', '/api/social/notification-preferences', { token: authorToken });
+check(r.status === 405 && /GET/.test(r.allow) && /PUT/.test(r.allow), 'the settings endpoint must advertise GET and PUT');
+
 // --- no list of people has a silent ceiling ------------------------------
 db.prepare('DELETE FROM follows').run();
 db.prepare("INSERT INTO follows (follower_user_id, followed_user_id) VALUES ('other','author'),('guestuser','author'),('author','guestuser'),('author','other')").run();
@@ -968,6 +1002,7 @@ check(html.includes('id="socialMyMutes"') && html.includes('async function unmut
 check(html.includes('async function loadAdminUserReports(') && html.includes("'/api/admin/user-reports/'"), 'the admin panel must carry the person queue');
 check(html.includes('async function reportSocialComment(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/report'"), 'a comment must be reportable from its row');
 check(html.includes('id="adminCommentReports"') && html.includes('async function resolveCommentReport('), 'the admin panel must carry the comment queue');
+check(html.includes('id="socialNotificationPrefs"') && html.includes('async function saveSocialNotificationPrefs('), 'the bell must carry its own switches');
 check(html.includes('async function runSocialCommentSearch(') && html.includes("'/api/social/comments/search?limit=10&q='"), 'the search box must also reach the discussions');
 check(html.includes('id="socialSearchComments"') && html.includes('دیدگاه‌های مرتبط'), 'related comments must have their own place');
 

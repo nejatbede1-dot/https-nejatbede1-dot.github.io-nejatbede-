@@ -56,7 +56,8 @@ try {
   const hooks = await page.evaluate(() => ['socialRichText', 'shareSocialPost', 'toggleSocialCommentLike', 'reportSocialUser',
     'toggleSocialMute', 'unmuteSocialUser', 'loadSocialMutes', 'loadAdminUserReports', 'resolveUserReport', 'openSocialPost',
     'runSocialCommentSearch', 'loadSocialFeed', 'reportSocialComment',
-    'loadAdminCommentReports', 'resolveCommentReport'].map((name) => [name, typeof window[name]]));
+    'loadAdminCommentReports', 'resolveCommentReport',
+    'loadSocialNotificationPrefs', 'saveSocialNotificationPrefs'].map((name) => [name, typeof window[name]]));
   const missingHooks = hooks.filter(([, type]) => type !== 'function').map(([name]) => name);
   check('page actors exist', missingHooks.length === 0, missingHooks.join(', '));
 

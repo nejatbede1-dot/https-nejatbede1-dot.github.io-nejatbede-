@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v249';
-const SW_RELEASE = 'v249.0';
+const RELEASE_VERSION = 'v250';
+const SW_RELEASE = 'v250.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -439,7 +439,8 @@ const AUTH_RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 300;
 const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialPost: 20, socialEdit: 20, socialLike: 120, socialComment: 30, socialSave: 60, socialFollow: 40, socialReport: 20, socialBlock: 30, socialAvatar: 20, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
+const SOCIAL_NOTIFICATION_KINDS = ['follow','follow_request','like','comment','reply','comment_like','mention'];
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialPost: 20, socialEdit: 20, socialLike: 120, socialComment: 30, socialSave: 60, socialFollow: 40, socialReport: 20, socialPreferences: 30, socialBlock: 30, socialAvatar: 20, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -611,6 +612,8 @@ async function notifySocial(env, { userId, actorUserId, kind, postId = null, com
     const blocked = await env.DB.prepare("SELECT 1 AS x FROM user_blocks WHERE (blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?) LIMIT 1")
       .bind(userId, actorUserId, actorUserId, userId).first();
     if (blocked) return false;
+    const muted = await env.DB.prepare("SELECT 1 AS x FROM notification_mutes WHERE user_id=? AND kind=?").bind(userId, kind).first();
+    if (muted) return false;
     const result = await env.DB.prepare(
       "INSERT INTO notifications (id,user_id,actor_user_id,kind,post_id,comment_id) " +
       "SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND actor_user_id=? AND kind=? AND COALESCE(post_id,'')=COALESCE(?,'') AND is_read=0)"
@@ -2254,6 +2257,34 @@ export default {
 
     // A comment is reportable on its own: the post may be fine while the reply is
     // not. One open file per reporter, so pressing twice cannot bury the queue.
+    // Notification preferences: silence one kind without losing the rest. Old
+    // notifications stay; the switch only stops new ones from being written.
+    if (url.pathname === '/api/social/notification-preferences' && (request.method === 'GET' || request.method === 'PUT')) {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      if (request.method === 'GET') {
+        try {
+          const rows = await env.DB.prepare("SELECT kind FROM notification_mutes WHERE user_id=? ORDER BY kind").bind(user.id).all();
+          return respond({ ok:true, muted:(rows.results || []).map((row) => row.kind), kinds:SOCIAL_NOTIFICATION_KINDS });
+        } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+      }
+      const limited = rateLimit(request, 'socialPreferences', RATE_LIMITS.socialPreferences, requestId);
+      if (limited) return limited;
+      if (!requireJsonContentType(request)) return respond({ ok:false, error:'content_type_required' }, 415);
+      const parsed = await parseBody(request, 4096);
+      if (parsed.error) return respond({ ok:false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const raw = parsed.body?.muted;
+      if (!Array.isArray(raw)) return respond({ ok:false, error:'invalid_muted_list' }, 400);
+      if (raw.some((kind) => !SOCIAL_NOTIFICATION_KINDS.includes(kind))) return respond({ ok:false, error:'invalid_notification_kind' }, 400);
+      const muted = [...new Set(raw)];
+      try {
+        const statements = [env.DB.prepare("DELETE FROM notification_mutes WHERE user_id=?").bind(user.id)];
+        for (const kind of muted) statements.push(env.DB.prepare("INSERT INTO notification_mutes (user_id,kind) VALUES (?,?)").bind(user.id, kind));
+        await env.DB.batch(statements);
+        return respond({ ok:true, muted, kinds:SOCIAL_NOTIFICATION_KINDS });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
     if (socialCommentReportMatch && request.method === 'POST') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
@@ -4542,6 +4573,7 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
     if (url.pathname === '/api/social/mutes') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/comments/search') return methodNotAllowed('GET, OPTIONS');
+    if (url.pathname === '/api/social/notification-preferences') return methodNotAllowed('GET, PUT, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/mute$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (url.pathname === '/api/admin/user-reports') return methodNotAllowed('GET, OPTIONS');
