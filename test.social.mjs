@@ -92,7 +92,9 @@ let r = await request('DELETE', '/api/social/posts/does-not-exist');
 check(r.status === 401 && r.json?.error === 'unauthorized', 'deleting a post without a session must be 401');
 
 r = await request('GET', '/api/social/posts/anything');
-check(r.status === 405 && /DELETE/.test(r.allow), 'reading a single post must answer 405 and advertise DELETE');
+check(r.status === 404 && r.json?.error === 'post_not_found', 'reading a missing post must be 404, not a leak');
+r = await request('PUT', '/api/social/posts/anything');
+check(r.status === 405 && /GET/.test(r.allow) && /DELETE/.test(r.allow), 'other methods must advertise GET and DELETE');
 
 // --- avatar: one deterministic slot per user ----------------------------
 const avatarFiles = new Map();
@@ -430,6 +432,16 @@ found = await request('GET', '/api/social/search?q=' + encodeURIComponent('#نج
 check(found.json.kind === 'tag' && found.json.posts.some((post) => post.id === searchPostId), 'a hashtag search must find the tagged post');
 found = await request('GET', '/api/social/search?q=' + encodeURIComponent('%'), { token: guestToken });
 check(found.status === 200 && found.json.posts.length === 0, 'a wildcard must be treated as a literal character');
+const pagedOne = await request('POST', '/api/social/posts', { body: { content: 'صفحه‌بندی یک' }, token: authorToken });
+const pagedTwo = await request('POST', '/api/social/posts', { body: { content: 'صفحه‌بندی دو' }, token: authorToken });
+check(pagedOne.status === 201 && pagedTwo.status === 201, 'two posts must be created for the paging check');
+const searchPaged = await request('GET', '/api/social/search?limit=1&q=' + encodeURIComponent('صفحه‌بندی'));
+check(searchPaged.json.posts.length === 1 && searchPaged.json.pagination.has_more === true, 'search must report a next page');
+const searchPagedNext = await request('GET', '/api/social/search?limit=1&offset=1&q=' + encodeURIComponent('صفحه‌بندی'));
+check(searchPagedNext.json.posts.length === 1 && searchPagedNext.json.posts[0].id !== searchPaged.json.posts[0].id, 'search offset must move to the second hit');
+const peoplePaged = await request('GET', '/api/social/people?limit=1');
+const peoplePagedNext = await request('GET', '/api/social/people?limit=1&offset=1');
+check(peoplePaged.json.pagination.has_more === true && peoplePagedNext.json.people[0].user_id !== peoplePaged.json.people[0].user_id, 'people discovery must page past the first card');
 
 // --- saving: my private shelf ------------------------------------------
 r = await request('POST', `/api/social/posts/${searchPostId}/save`);
@@ -680,8 +692,38 @@ const blocksNext = await request('GET', '/api/social/blocks?limit=1&cursor=' + e
 check(blocksNext.json.blocks[0].blocked_user_id !== blocksFirst.json.blocks[0].blocked_user_id && blocksNext.json.pagination.has_more === false, 'the block cursor must reach the second person');
 db.prepare('DELETE FROM user_blocks').run();
 
+// --- one post by id: the bell no longer depends on the feed page ---------
+let single = await request('GET', `/api/social/posts/${searchPostId}`);
+check(single.status === 200 && single.json.post.id === searchPostId, 'a single post must be readable by id');
+check(Number(single.json.post.saved_by_me) === 0 || Number(single.json.post.saved_by_me) === 1, 'a single post must report my save state');
+check(Number(single.json.post.liked_by_me) === 0 || Number(single.json.post.liked_by_me) === 1, 'a single post must report my like state');
+single = await request('GET', `/api/social/posts/${privatePost.id}`, { token: guestToken });
+check(single.status === 404, 'a private post must stay 404 by id');
+single = await request('GET', '/api/social/posts/does-not-exist');
+check(single.status === 404, 'a missing post must be 404 by id');
+db.prepare("INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ('author','guestuser')").run();
+single = await request('GET', `/api/social/posts/${searchPostId}`, { token: guestToken });
+check(single.status === 404, 'a block must hide a post even when addressed by id');
+db.prepare('DELETE FROM user_blocks').run();
+
+// --- a write flood must be refused before it reaches the database -------
+let saveLimit = 0;
+for (let i = 0; i < 90; i += 1) {
+  const rr = await request('POST', `/api/social/posts/${searchPostId}/save`, { token: guestToken });
+  if (rr.status === 429) { saveLimit = rr.json?.error === 'rate_limited' ? 429 : -1; break; }
+}
+check(saveLimit === 429, 'a save flood must be refused with 429 rate_limited');
+let commentLimit = 0;
+for (let i = 0; i < 45; i += 1) {
+  const rr = await request('POST', `/api/social/posts/${searchPostId}/comments`, { body: { content: `سیل ${i}` }, token: guestToken });
+  if (rr.status === 429) { commentLimit = rr.json?.error === 'rate_limited' ? 429 : -1; break; }
+}
+check(commentLimit === 429, 'a comment flood must be refused with 429 rate_limited');
+
 // --- the new sections must reach the page -------------------------------
-check(html.includes('id="socialSearchQuery"') && html.includes('async function runSocialSearch(') && html.includes("'/api/social/search?limit=20&q='"), 'the page must search posts');
+check(html.includes('id="socialSearchQuery"') && html.includes('async function runSocialSearch(') && html.includes("'/api/social/search?limit=20&offset='"), 'the page must search posts');
+check(html.includes('data-social-more="search"') && html.includes('data-social-more="people"'), 'search and discovery must scroll for more');
+check(html.includes('socialBellTimer') && html.includes("visibilityState!=='visible'"), 'the bell must refresh itself while the tab is visible');
 check(html.includes('async function toggleSocialSave(') && html.includes("'/save'"), 'the page must save and unsave posts');
 check(html.includes('id="socialMySaved"') && html.includes('async function loadSocialSaved('), 'my profile must show the saved shelf');
 check(html.includes('async function reportSocialPost(') && html.includes("/report'"), 'the page must report a post');
@@ -708,6 +750,7 @@ check(html.includes('async function openSocialPost(') && html.includes('>دید�
 check(html.includes('function queueSocialSearch(') && html.includes('oninput="queueSocialSearch()"'), 'typing must search after a pause');
 check(html.includes('data-social-more="notifications"'), 'the bell must load older events as it scrolls');
 check(html.includes('data-social-more="saved"') && html.includes('loadSocialSaved(true)'), 'the saved shelf must load its next page as it scrolls');
+check(html.includes('function socialFeedCardHTML(') && html.includes("'/api/social/posts/'+encodeURIComponent(postId)"), 'a bell must fetch the post itself when the first feed page lacks it');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 
