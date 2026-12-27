@@ -55,7 +55,8 @@ try {
   await page.waitForFunction(() => typeof window.showTab === 'function', null, { timeout: 30000 });
   const hooks = await page.evaluate(() => ['socialRichText', 'shareSocialPost', 'toggleSocialCommentLike', 'reportSocialUser',
     'toggleSocialMute', 'unmuteSocialUser', 'loadSocialMutes', 'loadAdminUserReports', 'resolveUserReport', 'openSocialPost',
-    'runSocialCommentSearch', 'loadSocialFeed'].map((name) => [name, typeof window[name]]));
+    'runSocialCommentSearch', 'loadSocialFeed', 'reportSocialComment',
+    'loadAdminCommentReports', 'resolveCommentReport'].map((name) => [name, typeof window[name]]));
   const missingHooks = hooks.filter(([, type]) => type !== 'function').map(([name]) => name);
   check('page actors exist', missingHooks.length === 0, missingHooks.join(', '));
 

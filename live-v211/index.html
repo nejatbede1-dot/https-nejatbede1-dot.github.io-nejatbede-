@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v248</title>
-<script>window.NEJAT_RELEASE={version:'v248',swVersion:'v248.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v249</title>
+<script>window.NEJAT_RELEASE={version:'v249',swVersion:'v249.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1180,6 +1180,8 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 <div id="adminSocialReports" aria-live="polite"></div>
 <div class="row" style="gap:8px;margin:12px 0 8px"><button class="btn secondary" type="button" onclick="loadAdminUserReports()">دریافت گزارش‌های کاربران</button></div>
 <div id="adminUserReports" aria-live="polite"></div>
+<div class="row" style="gap:8px;margin:12px 0 8px"><button class="btn secondary" type="button" onclick="loadAdminCommentReports()">دریافت گزارش‌های دیدگاه‌ها</button></div>
+<div id="adminCommentReports" aria-live="polite"></div>
 </div>
 
 <div class="card" style="display:none">
@@ -1751,7 +1753,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v248</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v249</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4992,6 +4994,7 @@ function renderSocialComments(id){
   +' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px" data-comment-like="'+esc(c.id)+'" data-liked="'+(Number(c.liked_by_me)===1?'1':'0')+'" onclick="toggleSocialCommentLike(\''+esc(id)+'\',this)">'+(Number(c.liked_by_me)===1?'❤ ':'♡ ')+socialNum(c.like_count||0)+'</button>'
   +(myId?' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px" onclick="replyToSocialComment(\''+esc(id)+'\',\''+esc(c.id)+'\',\''+esc(c.display_name||'کاربر')+'\')">پاسخ</button>':'')
   +(myId&&String(c.user_id)===myId?' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px;color:var(--n-danger)" onclick="deleteSocialComment(\''+esc(id)+'\',\''+esc(c.id)+'\')">حذف</button>':'')
+  +(myId&&String(c.user_id)!==myId?' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px" onclick="reportSocialComment(\''+esc(id)+'\',\''+esc(c.id)+'\')">گزارش</button>':'')
   +'</div>';
  box.innerHTML=(rowsByParent['']||[]).map(c=>commentHTML(c,false)+(rowsByParent[String(c.id)]||[]).map(reply=>commentHTML(reply,true)).join('')).join('')
   +'<div class="row" style="margin-top:8px"><input id="socialComment-'+esc(id)+'" maxlength="1000" value="'+esc(draft)+'"'+(draftParent?' data-parent-id="'+esc(draftParent)+'"':'')+' placeholder="'+(draftParent?'پاسخ به دیدگاه…':'دیدگاه شما')+'"><button class="btn secondary" onclick="sendSocialComment(\''+esc(id)+'\')">ارسال</button>'
@@ -5176,6 +5179,39 @@ async function unblockSocialUser(userId){
   toast('مسدودی برداشته شد.');await loadSocialBlocks();
  loadSocialMutes();await loadSocialFeed();
  }catch(e){toast('رفع مسدودی انجام نشد: '+e.message);}
+}
+async function reportSocialComment(postId,commentId){
+ const reason=prompt('دلیل گزارش این دیدگاه: spam، abuse، fraud یا other','spam');
+ if(!reason)return;
+ try{
+  const d=await apiJson('/api/social/posts/'+encodeURIComponent(postId)+'/comments/'+encodeURIComponent(commentId)+'/report',{method:'POST',body:JSON.stringify({reason:reason.trim()})});
+  toast(d.already_reported?'این دیدگاه را قبلاً گزارش کرده‌ای.':'دیدگاه گزارش شد و در صف مدیر است.');
+ }catch(e){toast('گزارش دیدگاه ثبت نشد: '+e.message);}
+}
+async function loadAdminCommentReports(){
+ const box=document.getElementById('adminCommentReports');
+ if(!box)return;
+ if(typeof isAdmin==='function'&&!isAdmin()){box.innerHTML='<div class="notice">برای دیدن گزارش‌ها با حساب مدیر وارد شو.</div>';return}
+ box.innerHTML='<div class="notice">در حال دریافت گزارش‌های دیدگاه…</div>';
+ try{
+  const d=await apiJson('/api/admin/comment-reports?status=open&limit=30'),rows=Array.isArray(d.reports)?d.reports:[];
+  box.innerHTML='<div class="muted" style="margin-bottom:6px">گزارش باز دیدگاه: '+socialNum(d.open)+'</div>'
+   +(rows.length?rows.map(r=>'<div style="border-top:1px solid var(--border);padding:10px 0">'
+    +'<div class="row" style="justify-content:space-between"><b>'+esc(r.author_name||'کاربر')+'</b><small class="muted">'+esc(r.reason)+' · '+esc(r.created_at)+'</small></div>'
+    +'<p style="margin:6px 0;line-height:1.8">'+socialRichText(r.comment_content)+'</p>'
+    +(r.note?'<small class="muted">توضیح گزارش‌دهنده: '+esc(r.note)+'</small>':'')
+    +'<div class="row" style="gap:8px;margin-top:8px"><button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="resolveCommentReport(\''+esc(r.id)+'\',\'hide\')">پنهان کن</button>'
+    +'<button class="btn secondary" type="button" onclick="resolveCommentReport(\''+esc(r.id)+'\',\'dismiss\')">رد کن</button>'
+    +'<button class="btn secondary" type="button" onclick="openSocialPost(\''+esc(r.post_id)+'\')">دیدن پست</button></div></div>').join('')
+    :'<div class="empty">گزارش بازی نیست.</div>');
+ }catch(e){box.innerHTML='<div class="notice">گزارش‌ها نیامد: '+esc(e.message)+'</div>';}
+}
+async function resolveCommentReport(reportId,action){
+ try{
+  await apiJson('/api/admin/comment-reports/'+encodeURIComponent(reportId)+'/resolve',{method:'POST',body:JSON.stringify({action})});
+  toast(action==='hide'?'دیدگاه پنهان شد.':'گزارش رد شد.');
+  await loadAdminCommentReports();
+ }catch(e){toast('بررسی انجام نشد: '+e.message);}
 }
 async function loadAdminUserReports(){
  const box=document.getElementById('adminUserReports');

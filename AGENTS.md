@@ -30,7 +30,7 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - Social map: feed/search/profile (paged), posts with media, like, one-level
   comment replies, follow + private follow requests, report + admin queue,
   block (mutual invisibility), mute (silent), save, notifications, post and comment
-  search (FTS5). Tables: `posts`,
+  search (FTS5), report a post, a person or a single comment (`comment_reports`). Tables: `posts`,
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
   `post_reports`, `user_blocks`, `post_saves`, `notifications`, `comment_likes`
   (per-comment likes; the counter sits on `post_comments`).

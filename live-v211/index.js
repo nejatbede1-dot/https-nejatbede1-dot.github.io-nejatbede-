@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v248';
-const SW_RELEASE = 'v248.0';
+const RELEASE_VERSION = 'v249';
+const SW_RELEASE = 'v249.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -1590,6 +1590,8 @@ export default {
     const socialBlockMatch = url.pathname.match(/^\/api\/social\/blocks\/([^/]+)$/);
     const socialUserMatch = url.pathname.match(/^\/api\/social\/users\/([^/]+)\/(report|mute)$/);
     const adminSocialReportMatch = url.pathname.match(/^\/api\/admin\/social-reports\/([^/]+)\/resolve$/);
+    const socialCommentReportMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)\/report$/);
+    const adminCommentReportMatch = url.pathname.match(/^\/api\/admin\/comment-reports\/([^/]+)\/resolve$/);
     const adminUserReportMatch = url.pathname.match(/^\/api\/admin\/user-reports\/([^/]+)\/resolve$/);
     if ((url.pathname.startsWith('/api/social/') || url.pathname.startsWith('/api/admin/social-reports') || url.pathname.startsWith('/api/admin/user-reports')) && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
 
@@ -2248,6 +2250,97 @@ export default {
         if (String(error?.message || '').includes('UNIQUE constraint failed')) return respond({ ok:false, error:'already_reported' }, 409);
         return respond({ ok:false, error:'database_query_failed' }, 503);
       }
+    }
+
+    // A comment is reportable on its own: the post may be fine while the reply is
+    // not. One open file per reporter, so pressing twice cannot bury the queue.
+    if (socialCommentReportMatch && request.method === 'POST') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limited = rateLimit(request, 'socialReport', RATE_LIMITS.socialReport, requestId);
+      if (limited) return limited;
+      if (!requireJsonContentType(request)) return respond({ ok:false, error:'content_type_required' }, 415);
+      const parsed = await parseBody(request, 4096);
+      if (parsed.error) return respond({ ok:false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const reason = String(parsed.body?.reason || '').trim();
+      if (!['spam','abuse','fraud','other'].includes(reason)) return respond({ ok:false, error:'invalid_report_reason' }, 400);
+      const note = parsed.body?.note === undefined || parsed.body?.note === null ? null : String(parsed.body.note).trim();
+      if (note !== null && utf8ByteLength(note) > 500) return respond({ ok:false, error:'invalid_report_note' }, 400);
+      let postId = '', commentId = '';
+      try { postId = decodeURIComponent(socialCommentReportMatch[1]); commentId = decodeURIComponent(socialCommentReportMatch[2]); } catch { return respond({ ok:false, error:'comment_not_found' }, 404); }
+      try {
+        const row = await env.DB.prepare(
+          "SELECT c.id,c.user_id FROM post_comments c JOIN posts p ON p.id=c.post_id JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
+          "WHERE c.id=? AND c.post_id=? AND c.is_deleted=0 AND p.is_published=1 AND p.is_deleted=0 " +
+          "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
+          "AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) " +
+          "AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=? AND mu.muted_user_id=c.user_id)"
+        ).bind(commentId, postId, user.id, user.id, user.id, user.id, user.id, user.id).first();
+        if (!row) return respond({ ok:false, error:'comment_not_found' }, 404);
+        if (row.user_id === user.id) return respond({ ok:false, error:'cannot_report_own_comment' }, 400);
+        const reportId = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO comment_reports (id,comment_id,post_id,reporter_user_id,reason,note) VALUES (?,?,?,?,?,?)")
+          .bind(reportId, commentId, postId, user.id, reason, note).run();
+        return respond({ ok:true, report:{ id:reportId, comment_id:commentId, post_id:postId, reason, status:'open' } }, 201);
+      } catch (error) {
+        if (String(error?.message || '').includes('UNIQUE constraint failed')) return respond({ ok:false, error:'already_reported' }, 409);
+        return respond({ ok:false, error:'database_query_failed' }, 503);
+      }
+    }
+
+    if (url.pathname === '/api/admin/comment-reports' && request.method === 'GET') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok:false, error:'forbidden' }, 403);
+      const status = String(url.searchParams.get('status') || 'open');
+      if (!['open','hidden','dismissed','all'].includes(status)) return respond({ ok:false, error:'invalid_status_filter' }, 400);
+      const limit = Number(url.searchParams.get('limit') || 20), offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 10000) return respond({ ok:false, error:'invalid_pagination' }, 400);
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT r.id,r.comment_id,r.post_id,r.reporter_user_id,r.reason,r.note,r.status,r.created_at,r.reviewed_by,r.reviewed_at," +
+          "c.content AS comment_content,c.is_deleted,p.content AS post_content,pr.display_name AS author_name " +
+          "FROM comment_reports r JOIN post_comments c ON c.id=r.comment_id JOIN posts p ON p.id=r.post_id LEFT JOIN profiles pr ON pr.user_id=c.user_id " +
+          "WHERE (?='all' OR r.status=?) ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?"
+        ).bind(status, status, limit, offset).all();
+        const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM comment_reports WHERE status='open'").first();
+        return respond({ ok:true, reports: rows.results || [], open: Number(open?.n || 0), status, pagination:{ limit, offset } });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    if (adminCommentReportMatch && request.method === 'POST') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok:false, error:'forbidden' }, 403);
+      const limited = rateLimit(request, 'adminOrderWrite', RATE_LIMITS.adminOrderWrite, requestId);
+      if (limited) return limited;
+      if (!requireJsonContentType(request)) return respond({ ok:false, error:'content_type_required' }, 415);
+      const parsed = await parseBody(request, 2048);
+      if (parsed.error) return respond({ ok:false, error: parsed.error.code || 'invalid_json' }, parsed.error.code === 'body_too_large' ? 413 : 400);
+      const action = String(parsed.body?.action || '').trim();
+      if (!['hide','dismiss'].includes(action)) return respond({ ok:false, error:'invalid_moderation_action' }, 400);
+      let reportId = '';
+      try { reportId = decodeURIComponent(adminCommentReportMatch[1]); } catch { return respond({ ok:false, error:'report_not_found' }, 404); }
+      try {
+        const report = await env.DB.prepare("SELECT id,comment_id,post_id,status FROM comment_reports WHERE id=?").bind(reportId).first();
+        if (!report) return respond({ ok:false, error:'report_not_found' }, 404);
+        if (report.status !== 'open') return respond({ ok:false, error:'already_reviewed', status:report.status }, 409);
+        if (action === 'dismiss') {
+          await env.DB.prepare("UPDATE comment_reports SET status='dismissed',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(user.id, reportId).run();
+          return respond({ ok:true, action:'dismiss', hidden:false, comment_id:report.comment_id });
+        }
+        const comment = await env.DB.prepare("SELECT id,post_id,is_deleted FROM post_comments WHERE id=?").bind(report.comment_id).first();
+        const statements = [
+          env.DB.prepare("UPDATE post_comments SET is_deleted=1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(report.comment_id),
+          env.DB.prepare("UPDATE comment_reports SET status='hidden',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE comment_id=? AND status='open'").bind(user.id, report.comment_id)
+        ];
+        // The counter must fall with the row, or the post claims words it no longer shows.
+        if (comment && Number(comment.is_deleted) === 0) {
+          statements.push(env.DB.prepare("UPDATE posts SET comment_count=MAX(0,comment_count-1),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(comment.post_id));
+        }
+        await env.DB.batch(statements);
+        return respond({ ok:true, action:'hide', hidden:true, comment_id:report.comment_id });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
     if (url.pathname === '/api/admin/social-reports' && request.method === 'GET') {
@@ -4460,6 +4553,7 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/posts\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments$/.test(url.pathname)) return methodNotAllowed('GET, POST, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');
     if (url.pathname === '/api/social/search' || url.pathname === '/api/social/saved' || url.pathname === '/api/social/blocks') return methodNotAllowed('GET, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
@@ -4467,6 +4561,8 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/blocks\/[^/]+$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (url.pathname === '/api/admin/social-reports') return methodNotAllowed('GET, OPTIONS');
     if (/^\/api\/admin\/social-reports\/[^/]+\/resolve$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
+    if (url.pathname === '/api/admin/comment-reports') return methodNotAllowed('GET, OPTIONS');
+    if (/^\/api\/admin\/comment-reports\/[^/]+\/resolve$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/social/notifications') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/notifications/read') return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/orders') return methodNotAllowed('GET, POST, OPTIONS');

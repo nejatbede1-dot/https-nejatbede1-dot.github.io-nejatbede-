@@ -808,6 +808,52 @@ check(r.status === 200 && r.json.report.status === 'resolved', 'an admin must be
 r = await request('POST', `/api/admin/user-reports/${userReportId}/resolve`, { token: adminToken, body: { status: 'resolved' } });
 check(r.status === 404 && r.json?.error === 'report_not_found', 'a closed case must not close twice');
 
+// --- reporting one comment, and moderating just that comment -------------
+const commentReportUrl = `/api/social/posts/${talkId}/comments/${otherTalkId}/report`;
+r = await request('POST', commentReportUrl, { body: { reason: 'spam' }, token: otherToken });
+check(r.status === 400 && r.json?.error === 'cannot_report_own_comment', 'a comment must not be reportable to its own author');
+r = await request('POST', commentReportUrl, { body: { reason: 'harassment' }, token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_report_reason', 'a comment report must name a known reason');
+r = await request('POST', `/api/social/posts/${talkId}/comments/missing/report`, { body: { reason: 'spam' }, token: guestToken });
+check(r.status === 404 && r.json?.error === 'comment_not_found', 'a report must need a comment that exists');
+const commentReport = await request('POST', commentReportUrl, { body: { reason: 'abuse', note: 'توهین در پاسخ' }, token: guestToken });
+check(commentReport.status === 201 && commentReport.json.report.status === 'open', 'a comment report must open a case');
+check(commentReport.json.report.comment_id === otherTalkId && commentReport.json.report.post_id === talkId, 'the case must point at the comment and its post');
+r = await request('POST', commentReportUrl, { body: { reason: 'spam' }, token: guestToken });
+check(r.status === 409 && r.json?.error === 'already_reported', 'the same person must not report one comment twice');
+r = await request('GET', '/api/admin/comment-reports');
+check(r.status === 401, 'the comment queue must require a session');
+r = await request('GET', '/api/admin/comment-reports', { token: guestToken });
+check(r.status === 403, 'the comment queue must be admin-only');
+let commentQueue = await request('GET', '/api/admin/comment-reports?status=open', { token: adminToken });
+const queuedComment = commentQueue.json.reports.find((row) => row.id === commentReport.json.report.id);
+check(Boolean(queuedComment) && queuedComment.comment_content.includes('دوچرخهٔ دوم'), 'the queue must show the reported words');
+check(queuedComment.post_id === talkId && Boolean(queuedComment.author_name), 'the queue must show where and by whom');
+r = await request('POST', `/api/admin/comment-reports/${commentReport.json.report.id}/resolve`, { token: guestToken, body: { action: 'dismiss' } });
+check(r.status === 403, 'resolving a comment report must be admin-only');
+r = await request('POST', `/api/admin/comment-reports/${commentReport.json.report.id}/resolve`, { token: adminToken, body: { action: 'nonsense' } });
+check(r.status === 400 && r.json?.error === 'invalid_moderation_action', 'only hide or dismiss must be accepted');
+r = await request('POST', `/api/admin/comment-reports/${commentReport.json.report.id}/resolve`, { token: adminToken, body: { action: 'dismiss' } });
+check(r.status === 200 && r.json.action === 'dismiss' && r.json.hidden === false, 'dismissing must leave the comment in place');
+r = await request('POST', `/api/admin/comment-reports/${commentReport.json.report.id}/resolve`, { token: adminToken, body: { action: 'hide' } });
+check(r.status === 409 && r.json?.error === 'already_reviewed', 'a closed comment case must not close twice');
+let reportThread = await request('GET', `/api/social/posts/${talkId}/comments`, { token: guestToken });
+check(reportThread.json.comments.some((c) => c.id === otherTalkId), 'a dismissed report must keep the comment readable');
+
+const secondReport = await request('POST', commentReportUrl, { body: { reason: 'other' }, token: authorToken });
+check(secondReport.status === 201, 'a second reader must be able to report the same comment');
+const countBeforeHide = db.prepare('SELECT comment_count FROM posts WHERE id=?').get(talkId).comment_count;
+r = await request('POST', `/api/admin/comment-reports/${secondReport.json.report.id}/resolve`, { token: adminToken, body: { action: 'hide' } });
+check(r.status === 200 && r.json.hidden === true, 'hiding must take the comment down');
+reportThread = await request('GET', `/api/social/posts/${talkId}/comments`, { token: guestToken });
+check(!reportThread.json.comments.some((c) => c.id === otherTalkId), 'a hidden comment must leave the thread');
+const countAfterHide = db.prepare('SELECT comment_count FROM posts WHERE id=?').get(talkId).comment_count;
+check(countAfterHide === countBeforeHide - 1, 'hiding a comment must lower the counter by one');
+const hiddenQueue = await request('GET', '/api/admin/comment-reports?status=hidden', { token: adminToken });
+check(hiddenQueue.json.reports.some((row) => row.id === secondReport.json.report.id), 'the hidden case must stay on the record');
+r = await request('PUT', commentReportUrl, { token: guestToken });
+check(r.status === 405 && /POST/.test(r.allow), 'reporting a comment must advertise POST');
+
 // --- no list of people has a silent ceiling ------------------------------
 db.prepare('DELETE FROM follows').run();
 db.prepare("INSERT INTO follows (follower_user_id, followed_user_id) VALUES ('other','author'),('guestuser','author'),('author','guestuser'),('author','other')").run();
@@ -920,6 +966,8 @@ check(html.includes("openSocialProfile(\\'$2\\')"), 'a mention must open the pro
 check(html.includes('async function reportSocialUser(') && html.includes('async function toggleSocialMute('), 'a person must be reportable and mutable from the profile');
 check(html.includes('id="socialMyMutes"') && html.includes('async function unmuteSocialUser('), 'my muted list must be readable and reversible');
 check(html.includes('async function loadAdminUserReports(') && html.includes("'/api/admin/user-reports/'"), 'the admin panel must carry the person queue');
+check(html.includes('async function reportSocialComment(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/report'"), 'a comment must be reportable from its row');
+check(html.includes('id="adminCommentReports"') && html.includes('async function resolveCommentReport('), 'the admin panel must carry the comment queue');
 check(html.includes('async function runSocialCommentSearch(') && html.includes("'/api/social/comments/search?limit=10&q='"), 'the search box must also reach the discussions');
 check(html.includes('id="socialSearchComments"') && html.includes('دیدگاه‌های مرتبط'), 'related comments must have their own place');
 
