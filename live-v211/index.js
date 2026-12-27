@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v242';
-const SW_RELEASE = 'v242.0';
+const RELEASE_VERSION = 'v243';
+const SW_RELEASE = 'v243.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -614,6 +614,21 @@ async function notifySocial(env, { userId, actorUserId, kind, postId = null, com
     ).bind(crypto.randomUUID(), userId, actorUserId, kind, postId, commentId, userId, actorUserId, kind, postId).run();
     return Number(result?.meta?.changes || 0) === 1;
   } catch { return false; }
+}
+
+// A mention is @ plus the account id: display names repeat and carry spaces, so
+// matching a name would notify the wrong people. Best-effort, never blocking.
+async function notifyMentions(env, { actorUserId, postId = null, commentId = null, content }) {
+  try {
+    const tokens = [...String(content || '').matchAll(/@([A-Za-z0-9_.-]{3,40})/g)].map((m) => m[1]);
+    const unique = [...new Set(tokens)].filter((id) => id !== actorUserId).slice(0, 5);
+    let sent = 0;
+    for (const id of unique) {
+      const exists = await env.DB.prepare("SELECT 1 AS x FROM users WHERE id=? AND status='active'").bind(id).first();
+      if (exists && await notifySocial(env, { userId: id, actorUserId, kind: 'mention', postId, commentId })) sent += 1;
+    }
+    return sent;
+  } catch { return 0; }
 }
 
 export default {
@@ -1566,6 +1581,7 @@ export default {
     const socialMediaMatch = url.pathname.match(/^\/api\/social\/media\/([^/]+)$/);
     const socialAvatarUserMatch = url.pathname.match(/^\/api\/social\/avatars\/([^/]+)$/);
     const socialCommentMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)$/);
+    const socialCommentLikeMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)\/like$/);
     const socialReportMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/report$/);
     const socialSaveMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/save$/);
     const socialBlockMatch = url.pathname.match(/^\/api\/social\/blocks\/([^/]+)$/);
@@ -1853,6 +1869,7 @@ export default {
             env.DB.prepare("UPDATE profiles SET post_count=post_count+1,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.id)
           ];
           await env.DB.batch(statements);
+          await notifyMentions(env,{actorUserId:user.id,postId:id,content});
           return respond({ok:true,post:{id,user_id:user.id,content,post_type:postType,visibility,media:media.map(item=>({id:item.id,media_type:item.type}))}},201);
         } catch {
           await Promise.all(stored.map(key=>mediaStore.delete(key).catch(()=>{})));
@@ -1870,6 +1887,7 @@ export default {
           env.DB.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published) VALUES (?,?,?,'text',?,1)").bind(id,user.id,content,visibility),
           env.DB.prepare("UPDATE profiles SET post_count=post_count+1,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.id)
         ]);
+        await notifyMentions(env,{actorUserId:user.id,postId:id,content});
         return respond({ok:true,post:{id,user_id:user.id,content,post_type:'text',visibility,like_count:0,comment_count:0}},201);
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
@@ -2042,13 +2060,18 @@ export default {
         if(request.method==='GET'){
           const limit=Number(url.searchParams.get('limit')||30),offset=Number(url.searchParams.get('offset')||0);
           if(!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000)return respond({ok:false,error:'invalid_pagination'},400);
+          const viewerId=user?.id||'';
           // Only root comments count toward the page; their replies ride along, so a
           // post with a year of chat can still be read from the top down.
-          const roots=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,pr.display_name FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.post_id=? AND c.is_deleted=0 AND c.parent_comment_id IS NULL ORDER BY c.created_at ASC,c.id ASC LIMIT ? OFFSET ?").bind(postId,limit+1,offset).all();
+          const roots=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,c.like_count,pr.display_name," +
+            "CASE WHEN EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id=?) THEN 1 ELSE 0 END AS liked_by_me " +
+            "FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.post_id=? AND c.is_deleted=0 AND c.parent_comment_id IS NULL ORDER BY c.created_at ASC,c.id ASC LIMIT ? OFFSET ?").bind(viewerId,postId,limit+1,offset).all();
           const page=(roots.results||[]).slice(0,limit),hasMore=(roots.results||[]).length>limit;
           let comments=page;
           if(page.length){
-            const replies=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,pr.display_name FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.parent_comment_id IN ("+page.map(()=>'?').join(',')+") AND c.is_deleted=0 ORDER BY c.created_at ASC,c.id ASC").bind(...page.map(root=>root.id)).all();
+            const replies=await env.DB.prepare("SELECT c.id,c.post_id,c.user_id,c.content,c.parent_comment_id,c.created_at,c.like_count,pr.display_name," +
+              "CASE WHEN EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id=?) THEN 1 ELSE 0 END AS liked_by_me " +
+              "FROM post_comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.parent_comment_id IN ("+page.map(()=>'?').join(',')+") AND c.is_deleted=0 ORDER BY c.created_at ASC,c.id ASC").bind(viewerId,...page.map(root=>root.id)).all();
             const byParent=new Map();
             for(const reply of replies.results||[]){const list=byParent.get(reply.parent_comment_id)||[];list.push(reply);byParent.set(reply.parent_comment_id,list);}
             comments=page.flatMap(root=>[root,...(byParent.get(root.id)||[])]);
@@ -2069,6 +2092,7 @@ export default {
         } else {
           await notifySocial(env,{userId:post.user_id,actorUserId:user.id,kind:'comment',postId,commentId:id});
         }
+        await notifyMentions(env,{actorUserId:user.id,postId,commentId:id,content});
         return respond({ok:true,comment:{id,post_id:postId,user_id:user.id,content,parent_id:parentId}},201);
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
@@ -2302,6 +2326,41 @@ export default {
         ).bind(viewerId, viewerId, pattern, viewerId, viewerId, limit + 1, offset).all();
         const page = (rows.results || []).slice(0, limit);
         return respond({ ok:true, query: raw, kind: isTag ? 'tag' : 'text', posts:page.map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // Liking a comment is its own gesture; the counter travels with the row so a
+    // thread read never has to count likes.
+    if (socialCommentLikeMatch && (request.method === 'POST' || request.method === 'DELETE')) {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limited = rateLimit(request, 'socialLike', RATE_LIMITS.socialLike, requestId); if (limited) return limited;
+      let postId = '', commentId = '';
+      try { postId = decodeURIComponent(socialCommentLikeMatch[1]); commentId = decodeURIComponent(socialCommentLikeMatch[2]); } catch { return respond({ ok:false, error:'comment_not_found' }, 404); }
+      try {
+        const row = await env.DB.prepare(
+          "SELECT c.id,c.user_id FROM post_comments c JOIN posts p ON p.id=c.post_id JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
+          "WHERE c.id=? AND c.post_id=? AND c.is_deleted=0 AND p.is_published=1 AND p.is_deleted=0 " +
+          "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
+          "AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) LIMIT 1"
+        ).bind(commentId, postId, user.id, user.id, user.id, user.id, user.id).first();
+        if (!row) return respond({ ok:false, error:'comment_not_found' }, 404);
+        let liked = true, changed = false;
+        if (request.method === 'POST') {
+          const inserted = await env.DB.prepare("INSERT OR IGNORE INTO comment_likes (comment_id,user_id) VALUES (?,?)").bind(commentId, user.id).run();
+          changed = Number(inserted?.meta?.changes || 0) === 1;
+          if (changed) {
+            await env.DB.prepare("UPDATE post_comments SET like_count=like_count+1 WHERE id=?").bind(commentId).run();
+            await notifySocial(env, { userId: row.user_id, actorUserId: user.id, kind: 'comment_like', postId, commentId });
+          }
+        } else {
+          liked = false;
+          const removed = await env.DB.prepare("DELETE FROM comment_likes WHERE comment_id=? AND user_id=?").bind(commentId, user.id).run();
+          changed = Number(removed?.meta?.changes || 0) === 1;
+          if (changed) await env.DB.prepare("UPDATE post_comments SET like_count=MAX(0,like_count-1) WHERE id=?").bind(commentId).run();
+        }
+        const after = await env.DB.prepare("SELECT like_count FROM post_comments WHERE id=?").bind(commentId).first();
+        return respond({ ok:true, liked, changed, like_count:Number(after?.like_count || 0) });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
@@ -4260,6 +4319,7 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/posts\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, DELETE, PATCH, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments$/.test(url.pathname)) return methodNotAllowed('GET, POST, OPTIONS');
+    if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+\/like$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/comments\/[^/]+$/.test(url.pathname)) return methodNotAllowed('DELETE, OPTIONS');
     if (url.pathname === '/api/social/search' || url.pathname === '/api/social/saved' || url.pathname === '/api/social/blocks') return methodNotAllowed('GET, OPTIONS');
     if (/^\/api\/social\/posts\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');

@@ -492,6 +492,36 @@ check(r.status === 200 && r.json?.removed === 2, 'deleting a parent must take it
 const countAfter = Number(db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(searchPostId).comment_count);
 check(countAfter === countBefore - 2, 'the counter must drop by the whole removed thread');
 
+// --- liking one comment, and being named in the bell --------------------
+const likedTalk = await request('POST', '/api/social/posts', { body: { content: 'پست پسند دیدگاه' }, token: authorToken });
+const likedTalkId = likedTalk.json.post.id;
+const likeTarget = await request('POST', `/api/social/posts/${likedTalkId}/comments`, { body: { content: 'این را پسند کن' }, token: guestToken });
+const likeTargetId = likeTarget.json.comment.id;
+r = await request('POST', `/api/social/posts/${likedTalkId}/comments/${likeTargetId}/like`);
+check(r.status === 401, 'liking a comment must need a session');
+r = await request('POST', `/api/social/posts/${likedTalkId}/comments/${likeTargetId}/like`, { token: otherToken });
+check(r.status === 200 && r.json.liked === true && r.json.changed === true && r.json.like_count === 1, 'a first comment like must count once');
+r = await request('POST', `/api/social/posts/${likedTalkId}/comments/${likeTargetId}/like`, { token: otherToken });
+check(r.status === 200 && r.json.changed === false && r.json.like_count === 1, 'a repeated comment like must not count twice');
+const likedThread = await request('GET', `/api/social/posts/${likedTalkId}/comments`, { token: otherToken });
+check(Number(likedThread.json.comments[0].like_count) === 1 && Number(likedThread.json.comments[0].liked_by_me) === 1, 'a thread must say which comment I liked');
+let likeBell = await request('GET', '/api/social/notifications', { token: guestToken });
+check(likeBell.json.notifications.some((n) => n.kind === 'comment_like' && n.comment_id === likeTargetId), 'the comment author must hear about the like');
+r = await request('DELETE', `/api/social/posts/${likedTalkId}/comments/${likeTargetId}/like`, { token: otherToken });
+check(r.status === 200 && r.json.liked === false && r.json.like_count === 0, 'unliking a comment must take the like back');
+check(Number(db.prepare('SELECT like_count FROM post_comments WHERE id = ?').get(likeTargetId).like_count) === 0, 'the comment counter must follow the like');
+r = await request('POST', `/api/social/posts/${likedTalkId}/comments/does-not-exist/like`, { token: otherToken });
+check(r.status === 404 && r.json?.error === 'comment_not_found', 'liking a missing comment must be 404');
+
+const mentioned = await request('POST', '/api/social/posts', { body: { content: 'سلام @other این را ببین' }, token: authorToken });
+check(mentioned.status === 201, 'a post with a mention must be created');
+let mentionBell = await request('GET', '/api/social/notifications', { token: otherToken });
+check(mentionBell.json.notifications.some((n) => n.kind === 'mention' && n.post_id === mentioned.json.post.id), 'a mention must reach the named person');
+const mentionComment = await request('POST', `/api/social/posts/${likedTalkId}/comments`, { body: { content: 'صدا زدن @guestuser' }, token: authorToken });
+check(mentionComment.status === 201, 'a comment with a mention must be created');
+let commentMentionBell = await request('GET', '/api/social/notifications', { token: guestToken });
+check(commentMentionBell.json.notifications.some((n) => n.kind === 'mention' && n.comment_id === mentionComment.json.comment.id), 'a mention inside a comment must reach the named person');
+
 // --- a long thread pages by root, with its replies riding along ---------
 const longThread = await request('POST', '/api/social/posts', { body: { content: 'پست رشتهٔ بلند', visibility: 'public' }, token: authorToken });
 const longThreadId = longThread.json.post.id;
@@ -750,6 +780,11 @@ check(html.includes('async function openSocialPost(') && html.includes('>دید�
 check(html.includes('function queueSocialSearch(') && html.includes('oninput="queueSocialSearch()"'), 'typing must search after a pause');
 check(html.includes('data-social-more="notifications"'), 'the bell must load older events as it scrolls');
 check(html.includes('data-social-more="saved"') && html.includes('loadSocialSaved(true)'), 'the saved shelf must load its next page as it scrolls');
+check(html.includes('function socialRichText(') && html.includes('searchSocialTag('), 'a hashtag must be a link to its search');
+check(html.includes('async function shareSocialPost(') && html.includes("'/?post='+encodeURIComponent(id)"), 'a post must be shareable by link');
+check(html.includes('async function toggleSocialCommentLike(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/like'"), 'a comment must be likeable from the page');
+check(html.includes("new URLSearchParams(location.search).get('post')"), 'a shared link must open its post');
+check(html.includes("n.kind==='comment_like'") && html.includes("n.kind==='mention'"), 'the bell must describe these two events');
 check(html.includes('function socialFeedCardHTML(') && html.includes("'/api/social/posts/'+encodeURIComponent(postId)"), 'a bell must fetch the post itself when the first feed page lacks it');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);

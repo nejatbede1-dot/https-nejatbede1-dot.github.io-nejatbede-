@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v242</title>
-<script>window.NEJAT_RELEASE={version:'v242',swVersion:'v242.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v243</title>
+<script>window.NEJAT_RELEASE={version:'v243',swVersion:'v243.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1747,7 +1747,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v242</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v243</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4776,7 +4776,7 @@ document.addEventListener('DOMContentLoaded',function(){ setTimeout(function(){ 
 <script>
 let socialFeedOffset=0;
 const SOCIAL_FEED_PAGE=20;
-function socialFeedCardHTML(p,myId){const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" data-post-id="'+esc(p.id)+'" data-post-content="'+esc(p.content||'')+'" style="margin:10px 0"><div class="row">'+socialAvatarImg(p.avatar_url,32)+'<button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small>'+esc(p.created_at||'')+((p.edited_at)?' · ویرایش‌شده':'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+esc(p.content||'')+'</p>'+media+'<div class="row"><span class="muted">'+socialNum(p.like_count)+' پسند · '+socialNum(p.comment_count)+' دیدگاه</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+(mine?' <button class="btn secondary" onclick="editSocialPostCard(this)">ویرایش</button> <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':' <button class="btn secondary" onclick="reportSocialPost(\''+esc(p.id)+'\')">گزارش</button>')
+function socialFeedCardHTML(p,myId){const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" data-post-id="'+esc(p.id)+'" data-post-content="'+esc(p.content||'')+'" style="margin:10px 0"><div class="row">'+socialAvatarImg(p.avatar_url,32)+'<button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small>'+esc(p.created_at||'')+((p.edited_at)?' · ویرایش‌شده':'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+socialRichText(p.content)+'</p>'+media+'<div class="row"><span class="muted">'+socialNum(p.like_count)+' پسند · '+socialNum(p.comment_count)+' دیدگاه</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+' <button class="btn secondary" onclick="shareSocialPost(\''+esc(p.id)+'\')">اشتراک</button>'+(mine?' <button class="btn secondary" onclick="editSocialPostCard(this)">ویرایش</button> <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':' <button class="btn secondary" onclick="reportSocialPost(\''+esc(p.id)+'\')">گزارش</button>')
 +' <button class="btn secondary" data-save-id="'+esc(p.id)+'" data-saved="'+(Number(p.saved_by_me)===1?'1':'0')+'" onclick="toggleSocialSave(this)">'+(Number(p.saved_by_me)===1?'ذخیره‌شده':'ذخیره')+'</button>'+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}
 async function loadSocialFeed(more){
  const box=document.getElementById('socialFeed');if(!box)return;
@@ -4983,7 +4983,8 @@ function renderSocialComments(id){
  const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
  const rowsByParent={};
  store.rows.forEach(c=>{const key=c.parent_comment_id?String(c.parent_comment_id):'';(rowsByParent[key]=rowsByParent[key]||[]).push(c)});
- const commentHTML=(c,isReply)=>'<div style="padding:8px;border-top:1px solid #e5ece7;'+(isReply?'margin-right:18px;border-right:2px solid var(--border)':'')+'"><b>'+esc(c.display_name||'کاربر')+':</b> '+esc(c.content)
+ const commentHTML=(c,isReply)=>'<div style="padding:8px;border-top:1px solid #e5ece7;'+(isReply?'margin-right:18px;border-right:2px solid var(--border)':'')+'"><b>'+esc(c.display_name||'کاربر')+':</b> '+socialRichText(c.content)
+  +' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px" data-comment-like="'+esc(c.id)+'" data-liked="'+(Number(c.liked_by_me)===1?'1':'0')+'" onclick="toggleSocialCommentLike(\''+esc(id)+'\',this)">'+(Number(c.liked_by_me)===1?'❤ ':'♡ ')+socialNum(c.like_count||0)+'</button>'
   +(myId?' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px" onclick="replyToSocialComment(\''+esc(id)+'\',\''+esc(c.id)+'\',\''+esc(c.display_name||'کاربر')+'\')">پاسخ</button>':'')
   +(myId&&String(c.user_id)===myId?' <button class="btn secondary" type="button" style="padding:0 8px;font-size:12px;color:var(--n-danger)" onclick="deleteSocialComment(\''+esc(id)+'\',\''+esc(c.id)+'\')">حذف</button>':'')
   +'</div>';
@@ -5072,7 +5073,7 @@ function queueSocialSearch(){
 }
 function socialSearchCardHTML(p){return '<article data-post-id="'+esc(p.id)+'" data-post-content="'+esc(p.content||'')+'" style="border-top:1px solid var(--border);padding:10px 0">'
    +'<div class="row" style="justify-content:space-between"><button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small class="muted">'+esc(p.created_at||'')+'</small></div>'
-   +'<p style="white-space:pre-wrap;line-height:1.9;margin:6px 0">'+esc(p.content||'')+'</p>'
+   +'<p style="white-space:pre-wrap;line-height:1.9;margin:6px 0">'+socialRichText(p.content)+'</p>'
    +'<small class="muted">'+socialNum(p.like_count)+' پسند · '+socialNum(p.comment_count)+' دیدگاه</small>'
    +' <button class="btn secondary" type="button" data-save-id="'+esc(p.id)+'" data-saved="'+(Number(p.saved_by_me)===1?'1':'0')+'" onclick="toggleSocialSave(this)">'+(Number(p.saved_by_me)===1?'ذخیره‌شده':'ذخیره')+'</button>'
    +' <button class="btn secondary" type="button" onclick="reportSocialPost(\''+esc(p.id)+'\')">گزارش</button></article>';}
@@ -5184,6 +5185,36 @@ async function saveSocialProfile(){
 }
 async function loadSocialProfile(){
  try{const a=getCurrentAccount();if(!a||!a.id)return;const d=await apiJson('/api/social/profiles/'+encodeURIComponent(a.id)),p=d.profile||{};document.getElementById('socialDisplayName').value=p.display_name||a.name||'';document.getElementById('socialBio').value=p.bio||'';document.getElementById('socialWebsite').value=p.website||'';document.getElementById('socialPrivate').checked=Number(p.is_private)===1;renderSocialAvatarPreview(p.avatar_url);await renderSocialMyExtras(d);}catch(e){}
+}
+function socialRichText(text){
+ return esc(text||'').replace(/(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_]{1,40})/gu,'$1<a href="#" onclick="searchSocialTag(\'$2\');return false" style="color:#176b3a;text-decoration:none">#$2</a>');
+}
+function searchSocialTag(tag){
+ const input=document.getElementById('socialSearchQuery');
+ if(input)input.value='#'+tag;
+ if(typeof showTab==='function')showTab('social');
+ runSocialSearch();
+}
+async function shareSocialPost(id){
+ const url=location.origin+'/?post='+encodeURIComponent(id);
+ try{
+  if(navigator.share){await navigator.share({title:'پست نجات بده',url});return;}
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(url);toast('نشانی پست کپی شد.');return;}
+  window.prompt('نشانی پست را کپی کن:',url);
+ }catch(e){if(e&&e.name==='AbortError')return;toast('اشتراک‌گذاری انجام نشد: '+e.message);}
+}
+async function toggleSocialCommentLike(postId,button){
+ if(!button)return;
+ const account=getCurrentAccount();
+ if(!account||!account.loggedIn||account.role!=='customer'){toast('برای پسند دیدگاه وارد حساب شو.');return}
+ const commentId=button.getAttribute('data-comment-like'),liked=button.getAttribute('data-liked')==='1';
+ button.disabled=true;
+ try{
+  const d=await apiJson('/api/social/posts/'+encodeURIComponent(postId)+'/comments/'+encodeURIComponent(commentId)+'/like',{method:liked?'DELETE':'POST',body:JSON.stringify({})});
+  button.setAttribute('data-liked',d.liked?'1':'0');
+  button.textContent=(d.liked?'❤ ':'♡ ')+socialNum(d.like_count||0);
+ }catch(e){toast('پسند دیدگاه انجام نشد: '+e.message);}
+ finally{button.disabled=false;}
 }
 function socialNum(value){return Number(value||0).toLocaleString('fa-IR');}
 function socialAvatarImg(url,size){
@@ -5300,7 +5331,7 @@ async function toggleFollowUser(button){
 }
 function socialProfilePostHTML(post,mine){
  const media=(Array.isArray(post.media)?post.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:320px;border-radius:10px;margin:6px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:6px 0" src="'+src+'">';}).join('');
- return '<div data-post-id="'+esc(post.id)+'" data-post-content="'+esc(post.content||'')+'" style="border-top:1px solid var(--border);padding:10px 0"><p style="white-space:pre-wrap;line-height:1.9;margin:0 0 6px">'+esc(post.content||'')+'</p>'+media
+ return '<div data-post-id="'+esc(post.id)+'" data-post-content="'+esc(post.content||'')+'" style="border-top:1px solid var(--border);padding:10px 0"><p style="white-space:pre-wrap;line-height:1.9;margin:0 0 6px">'+socialRichText(post.content)+'</p>'+media
   +'<small class="muted">'+socialNum(post.like_count)+' پسند · '+socialNum(post.comment_count)+' دیدگاه · '+esc(post.created_at||'')+((post.edited_at)?' · ویرایش‌شده':'')+'</small>'
   +(mine?' <button class="btn secondary" type="button" onclick="editSocialPostCard(this,true)">ویرایش</button> <button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="deleteMySocialPost(\''+esc(post.id)+'\')">حذف</button>'
           :' <button class="btn secondary" type="button" onclick="reportSocialPost(\''+esc(post.id)+'\')">گزارش</button>')
@@ -5461,6 +5492,8 @@ function socialNotificationText(n){
  if(n.kind==='like')return who+' پست تو را پسندید.';
  if(n.kind==='reply')return who+' به دیدگاه تو پاسخ داد.';
  if(n.kind==='comment')return who+' روی پست تو دیدگاه گذاشت.';
+ if(n.kind==='comment_like')return who+' دیدگاه تو را پسندید.';
+ if(n.kind==='mention')return who+' تو را صدا زد.';
  return who+' خبری برایت داشت.';
 }
 let socialNotificationStore={rows:[],offset:0,hasMore:false,loading:false};
@@ -5813,6 +5846,8 @@ async function openDiscountProduct(id){
     checkVersion();
     setInterval(checkVersion, CHECK_INTERVAL);
     startSocialBellPolling();
+    const deepPost = new URLSearchParams(location.search).get('post');
+    if (deepPost) setTimeout(() => { try { openSocialPost(deepPost); } catch (e) {} }, 400);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) checkVersion();
     });

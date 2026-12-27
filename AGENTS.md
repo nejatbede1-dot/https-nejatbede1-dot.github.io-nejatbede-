@@ -31,7 +31,10 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   comment replies, follow + private follow requests, report + admin queue,
   block (mutual invisibility), save, notifications. Tables: `posts`,
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
-  `post_reports`, `user_blocks`, `post_saves`, `notifications`.
+  `post_reports`, `user_blocks`, `post_saves`, `notifications`, `comment_likes`
+  (per-comment likes; the counter sits on `post_comments`).
+- A mention is `@` plus the account id (display names repeat and carry spaces).
+  Write paths are rate limited; a flood answers `429 rate_limited`.
 - Social rules: rows are soft-deleted (`is_deleted`), counters move only when a
   row actually changed, and notifications are best-effort so they can never fail
   the action that caused them. Blocking is mutual invisibility on every route —
