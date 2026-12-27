@@ -33,7 +33,10 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
   `post_reports`, `user_blocks`, `post_saves`, `notifications`, `comment_likes`
   (per-comment likes; the counter sits on `post_comments`).
+  Person-level: `user_reports` (admin queue) and `user_mutes` (private, one-way).
 - A mention is `@` plus the account id (display names repeat and carry spaces).
+- Mute hides an author from the muter's feed, search, threads and bell; block is
+  mutual and hides everything both ways. Mute is never announced to the other side.
   Write paths are rate limited; a flood answers `429 rate_limited`.
 - Social rules: rows are soft-deleted (`is_deleted`), counters move only when a
   row actually changed, and notifications are best-effort so they can never fail

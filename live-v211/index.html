@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v243</title>
-<script>window.NEJAT_RELEASE={version:'v243',swVersion:'v243.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v244</title>
+<script>window.NEJAT_RELEASE={version:'v244',swVersion:'v244.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1178,6 +1178,8 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 <p class="muted">گزارش‌های کاربران روی پست‌ها. «پنهان کن» پست را از فید و پروفایل برمی‌دارد و همهٔ گزارش‌های باز همان پست را می‌بندد؛ «رد کن» فقط همان گزارش را می‌بندد.</p>
 <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn secondary" type="button" onclick="loadAdminSocialReports()">دریافت گزارش‌های باز</button></div>
 <div id="adminSocialReports" aria-live="polite"></div>
+<div class="row" style="gap:8px;margin:12px 0 8px"><button class="btn secondary" type="button" onclick="loadAdminUserReports()">دریافت گزارش‌های کاربران</button></div>
+<div id="adminUserReports" aria-live="polite"></div>
 </div>
 
 <div class="card" style="display:none">
@@ -1499,6 +1501,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div class="full"><h4 style="margin:10px 0 2px">دنبال‌کننده‌های من</h4><input id="socialFollowersQuery" type="search" placeholder="جست‌وجو در دنبال‌کننده‌ها…" oninput="queueSocialFollowSearch('followers')"><div id="socialMyFollowers" class="muted"></div></div>
 <div class="full"><h4 style="margin:10px 0 2px">ذخیره‌شده‌های من</h4><div id="socialMySaved" class="muted"><button class="btn secondary" type="button" onclick="loadSocialSaved()">نمایش ذخیره‌شده‌ها</button></div></div>
 <div class="full"><h4 style="margin:10px 0 2px">مسدودشده‌های من</h4><div id="socialMyBlocks" class="muted"><button class="btn secondary" type="button" onclick="loadSocialBlocks()">نمایش مسدودشده‌ها</button></div></div>
+<div class="full"><h4 style="margin:10px 0 2px">بی‌صدا‌شده‌های من</h4><div id="socialMyMutes" class="muted"><button class="btn secondary" type="button" onclick="loadSocialMutes()">نمایش بی‌صدا‌شده‌ها</button></div></div>
 <div class="full"><button class="btn secondary" type="button" onclick="loadSocialProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی پروفایل من</button></div>
 </div></div>
 <div class="card" id="socialSearchCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجوی پست‌ها</h3><div class="row" style="gap:8px"><input id="socialSearchQuery" class="input" style="flex:1" placeholder="واژه یا #هشتگ" oninput="queueSocialSearch()" onkeydown="if(event.key==='Enter')runSocialSearch()"><button class="btn primary" type="button" onclick="runSocialSearch()">جست‌وجو</button></div><div id="socialSearchResults" style="margin-top:8px"></div></div>
@@ -1747,7 +1750,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v243</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v244</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5151,8 +5154,67 @@ async function loadSocialBlocks(more){
 async function unblockSocialUser(userId){
  try{
   await apiJson('/api/social/blocks/'+encodeURIComponent(userId),{method:'DELETE',body:JSON.stringify({})});
-  toast('مسدودی برداشته شد.');await loadSocialBlocks();await loadSocialFeed();
+  toast('مسدودی برداشته شد.');await loadSocialBlocks();
+ loadSocialMutes();await loadSocialFeed();
  }catch(e){toast('رفع مسدودی انجام نشد: '+e.message);}
+}
+async function loadAdminUserReports(){
+ const box=document.getElementById('adminUserReports');
+ if(!box)return;
+ if(typeof isAdmin==='function'&&!isAdmin()){box.innerHTML='<div class="notice">برای دیدن گزارش‌ها با حساب مدیر وارد شو.</div>';return}
+ box.innerHTML='<div class="notice">در حال دریافت گزارش‌های کاربران…</div>';
+ try{
+  const d=await apiJson('/api/admin/user-reports?status=open&limit=30'),rows=Array.isArray(d.reports)?d.reports:[];
+  box.innerHTML='<div class="muted" style="margin-bottom:6px">گزارش باز کاربر: '+socialNum(d.open)+'</div>'
+   +(rows.length?rows.map(r=>'<div style="border-top:1px solid var(--border);padding:10px 0">'
+    +'<div class="row" style="justify-content:space-between"><b>'+esc(r.reported_name||r.reported_user_id)+'</b><small class="muted">'+esc(r.reason)+' · '+esc(r.created_at)+'</small></div>'
+    +(r.note?'<small class="muted">توضیح گزارش‌دهنده: '+esc(r.note)+'</small>':'')
+    +'<div class="row" style="gap:8px;margin-top:8px"><button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="resolveUserReport(\''+esc(r.id)+'\',\'resolved\')">بررسی شد</button>'
+    +'<button class="btn secondary" type="button" onclick="resolveUserReport(\''+esc(r.id)+'\',\'dismissed\')">رد کن</button>'
+    +'<button class="btn secondary" type="button" onclick="openSocialProfile(\''+esc(r.reported_user_id)+'\')">پروفایل</button></div></div>').join('')
+    :'<div class="empty">گزارش بازی نیست.</div>');
+ }catch(e){box.innerHTML='<div class="notice">گزارش‌ها نیامد: '+esc(e.message)+'</div>';}
+}
+async function resolveUserReport(reportId,status){
+ try{
+  await apiJson('/api/admin/user-reports/'+encodeURIComponent(reportId)+'/resolve',{method:'POST',body:JSON.stringify({status})});
+  toast(status==='resolved'?'گزارش بررسی‌شده ثبت شد.':'گزارش رد شد.');
+  await loadAdminUserReports();
+ }catch(e){toast('ثبت تصمیم انجام نشد: '+e.message);}
+}
+async function reportSocialUser(userId){
+ const reason=prompt('دلیل گزارش را بنویس: spam، abuse، harassment، impersonation یا other','spam');
+ if(!reason)return;
+ try{
+  const d=await apiJson('/api/social/users/'+encodeURIComponent(userId)+'/report',{method:'POST',body:JSON.stringify({reason:reason.trim()})});
+  toast(d.already_reported?'این گزارش از قبل ثبت شده است.':'گزارش ثبت شد و در صف مدیر است.');
+ }catch(e){toast('گزارش ثبت نشد: '+e.message);}
+}
+async function toggleSocialMute(userId,button){
+ const muted=button&&button.getAttribute('data-muted')==='1';
+ try{
+  await apiJson('/api/social/users/'+encodeURIComponent(userId)+'/mute',{method:muted?'DELETE':'POST',body:JSON.stringify({})});
+  if(button){button.setAttribute('data-muted',muted?'0':'1');button.textContent=muted?'بی‌صدا کردن':'لغو بی‌صدا';}
+  toast(muted?'بی‌صدا برداشته شد.':'دیگر پست‌های این کاربر در فید، جست‌وجو و دیدگاه‌ها نمی‌آید.');
+  await loadSocialFeed();
+ }catch(e){toast('بی‌صدا کردن انجام نشد: '+e.message);}
+}
+async function loadSocialMutes(){
+ const box=document.getElementById('socialMyMutes');
+ if(!box)return;
+ box.innerHTML='<div class="notice">در حال دریافت فهرست…</div>';
+ try{
+  const d=await apiJson('/api/social/mutes?limit=50'),rows=Array.isArray(d.mutes)?d.mutes:[];
+  box.innerHTML='<div class="muted" style="margin-bottom:6px">'+socialNum(d.total)+' نفر بی‌صدا شده‌اند.</div>'
+   +(rows.length?rows.map(m=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--border);padding:6px 0">'
+    +'<span>'+esc(m.display_name||m.muted_user_id)+'</span>'
+    +'<button class="btn secondary" type="button" onclick="unmuteSocialUser(\''+esc(m.muted_user_id)+'\')">لغو بی‌صدا</button></div>').join('')
+    :'<div class="empty">هیچ‌کس را بی‌صدا نکرده‌ای.</div>');
+ }catch(e){box.innerHTML='<div class="notice">فهرست نیامد: '+esc(e.message)+'</div>';}
+}
+async function unmuteSocialUser(userId){
+ try{await apiJson('/api/social/users/'+encodeURIComponent(userId)+'/mute',{method:'DELETE',body:JSON.stringify({})});toast('بی‌صدا برداشته شد.');await loadSocialMutes();await loadSocialFeed();}
+ catch(e){toast('لغو بی‌صدا انجام نشد: '+e.message);}
 }
 async function loadAdminSocialReports(){
  const box=document.getElementById('adminSocialReports');
@@ -5359,7 +5421,9 @@ async function openSocialProfile(userId){
    +'<div class="muted" style="margin-top:6px">'+socialNum(p.post_count)+' پست · '+socialNum(p.follower_count)+' دنبال‌کننده · '+socialNum(p.following_count)+' دنبال‌شده</div></div></div>'
    +(mine?'<small class="muted">پروفایل خودت</small>'
     :'<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn primary" type="button" data-follow-id="'+esc(p.user_id||userId)+'" data-following="'+(following?'1':'0')+'"'+(pending?' disabled':'')+' onclick="toggleFollowUser(this)">'+(pending?'درخواست در انتظار':(following?'لغو دنبال':'دنبال‌کردن'))+'</button>'
-      +'<button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="blockSocialUser(\''+esc(p.user_id||userId)+'\')">مسدود کردن</button></div>')
+      +'<button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="blockSocialUser(\''+esc(p.user_id||userId)+'\')">مسدود کردن</button>'
+      +'<button class="btn secondary" type="button" onclick="reportSocialUser(\''+esc(p.user_id||userId)+'\')">گزارش کاربر</button>'
+      +'<button class="btn secondary" type="button" data-muted="'+(Number(p.is_muted)===1?'1':'0')+'" onclick="toggleSocialMute(\''+esc(p.user_id||userId)+'\',this)">'+(Number(p.is_muted)===1?'لغو بی‌صدا':'بی‌صدا کردن')+'</button></div>')
    +'</div>';
   const privateNote=Number(p.is_private)===1&&!mine&&!following?(pending?'<div class="notice">درخواست دنبال‌کردن تو در انتظار پذیرش صاحب این پروفایل است.</div>':'<div class="notice">این پروفایل خصوصی است؛ برای دیدن پست‌ها باید دنبال‌کردن را بپذیرد.</div>'):'';
   socialProfileView={userId,mine,offset:posts.length};
@@ -5396,6 +5460,7 @@ async function renderSocialMyExtras(d){
  if(postsBox)postsBox.innerHTML=posts.length?posts.map(post=>socialProfilePostHTML(post,true)).join(''):'<div class="empty">هنوز پستی منتشر نکرده‌ای.</div>';
  loadSocialFollowList('following');
  loadSocialFollowList('followers');
+ loadSocialMutes();
 }
 const socialFollowListStore={following:{rows:[],cursor:'',hasMore:false,total:0,loading:false,q:''},followers:{rows:[],cursor:'',hasMore:false,total:0,loading:false,q:''}};
 const socialFollowSearchTimers={};

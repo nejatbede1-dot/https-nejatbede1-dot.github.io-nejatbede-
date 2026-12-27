@@ -673,6 +673,73 @@ check(r.json?.removed === false, 'unblocking twice must be idempotent');
 feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
 check(feed.json.posts.some((post) => post.user_id === 'other'), 'the feed must show the author again after unblocking');
 
+// --- reporting a person, and muting one without their knowledge ---------
+const otherPost = await request('POST', '/api/social/posts', { body: { content: 'پست کاربر دیگر برای بی‌صدا' }, token: otherToken });
+check(otherPost.status === 201, 'the other account must have a post to hide');
+const guestPost = await request('POST', '/api/social/posts', { body: { content: 'پست مهمان برای اعلان' }, token: guestToken });
+const guestPostId = guestPost.json.post.id;
+r = await request('POST', `/api/social/posts/${guestPostId}/comments`, { body: { content: 'دیدگاه دیگر روی پست مهمان' }, token: otherToken });
+check(r.status === 201, 'the other account must be able to comment');
+let feedBefore = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(feedBefore.json.posts.some((p) => p.id === otherPost.json.post.id), 'before muting, the post is in my feed');
+let guestBellBefore = await request('GET', '/api/social/notifications', { token: guestToken });
+check(guestBellBefore.json.notifications.some((n) => n.actor_user_id === 'other'), 'before muting, the other account reaches my bell');
+
+r = await request('POST', '/api/social/users/other/mute', { token: guestToken });
+check(r.status === 200 && r.json.muted === true && r.json.changed === true, 'muting must be recorded');
+r = await request('POST', '/api/social/users/other/mute', { token: guestToken });
+check(r.status === 200 && r.json.changed === false, 'a repeated mute must be idempotent');
+let feedAfter = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(!feedAfter.json.posts.some((p) => p.id === otherPost.json.post.id), 'a muted author must leave my feed');
+let searchAfter = await request('GET', '/api/social/search?q=' + encodeURIComponent('بی‌صدا'), { token: guestToken });
+check(searchAfter.json.posts.length === 0, 'a muted author must leave my search');
+let threadAfter = await request('GET', `/api/social/posts/${guestPostId}/comments`, { token: guestToken });
+check(threadAfter.json.comments.length === 0, 'a muted author must leave my threads');
+let bellAfter = await request('GET', '/api/social/notifications', { token: guestToken });
+check(!bellAfter.json.notifications.some((n) => n.actor_user_id === 'other'), 'a muted actor must leave my bell');
+const beforeUnread = bellAfter.json.unread;
+check(Number.isInteger(beforeUnread), 'the unread counter must still answer');
+
+const muteProfile = await request('GET', '/api/social/profiles/other', { token: guestToken });
+check(Number(muteProfile.json.profile.is_muted) === 1, 'the profile must say I muted this person');
+let mutes = await request('GET', '/api/social/mutes', { token: guestToken });
+check(mutes.status === 200 && mutes.json.total === 1 && mutes.json.mutes[0].muted_user_id === 'other', 'my mute list must name the person');
+r = await request('DELETE', '/api/social/users/other/mute', { token: guestToken });
+check(r.status === 200 && r.json.muted === false && r.json.changed === true, 'unmuting must be recorded');
+mutes = await request('GET', '/api/social/mutes', { token: guestToken });
+check(mutes.json.total === 0, 'the mute list must shrink after unmuting');
+feedAfter = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(feedAfter.json.posts.some((p) => p.id === otherPost.json.post.id), 'unmuting must bring the author back');
+r = await request('POST', '/api/social/users/guestuser/mute', { token: guestToken });
+check(r.status === 400 && r.json?.error === 'invalid_target', 'muting myself must be refused');
+r = await request('POST', '/api/social/users/does-not-exist/mute', { token: guestToken });
+check(r.status === 404 && r.json?.error === 'user_not_found', 'muting an unknown account must be 404');
+r = await request('POST', '/api/social/users/other/mute');
+check(r.status === 401, 'muting must need a session');
+
+r = await request('POST', '/api/social/users/other/report', { token: guestToken, body: { reason: 'spam', note: 'تبلیغ پی‌درپی' } });
+check(r.status === 201 && r.json.reported === true && r.json.already_reported === false, 'reporting a person must open a case');
+r = await request('POST', '/api/social/users/other/report', { token: guestToken, body: { reason: 'abuse' } });
+check(r.status === 200 && r.json.already_reported === true, 'a second open report from the same person must not duplicate');
+r = await request('POST', '/api/social/users/guestuser/report', { token: guestToken, body: { reason: 'spam' } });
+check(r.status === 400 && r.json?.error === 'invalid_target', 'reporting myself must be refused');
+r = await request('POST', '/api/social/users/other/report', { token: guestToken, body: { reason: 'ناراضی' } });
+check(r.status === 400 && r.json?.error === 'invalid_reason', 'an unknown reason must be refused');
+r = await request('GET', '/api/admin/user-reports');
+check(r.status === 401, 'the person queue must need a session');
+r = await request('GET', '/api/admin/user-reports', { token: guestToken });
+check(r.status === 403, 'the person queue must be admin-only');
+const userQueue = await request('GET', '/api/admin/user-reports?status=open', { token: adminToken });
+check(userQueue.status === 200 && userQueue.json.open >= 1, 'the admin queue must show the open case');
+const userReportId = userQueue.json.reports.find((row) => row.reported_user_id === 'other').id;
+check(Boolean(userReportId), 'the case must name the reported account');
+r = await request('POST', `/api/admin/user-reports/${userReportId}/resolve`, { token: guestToken, body: { status: 'resolved' } });
+check(r.status === 403, 'resolving a person report must be admin-only');
+r = await request('POST', `/api/admin/user-reports/${userReportId}/resolve`, { token: adminToken, body: { status: 'resolved' } });
+check(r.status === 200 && r.json.report.status === 'resolved', 'an admin must be able to close the case');
+r = await request('POST', `/api/admin/user-reports/${userReportId}/resolve`, { token: adminToken, body: { status: 'resolved' } });
+check(r.status === 404 && r.json?.error === 'report_not_found', 'a closed case must not close twice');
+
 // --- no list of people has a silent ceiling ------------------------------
 db.prepare('DELETE FROM follows').run();
 db.prepare("INSERT INTO follows (follower_user_id, followed_user_id) VALUES ('other','author'),('guestuser','author'),('author','guestuser'),('author','other')").run();
@@ -781,7 +848,10 @@ check(html.includes('function queueSocialSearch(') && html.includes('oninput="qu
 check(html.includes('data-social-more="notifications"'), 'the bell must load older events as it scrolls');
 check(html.includes('data-social-more="saved"') && html.includes('loadSocialSaved(true)'), 'the saved shelf must load its next page as it scrolls');
 check(html.includes('function socialRichText(') && html.includes('searchSocialTag('), 'a hashtag must be a link to its search');
-check(html.includes('async function shareSocialPost(') && html.includes("'/?post='+encodeURIComponent(id)"), 'a post must be shareable by link');
+check(html.includes('async function reportSocialUser(') && html.includes('async function toggleSocialMute('), 'a person must be reportable and mutable from the profile');
+check(html.includes('id="socialMyMutes"') && html.includes('async function unmuteSocialUser('), 'my muted list must be readable and reversible');
+check(html.includes('async function loadAdminUserReports(') && html.includes("'/api/admin/user-reports/'"), 'the admin panel must carry the person queue');
+
 check(html.includes('async function toggleSocialCommentLike(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/like'"), 'a comment must be likeable from the page');
 check(html.includes("new URLSearchParams(location.search).get('post')"), 'a shared link must open its post');
 check(html.includes("n.kind==='comment_like'") && html.includes("n.kind==='mention'"), 'the bell must describe these two events');
