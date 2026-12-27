@@ -9,9 +9,9 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v251';
-const SW_RELEASE = 'v251.0';
-const RELEASE_DATE = '2026-12-27';
+const RELEASE_VERSION = 'v252';
+const SW_RELEASE = 'v252.0';
+const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
 // count is a UX limit rather than a storage guarantee.
@@ -1814,16 +1814,49 @@ export default {
       } catch { return respond({ ok:false,error:'database_query_failed' },503); }
     }
 
+    // Three rivers, Instagram's order. "برای تو" puts the relationship first, then
+    // how much the post moved people, then freshness; "دنبال‌شده‌ها" keeps only the
+    // people I follow; "تازه" is the plain keyset timeline. A guest has no graph,
+    // so a guest defaults to the timeline.
     if (url.pathname === '/api/social/feed' && request.method === 'GET') {
       let viewer = null; try { viewer = await getSessionUser(request, env); } catch {}
       const limit=Number(url.searchParams.get('limit') || 20), offset=Number(url.searchParams.get('offset') || 0);
       const cursor=parseSocialCursor(url.searchParams.get('before'));
       if (!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000||!cursor) return respond({ok:false,error:'invalid_pagination'},400);
+      const requested = String(url.searchParams.get('sort') || '');
+      const sort = ['top','following','recent'].includes(requested) ? requested : (viewer ? 'top' : 'recent');
+      const viewerId = viewer?.id || '';
+      const ranked = sort === 'top';
+      const rankScore = ranked
+        ? "(CASE WHEN EXISTS(SELECT 1 FROM follows f0 WHERE f0.follower_user_id=? AND f0.followed_user_id=p.user_id) THEN 90 ELSE 0 END" +
+          " + (p.like_count*4 + p.comment_count*8)" +
+          " + MAX(0, 72 - CAST((julianday('now') - julianday(p.created_at)) * 24 AS INTEGER))) AS rank_score"
+        : '0 AS rank_score';
+      const binds = [viewerId, viewerId];
+      if (ranked) binds.push(viewerId);
+      binds.push(viewerId, viewerId, viewerId, viewerId, viewerId, viewerId);
+      let where = "p.is_published=1 AND p.is_deleted=0" +
+        " AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?))" +
+        " AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id)))" +
+        " AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=? AND mu.muted_user_id=p.user_id)";
+      if (sort === 'following') {
+        where += " AND EXISTS(SELECT 1 FROM follows f1 WHERE f1.follower_user_id=? AND f1.followed_user_id=p.user_id)";
+        binds.push(viewerId);
+      }
+      if (ranked) {
+        binds.push(limit + 1, offset);
+      } else {
+        where += " AND (?='' OR p.created_at<? OR (p.created_at=? AND p.id<?))";
+        binds.push(cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1, offset);
+      }
+      const orderBy = ranked ? 'rank_score DESC, p.created_at DESC, p.id DESC' : 'p.created_at DESC, p.id DESC';
       try {
         const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.post_type,p.visibility,p.like_count,p.comment_count,p.created_at,p.edited_at,pr.display_name,pr.avatar_url,(SELECT json_group_array(json_object('id',m.id,'media_type',m.media_type)) FROM post_media m WHERE m.post_id=p.id) AS media_json,CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me," +
-          "CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=p.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me FROM posts p JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.is_published=1 AND p.is_deleted=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pr.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=? AND mu.muted_user_id=p.user_id) AND (?='' OR p.created_at<? OR (p.created_at=? AND p.id<?)) ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?").bind(viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',viewer?.id || '',cursor.createdAt,cursor.createdAt,cursor.createdAt,cursor.id,limit+1,offset).all();
+          "CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=p.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me," +
+          rankScore + " FROM posts p JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE " + where +
+          " ORDER BY " + orderBy + " LIMIT ? OFFSET ?").bind(...binds).all();
         const page=(rows.results || []).slice(0,limit), hasMore=(rows.results || []).length>limit, last=page[page.length-1];
-        return respond({ok:true,posts:page.map(row=>({...row,media:JSON.parse(row.media_json || '[]')})),pagination:{limit,offset,has_more:hasMore,next_cursor:hasMore&&last?`${last.created_at}|${last.id}`:null}});
+        return respond({ok:true,sort,posts:page.map(row=>({...row,media:JSON.parse(row.media_json || '[]')})),pagination:{limit,offset,has_more:hasMore,next_cursor:!ranked&&hasMore&&last?`${last.created_at}|${last.id}`:null}});
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
 

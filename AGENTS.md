@@ -49,6 +49,10 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - Mute hides an author from the muter's feed, search, threads and bell; block is
   mutual and hides everything both ways. Mute is never announced to the other side.
   Write paths are rate limited; a flood answers `429 rate_limited`.
+- Feed order: `GET /api/social/feed?sort=top|following|recent`. `top` (default for a
+  signed-in reader) ranks by `90 relationship + 4*likes + 8*comments + (72 - age hours,
+  floor 0)` and pages by offset; `following` and `recent` keep the `before` cursor.
+  A guest defaults to `recent`. The three chips in the UI must match.
 - Social rules: rows are soft-deleted (`is_deleted`), counters move only when a
   row actually changed, and notifications are best-effort so they can never fail
   the action that caused them. Blocking is mutual invisibility on every route —

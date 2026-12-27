@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v251</title>
-<script>window.NEJAT_RELEASE={version:'v251',swVersion:'v251.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v252</title>
+<script>window.NEJAT_RELEASE={version:'v252',swVersion:'v252.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1437,6 +1437,37 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <section id="social" class="hidden">
 <div class="hero"><h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg> شبکه اجتماعی نجات بده</h2><div class="muted">فید رسمی و پست‌های کاربران. خواندن آزاد است؛ برای انتشار، پسندیدن و پروفایل باید وارد حساب خود شوید.</div></div>
+<div class="card hidden" id="socialGuestNote"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات حساب</button></div></div>
+<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div class="row" id="socialFeedSort" role="tablist" aria-label="ترتیب فید" style="gap:6px;margin-bottom:8px;flex-wrap:wrap"><button class="btn primary" type="button" role="tab" data-sort="top" onclick="setSocialFeedSort('top')">برای تو</button><button class="btn secondary" type="button" role="tab" data-sort="following" onclick="setSocialFeedSort('following')">دنبال‌شده‌ها</button><button class="btn secondary" type="button" role="tab" data-sort="recent" onclick="setSocialFeedSort('recent')">تازه‌ترین</button></div><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button>
+<button class="btn secondary hidden" type="button" id="socialMoreBtn" onclick="loadSocialFeed(true)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> پست‌های بیشتر</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
+<div class="card" id="socialComposerCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pen-line"/></svg> پست تازه</h3><div class="formgrid">
+<div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
+<div><label for="socialPostVisibility">نمایش برای</label><select id="socialPostVisibility"><option value="public">همه</option><option value="followers">دنبال‌کننده‌ها</option><option value="private">خصوصی</option></select></div>
+<div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۲۰ مورد، ترکیب هر دو آزاد)</label><input id="socialPostMedia" type="file" multiple data-max-items="20" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onchange="updateSocialMediaCount()"><div id="socialMediaCount" class="muted" style="font-size:12px" role="status" aria-live="polite">۰ از ۲۰ مورد انتخاب شده</div></div>
+<div class="full"><button class="btn primary" type="button" onclick="createSocialPost()">انتشار پست</button></div>
+</div></div>
+<div class="card" id="socialSearchCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجوی پست‌ها</h3><div class="row" style="gap:8px"><input id="socialSearchQuery" class="input" style="flex:1" placeholder="واژه یا #هشتگ" oninput="queueSocialSearch()" onkeydown="if(event.key==='Enter')runSocialSearch()"><button class="btn primary" type="button" onclick="runSocialSearch()">جست‌وجو</button></div><div id="socialSearchResults" style="margin-top:8px"></div>
+<div id="socialSearchComments" style="margin-top:8px"></div></div>
+<div class="card" id="socialNotificationsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg> اعلان‌ها <span id="socialUnreadBadge" class="hidden" style="background:var(--n-danger,#b91c1c);color:#fff;border-radius:999px;padding:0 8px;font-size:12px"></span></h3><div id="socialNotifications"><div class="notice">هنوز بارگذاری نشده است.</div></div><div class="row" style="margin-top:8px"><button class="btn secondary" type="button" onclick="markSocialNotificationsRead()">همه خوانده شد</button></div><details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">تنظیم اعلان‌ها</summary><div id="socialNotificationPrefs" aria-live="polite"><div class="notice">در حال بارگذاری…</div></div></details></div>
+<div class="card" id="socialProfileCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل من</h3><div class="formgrid">
+<div><label for="socialDisplayName">نام نمایشی</label><input id="socialDisplayName" maxlength="80"></div>
+<div><label for="socialWebsite">وب‌سایت</label><input id="socialWebsite" maxlength="200" placeholder="https://…"></div>
+<div class="full"><label for="socialBio">دربارهٔ من</label><textarea id="socialBio" maxlength="300" rows="2"></textarea></div>
+<div class="full"><label><input id="socialPrivate" type="checkbox" style="width:auto"> پروفایل خصوصی (پست‌ها فقط برای دنبال‌کننده‌های تأییدشده)</label></div>
+<div class="full"><label for="socialAvatarFile">عکس پروفایل (JPG، PNG یا WebP تا ۲ مگابایت)</label><div class="row" style="gap:10px;align-items:center"><div id="socialAvatarPreview"></div><input id="socialAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadSocialAvatar()"></div><div id="socialAvatarStatus" class="muted" style="font-size:12px" role="status" aria-live="polite"></div><button class="btn secondary" type="button" onclick="deleteSocialAvatar()">حذف عکس پروفایل</button></div>
+<div class="full"><button class="btn primary" type="button" onclick="saveSocialProfile()">ذخیرهٔ پروفایل</button><div id="socialStatus" class="muted" role="status" aria-live="polite"></div></div>
+<div class="full" id="socialMyStats"></div>
+<div class="full"><h4 style="margin:10px 0 2px">پست‌های من</h4><div id="socialMyPosts" class="muted">برای دیدن پست‌هایت صفحه را تازه کن.</div></div>
+<div class="full"><h4 style="margin:10px 0 2px">دنبال‌شده‌های من</h4><input id="socialFollowingQuery" type="search" placeholder="جست‌وجو در دنبال‌شده‌ها…" oninput="queueSocialFollowSearch('following')"><div id="socialMyFollowing" class="muted"></div></div>
+<div class="full"><h4 style="margin:10px 0 2px">دنبال‌کننده‌های من</h4><input id="socialFollowersQuery" type="search" placeholder="جست‌وجو در دنبال‌کننده‌ها…" oninput="queueSocialFollowSearch('followers')"><div id="socialMyFollowers" class="muted"></div></div>
+<div class="full"><h4 style="margin:10px 0 2px">ذخیره‌شده‌های من</h4><div id="socialMySaved" class="muted"><button class="btn secondary" type="button" onclick="loadSocialSaved()">نمایش ذخیره‌شده‌ها</button></div></div>
+<div class="full"><h4 style="margin:10px 0 2px">مسدودشده‌های من</h4><div id="socialMyBlocks" class="muted"><button class="btn secondary" type="button" onclick="loadSocialBlocks()">نمایش مسدودشده‌ها</button></div></div>
+<div class="full"><h4 style="margin:10px 0 2px">بی‌صدا‌شده‌های من</h4><div id="socialMyMutes" class="muted"><button class="btn secondary" type="button" onclick="loadSocialMutes()">نمایش بی‌صدا‌شده‌ها</button></div></div>
+<div class="full"><button class="btn secondary" type="button" onclick="loadSocialProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی پروفایل من</button></div>
+</div></div>
+<div class="card hidden" id="socialPublicCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل کاربر</h3><div id="socialPublicBody"><div class="notice">از فید یا «کشف افراد» یک کاربر را انتخاب کن.</div></div><div class="row" style="margin-top:10px"><button class="btn secondary" type="button" onclick="closeSocialProfile()">بستن</button></div></div>
+<div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> کشف افراد</h3><div class="row"><label style="flex:1">جست‌وجوی نام<input id="socialPeopleQuery" maxlength="60" placeholder="نام فروشگاه یا کاربر" onkeydown="if(event.key==='Enter')loadSocialPeople()"></label><button class="btn primary" type="button" onclick="loadSocialPeople()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجو</button></div><div id="socialPeopleList"><div class="notice">در حال بارگذاری افراد…</div></div></div>
+<div class="card" id="socialRequestsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
 <div class="card" id="videoMakerCard">
 <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-rocket"/></svg> ویدیوساز پست‌ها</h3>
 <p class="muted">با گوشی خودت فیلم واقعی بگیر: حالت «دوربین» را بردار، دکمهٔ ساخت را بزن، سه ثانیه شمارش می‌شود و با صدای خودت ضبط می‌شود. یا صحنهٔ متحرک بساز و روی آن صدا بگذار. خروجی ۷۲۰×۱۲۸۰ است، در گوشی ذخیره می‌شود و همان‌جا در فید منتشر می‌شود.</p>
@@ -1481,37 +1512,6 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 <div id="videoStatus" class="muted" style="margin-top:8px;text-align:center"></div>
 <video id="videoPreview" class="hidden" controls playsinline style="width:100%;max-width:230px;display:block;margin:10px auto;border-radius:14px"></video>
 </div>
-<div class="card"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-newspaper"/></svg> فید</h3><div id="socialFeed" class="social-feed hrail hrail--full" data-rail data-rail-label="فید شبکه اجتماعی"><div class="notice">در حال دریافت فید…</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" type="button" onclick="loadSocialFeed()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی فید</button>
-<button class="btn secondary hidden" type="button" id="socialMoreBtn" onclick="loadSocialFeed(true)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> پست‌های بیشتر</button><a class="btn secondary" href="#social" onclick="showTab('social')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-link"/></svg> پیوند مستقیم این صفحه</a></div></div>
-<div class="card hidden" id="socialGuestNote"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg> حالت مهمان</h3><p>پست‌های رسمی و عمومی را می‌بینید. برای انتشار پست، پسندیدن و ساختن پروفایل با شماره و رمز وارد شوید.</p><div class="row"><button class="btn primary" type="button" onclick="showTab('accountsSection')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg> ورود یا ساخت حساب</button><button class="btn secondary" type="button" onclick="openSettingsPage('login')"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg> تنظیمات حساب</button></div></div>
-<div class="card" id="socialComposerCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pen-line"/></svg> پست تازه</h3><div class="formgrid">
-<div class="full"><label for="socialPostContent">متن پست</label><textarea id="socialPostContent" maxlength="2000" rows="3" placeholder="تجربه، پیشنهاد یا معرفی فروشگاه…"></textarea></div>
-<div><label for="socialPostVisibility">نمایش برای</label><select id="socialPostVisibility"><option value="public">همه</option><option value="followers">دنبال‌کننده‌ها</option><option value="private">خصوصی</option></select></div>
-<div><label for="socialPostMedia">تصویر یا ویدئو (حداکثر ۲۰ مورد، ترکیب هر دو آزاد)</label><input id="socialPostMedia" type="file" multiple data-max-items="20" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onchange="updateSocialMediaCount()"><div id="socialMediaCount" class="muted" style="font-size:12px" role="status" aria-live="polite">۰ از ۲۰ مورد انتخاب شده</div></div>
-<div class="full"><button class="btn primary" type="button" onclick="createSocialPost()">انتشار پست</button></div>
-</div></div>
-<div class="card" id="socialProfileCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل من</h3><div class="formgrid">
-<div><label for="socialDisplayName">نام نمایشی</label><input id="socialDisplayName" maxlength="80"></div>
-<div><label for="socialWebsite">وب‌سایت</label><input id="socialWebsite" maxlength="200" placeholder="https://…"></div>
-<div class="full"><label for="socialBio">دربارهٔ من</label><textarea id="socialBio" maxlength="300" rows="2"></textarea></div>
-<div class="full"><label><input id="socialPrivate" type="checkbox" style="width:auto"> پروفایل خصوصی (پست‌ها فقط برای دنبال‌کننده‌های تأییدشده)</label></div>
-<div class="full"><label for="socialAvatarFile">عکس پروفایل (JPG، PNG یا WebP تا ۲ مگابایت)</label><div class="row" style="gap:10px;align-items:center"><div id="socialAvatarPreview"></div><input id="socialAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadSocialAvatar()"></div><div id="socialAvatarStatus" class="muted" style="font-size:12px" role="status" aria-live="polite"></div><button class="btn secondary" type="button" onclick="deleteSocialAvatar()">حذف عکس پروفایل</button></div>
-<div class="full"><button class="btn primary" type="button" onclick="saveSocialProfile()">ذخیرهٔ پروفایل</button><div id="socialStatus" class="muted" role="status" aria-live="polite"></div></div>
-<div class="full" id="socialMyStats"></div>
-<div class="full"><h4 style="margin:10px 0 2px">پست‌های من</h4><div id="socialMyPosts" class="muted">برای دیدن پست‌هایت صفحه را تازه کن.</div></div>
-<div class="full"><h4 style="margin:10px 0 2px">دنبال‌شده‌های من</h4><input id="socialFollowingQuery" type="search" placeholder="جست‌وجو در دنبال‌شده‌ها…" oninput="queueSocialFollowSearch('following')"><div id="socialMyFollowing" class="muted"></div></div>
-<div class="full"><h4 style="margin:10px 0 2px">دنبال‌کننده‌های من</h4><input id="socialFollowersQuery" type="search" placeholder="جست‌وجو در دنبال‌کننده‌ها…" oninput="queueSocialFollowSearch('followers')"><div id="socialMyFollowers" class="muted"></div></div>
-<div class="full"><h4 style="margin:10px 0 2px">ذخیره‌شده‌های من</h4><div id="socialMySaved" class="muted"><button class="btn secondary" type="button" onclick="loadSocialSaved()">نمایش ذخیره‌شده‌ها</button></div></div>
-<div class="full"><h4 style="margin:10px 0 2px">مسدودشده‌های من</h4><div id="socialMyBlocks" class="muted"><button class="btn secondary" type="button" onclick="loadSocialBlocks()">نمایش مسدودشده‌ها</button></div></div>
-<div class="full"><h4 style="margin:10px 0 2px">بی‌صدا‌شده‌های من</h4><div id="socialMyMutes" class="muted"><button class="btn secondary" type="button" onclick="loadSocialMutes()">نمایش بی‌صدا‌شده‌ها</button></div></div>
-<div class="full"><button class="btn secondary" type="button" onclick="loadSocialProfile()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"/></svg> تازه‌سازی پروفایل من</button></div>
-</div></div>
-<div class="card" id="socialSearchCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجوی پست‌ها</h3><div class="row" style="gap:8px"><input id="socialSearchQuery" class="input" style="flex:1" placeholder="واژه یا #هشتگ" oninput="queueSocialSearch()" onkeydown="if(event.key==='Enter')runSocialSearch()"><button class="btn primary" type="button" onclick="runSocialSearch()">جست‌وجو</button></div><div id="socialSearchResults" style="margin-top:8px"></div>
-<div id="socialSearchComments" style="margin-top:8px"></div></div>
-<div class="card" id="socialFollowCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> کشف افراد</h3><div class="row"><label style="flex:1">جست‌وجوی نام<input id="socialPeopleQuery" maxlength="60" placeholder="نام فروشگاه یا کاربر" onkeydown="if(event.key==='Enter')loadSocialPeople()"></label><button class="btn primary" type="button" onclick="loadSocialPeople()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg> جست‌وجو</button></div><div id="socialPeopleList"><div class="notice">در حال بارگذاری افراد…</div></div></div>
-<div class="card hidden" id="socialPublicCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg> پروفایل کاربر</h3><div id="socialPublicBody"><div class="notice">از فید یا «کشف افراد» یک کاربر را انتخاب کن.</div></div><div class="row" style="margin-top:10px"><button class="btn secondary" type="button" onclick="closeSocialProfile()">بستن</button></div></div>
-<div class="card" id="socialRequestsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg> درخواست‌های دنبال‌کردن</h3><div id="socialFollowRequests"><div class="notice">هنوز بارگذاری نشده است.</div></div></div>
-<div class="card" id="socialNotificationsCard"><h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg> اعلان‌ها <span id="socialUnreadBadge" class="hidden" style="background:var(--n-danger,#b91c1c);color:#fff;border-radius:999px;padding:0 8px;font-size:12px"></span></h3><div id="socialNotifications"><div class="notice">هنوز بارگذاری نشده است.</div></div><div class="row" style="margin-top:8px"><button class="btn secondary" type="button" onclick="markSocialNotificationsRead()">همه خوانده شد</button></div><details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">تنظیم اعلان‌ها</summary><div id="socialNotificationPrefs" aria-live="polite"><div class="notice">در حال بارگذاری…</div></div></details></div>
 </section>
 
 <section id="classifieds" class="hidden">
@@ -1753,7 +1753,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v251</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v252</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -4781,23 +4781,53 @@ document.addEventListener('DOMContentLoaded',function(){ setTimeout(function(){ 
 
 <script>
 let socialFeedCursor='';
+let socialFeedSort='';
+let socialFeedOffset=0;
+let socialFeedHasMore=false;
 const SOCIAL_FEED_PAGE=20;
 function socialFeedCardHTML(p,myId){const media=(Array.isArray(p.media)?p.media:[]).map(m=>{const src='/api/social/media/'+encodeURIComponent(m.id);return m.media_type==='video'?'<video controls playsinline preload="metadata" onloadedmetadata="repairSocialVideoDuration(this)" style="width:100%;max-height:420px;border-radius:12px;margin:8px 0;background:#0b1f16" src="'+src+'"></video>':'<img loading="lazy" decoding="async" alt="رسانه پست" style="width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:8px 0" src="'+src+'">';}).join('');const mine=myId&&String(p.user_id)===myId;return '<article class="product" data-post-id="'+esc(p.id)+'" data-post-content="'+esc(p.content||'')+'" style="margin:10px 0"><div class="row">'+socialAvatarImg(p.avatar_url,32)+'<button class="btn secondary" type="button" style="padding:2px 10px;font-size:13px" onclick="openSocialProfile(\''+esc(p.user_id)+'\')">👤 '+esc(p.display_name||'کاربر نجات بده')+'</button><small>'+esc(p.created_at||'')+((p.edited_at)?' · ویرایش‌شده':'')+'</small></div><p style="white-space:pre-wrap;line-height:1.9">'+socialRichText(p.content)+'</p>'+media+'<div class="row"><span class="muted">'+socialNum(p.like_count)+' پسند · '+socialNum(p.comment_count)+' دیدگاه</span><div><button class="btn secondary" onclick="toggleSocialLike(\''+esc(p.id)+'\','+(Number(p.liked_by_me)===1?'true':'false')+')">'+(Number(p.liked_by_me)===1?'لغو پسند':'پسندیدن')+'</button> <button class="btn secondary" onclick="loadSocialComments(\''+esc(p.id)+'\')">دیدگاه‌ها</button>'+' <button class="btn secondary" onclick="shareSocialPost(\''+esc(p.id)+'\')">اشتراک</button>'+(mine?' <button class="btn secondary" onclick="editSocialPostCard(this)">ویرایش</button> <button class="btn secondary" style="color:var(--n-danger)" onclick="deleteSocialPost(\''+esc(p.id)+'\')">حذف پست</button>':' <button class="btn secondary" onclick="reportSocialPost(\''+esc(p.id)+'\')">گزارش</button>')
 +' <button class="btn secondary" data-save-id="'+esc(p.id)+'" data-saved="'+(Number(p.saved_by_me)===1?'1':'0')+'" onclick="toggleSocialSave(this)">'+(Number(p.saved_by_me)===1?'ذخیره‌شده':'ذخیره')+'</button>'+'</div></div><div id="socialComments-'+esc(p.id)+'"></div></article>';}
+function syncSocialSortButtons(){
+ document.querySelectorAll('#socialFeedSort [data-sort]').forEach(button=>{
+  const on=button.getAttribute('data-sort')===socialFeedSort;
+  button.classList.toggle('primary',on);
+  button.classList.toggle('secondary',!on);
+  button.setAttribute('aria-selected',on?'true':'false');
+ });
+}
+function initSocialFeedSort(){
+ if(!socialFeedSort){const account=getCurrentAccount();socialFeedSort=account&&account.loggedIn?'top':'recent';}
+ syncSocialSortButtons();
+}
+function setSocialFeedSort(sort){
+ if(!['top','following','recent'].includes(sort))return;
+ socialFeedSort=sort;socialFeedCursor='';socialFeedOffset=0;syncSocialSortButtons();loadSocialFeed();
+}
 async function loadSocialFeed(more){
  const box=document.getElementById('socialFeed');if(!box)return;
- const cursor=more?socialFeedCursor:'';
- if(more&&!cursor)return;
- if(!more)box.innerHTML='<div class="notice">در حال دریافت فید از سرور...</div>';
+ initSocialFeedSort();
+ const ranked=socialFeedSort==='top';
+ const cursor=more&&!ranked?socialFeedCursor:'';
+ if(more&&!ranked&&!cursor)return;
+ if(more&&ranked&&!socialFeedHasMore)return;
+ if(!more){socialFeedOffset=0;box.innerHTML='<div class="notice">در حال دریافت فید از سرور...</div>';}
  try{
-  const d=await apiJson('/api/social/feed?limit='+SOCIAL_FEED_PAGE+(cursor?'&before='+encodeURIComponent(cursor):'')),posts=Array.isArray(d.posts)?d.posts:[];
+  const query='?limit='+SOCIAL_FEED_PAGE+'&sort='+encodeURIComponent(socialFeedSort||'recent')
+   +(ranked?'&offset='+(more?socialFeedOffset:0):(cursor?'&before='+encodeURIComponent(cursor):''));
+  const d=await apiJson('/api/social/feed'+query),posts=Array.isArray(d.posts)?d.posts:[];
   const account=getCurrentAccount(),myId=account&&account.id?String(account.id):'';
   const html=posts.map(p=>socialFeedCardHTML(p,myId)).join('');
   if(more)box.insertAdjacentHTML('beforeend',html);
   else box.innerHTML=html||'<div class="empty">هنوز پستی برای نمایش وجود ندارد.</div>';
-  socialFeedCursor=(d.pagination&&d.pagination.next_cursor)||'';
+  if(ranked){
+   socialFeedOffset+=posts.length;
+   socialFeedHasMore=!!(d.pagination&&d.pagination.has_more);
+  } else {
+   socialFeedCursor=(d.pagination&&d.pagination.next_cursor)||'';
+   socialFeedHasMore=!!socialFeedCursor;
+  }
   const moreBtn=document.getElementById('socialMoreBtn');
-  if(moreBtn)moreBtn.classList.toggle('hidden',!socialFeedCursor);
+  if(moreBtn)moreBtn.classList.toggle('hidden',!socialFeedHasMore);
  }catch(e){
   if(more)toast('دریافت پست‌های بیشتر ناموفق بود: '+e.message);
   else box.innerHTML='<div class="notice">دریافت فید ناموفق بود: '+esc(e.message)+'</div>';

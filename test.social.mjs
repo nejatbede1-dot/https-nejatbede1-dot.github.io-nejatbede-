@@ -218,7 +218,8 @@ check(html.includes("apiJson('/api/social/posts/'+encodeURIComponent(id),{method
 check(html.includes("const mine=myId&&String(p.user_id)===myId"), 'only the author own posts may offer the delete button');
 check(html.includes('>حذف پست</button>'), 'the feed card must label the delete button');
 check(html.includes('id="socialMoreBtn"') && html.includes('loadSocialFeed(true)'), 'the feed must offer a load-more action');
-check(html.includes("'/api/social/feed?limit='+SOCIAL_FEED_PAGE+(cursor?'&before='"), 'the feed must ask the server for the next page by cursor');
+check(html.includes("'&before='+encodeURIComponent(cursor)") && html.includes("'&sort='+encodeURIComponent(socialFeedSort||'recent')"), 'the timeline must keep the cursor and every request must name its order');
+check(html.includes("'&offset='+(more?socialFeedOffset:0)"), 'the ranked river must page by offset');
 check(html.includes('socialFeedCursor=(d.pagination&&d.pagination.next_cursor)'), 'the feed must remember where it stopped');
 check(html.includes("box.insertAdjacentHTML('beforeend',html)"), 'loading more must append instead of replacing the feed');
 
@@ -1047,6 +1048,61 @@ check(html.includes('async function toggleSocialCommentLike(') && html.includes(
 check(html.includes("new URLSearchParams(location.search).get('post')"), 'a shared link must open its post');
 check(html.includes("n.kind==='comment_like'") && html.includes("n.kind==='mention'"), 'the bell must describe these two events');
 check(html.includes('function socialFeedCardHTML(') && html.includes("'/api/social/posts/'+encodeURIComponent(postId)"), 'a bell must fetch the post itself when the first feed page lacks it');
+
+// --- ordering: the Instagram river, not the table's ---------------------
+db.prepare('DELETE FROM follows').run();
+db.prepare("INSERT INTO follows (follower_user_id, followed_user_id) VALUES ('guestuser','author')").run();
+db.prepare('DELETE FROM user_blocks').run();
+db.prepare('DELETE FROM user_mutes').run();
+// Rows go in directly: the create route is rate limited and the suites above
+// already spent this window's posts.
+db.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published,like_count,comment_count,created_at) VALUES ('rank-friend','author','پست دوست، دیروز','text','public',1,0,0,datetime('now','-30 hours'))").run();
+db.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published,like_count,comment_count,created_at) VALUES ('rank-stranger','other','پست غریبه، همین حالا','text','public',1,2,2,datetime('now'))").run();
+const olderByFriend = { id: 'rank-friend' };
+const newerByStranger = { id: 'rank-stranger' };
+const orderOf = (posts) => ({ friend: posts.findIndex((post) => post.id === olderByFriend.id), stranger: posts.findIndex((post) => post.id === newerByStranger.id) });
+
+let ordered = await request('GET', '/api/social/feed?limit=50&sort=top', { token: guestToken });
+check(ordered.json.sort === 'top', 'the feed must report the order it ran');
+let slot = orderOf(ordered.json.posts);
+check(slot.friend > -1 && slot.stranger > -1 && slot.friend < slot.stranger, 'the relationship must outrank a stranger with light engagement');
+check(typeof ordered.json.posts[slot.friend].rank_score === 'number' && ordered.json.posts[slot.friend].rank_score > 0, 'a ranked post must carry its score');
+
+ordered = await request('GET', '/api/social/feed?limit=50&sort=recent', { token: guestToken });
+slot = orderOf(ordered.json.posts);
+check(slot.friend > -1 && slot.stranger > -1 && slot.stranger < slot.friend, 'the latest order must stay chronological');
+check(ordered.json.pagination.next_cursor !== null || ordered.json.pagination.has_more === false, 'the timeline must keep its cursor paging');
+
+ordered = await request('GET', '/api/social/feed?limit=50&sort=following', { token: guestToken });
+slot = orderOf(ordered.json.posts);
+check(slot.friend > -1, 'the following river must keep the people I follow');
+check(slot.stranger === -1, 'the following river must drop people I do not follow');
+
+ordered = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
+check(ordered.json.sort === 'top', 'a signed-in reader must default to the ranked order');
+const anonymous = await request('GET', '/api/social/feed?limit=50');
+check(anonymous.json.sort === 'recent', 'a guest must default to the latest order');
+const bogus = await request('GET', '/api/social/feed?limit=50&sort=weird', { token: guestToken });
+check(bogus.json.sort === 'top', 'an unknown order must fall back instead of failing');
+
+db.prepare("UPDATE posts SET like_count = 40, comment_count = 12 WHERE id = ?").run(newerByStranger.id);
+ordered = await request('GET', '/api/social/feed?limit=50&sort=top', { token: guestToken });
+slot = orderOf(ordered.json.posts);
+check(slot.stranger > -1 && slot.friend > -1 && slot.stranger < slot.friend, 'heavy engagement must be able to overtake a stale friend post');
+
+db.prepare("UPDATE posts SET created_at = datetime('now','-10 days'), like_count = 0, comment_count = 0 WHERE id = ?").run(newerByStranger.id);
+db.prepare("UPDATE posts SET created_at = datetime('now') WHERE id = ?").run(olderByFriend.id);
+ordered = await request('GET', '/api/social/feed?limit=50&sort=top', { token: guestToken });
+slot = orderOf(ordered.json.posts);
+check(slot.friend < slot.stranger, 'an old cold post must not ride its friendship forever');
+
+const rankedPage = await request('GET', '/api/social/feed?limit=2&offset=1&sort=top', { token: guestToken });
+check(rankedPage.json.pagination.offset === 1 && rankedPage.json.pagination.next_cursor === null, 'the ranked river must page by offset and say so');
+
+check(html.includes('data-sort="top"') && html.includes('data-sort="following"') && html.includes('data-sort="recent"'), 'the page must offer the three orders');
+check(html.includes('function setSocialFeedSort(') && html.includes('function syncSocialSortButtons('), 'the order buttons must be wired');
+const sectionOrder = ['id="socialFeed"', 'id="socialSearchCard"', 'id="socialNotificationsCard"', 'id="socialProfileCard"'].map((needle) => html.indexOf(needle));
+check(sectionOrder.every((at, i) => at > 0 && (i === 0 || at > sectionOrder[i - 1])), 'the page must follow the Instagram order: feed, search, activity, profile');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 
