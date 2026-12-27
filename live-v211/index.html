@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v247</title>
-<script>window.NEJAT_RELEASE={version:'v247',swVersion:'v247.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v248</title>
+<script>window.NEJAT_RELEASE={version:'v248',swVersion:'v248.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1751,7 +1751,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v247</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v248</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5268,7 +5268,9 @@ async function loadSocialProfile(){
  try{const a=getCurrentAccount();if(!a||!a.id)return;const d=await apiJson('/api/social/profiles/'+encodeURIComponent(a.id)),p=d.profile||{};document.getElementById('socialDisplayName').value=p.display_name||a.name||'';document.getElementById('socialBio').value=p.bio||'';document.getElementById('socialWebsite').value=p.website||'';document.getElementById('socialPrivate').checked=Number(p.is_private)===1;renderSocialAvatarPreview(p.avatar_url);await renderSocialMyExtras(d);}catch(e){}
 }
 function socialRichText(text){
- return esc(text||'').replace(/(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_]{1,40})/gu,'$1<a href="#" onclick="searchSocialTag(\'$2\');return false" style="color:#176b3a;text-decoration:none">#$2</a>');
+ return esc(text||'')
+  .replace(/(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_]{1,40})/gu,'$1<a href="#" onclick="searchSocialTag(\'$2\');return false" style="color:#176b3a;text-decoration:none">#$2</a>')
+  .replace(/(^|[^\p{L}\p{N}_.@-])@([A-Za-z0-9_.-]{3,40})/gu,'$1<a href="#" onclick="openSocialProfile(\'$2\');return false" style="color:#176b3a;text-decoration:none">@$2</a>');
 }
 function searchSocialTag(tag){
  const input=document.getElementById('socialSearchQuery');

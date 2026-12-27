@@ -916,6 +916,7 @@ check(html.includes('function queueSocialSearch(') && html.includes('oninput="qu
 check(html.includes('data-social-more="notifications"'), 'the bell must load older events as it scrolls');
 check(html.includes('data-social-more="saved"') && html.includes('loadSocialSaved(true)'), 'the saved shelf must load its next page as it scrolls');
 check(html.includes('function socialRichText(') && html.includes('searchSocialTag('), 'a hashtag must be a link to its search');
+check(html.includes("openSocialProfile(\\'$2\\')"), 'a mention must open the profile it names');
 check(html.includes('async function reportSocialUser(') && html.includes('async function toggleSocialMute('), 'a person must be reportable and mutable from the profile');
 check(html.includes('id="socialMyMutes"') && html.includes('async function unmuteSocialUser('), 'my muted list must be readable and reversible');
 check(html.includes('async function loadAdminUserReports(') && html.includes("'/api/admin/user-reports/'"), 'the admin panel must carry the person queue');

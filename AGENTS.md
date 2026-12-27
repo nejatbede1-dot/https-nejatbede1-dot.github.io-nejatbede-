@@ -60,5 +60,8 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - `sadad.shaparak.ir`, `payment.zarinpal.com` and `sandbox.zarinpal.com` are not
   reachable from the sandbox (DNS resolves, TCP does not), so payment adapters
   are proven with stubbed responses plus 3DES vectors from `node:crypto`.
-- Playwright lives at `/tmp/pw2/node_modules` with `/usr/bin/chromium`.
+- Browser smoke: `PRODUCTION_BASE_URL=https://nejatbede.ir npm run smoke:browser`
+  (needs the `playwright-core` dev dependency plus `/usr/bin/chromium`; override
+  with `CHROMIUM_PATH` / `PLAYWRIGHT_CORE`). It is deliberately not part of
+  `release:check`, so the gate stays browser-free.
 - Iranian users: reply in Persian, copy-paste-ready commands.

@@ -27,6 +27,7 @@
     "verify:manifest": "node scripts/verify-manifest.mjs",
     "verify:reproducibility": "node scripts/verify-reproducibility.mjs",
     "verify:version": "node scripts/verify-version.mjs",
+    "smoke:browser": "node scripts/smoke-browser.mjs",
     "bump:version": "node scripts/bump-version.mjs",
     "release:check": "node test.mjs && node test.integration.mjs && node test.monitoring.mjs && node test.cart.mjs && node test.coupons.mjs && node test.classifieds.mjs && node test.pwa.mjs && node test.update.mjs && node test.settings.mjs && node test.seed.mjs && node test.notify.mjs && node test.social.mjs && node test.video.mjs && node test.payments.mjs && node scripts/verify-environment.mjs && node scripts/verify-secrets.mjs && node scripts/verify-migrations.mjs && node scripts/verify-release.mjs && node scripts/verify-version.mjs && node scripts/create-release-manifest.mjs && node scripts/verify-manifest.mjs && node scripts/verify-reproducibility.mjs && ARTIFACT_CHECK_ALLOW_MANIFEST=1 ARTIFACT_CHECK_ALLOW_STAGING=1 ARTIFACT_CHECK_ALLOW_PRODUCTION=1 node scripts/verify-artifact.mjs",
     "verify:environment": "node scripts/verify-environment.mjs",
@@ -36,9 +37,10 @@
     "test:payments": "node test.payments.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.49.1",
     "wrangler": "^4.0.0"
   },
-  "version": "0.0.247",
+  "version": "0.0.248",
   "engines": {
     "node": ">=20.0.0"
   }
