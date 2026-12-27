@@ -449,6 +449,20 @@ found = await request('GET', '/api/social/search?q=' + encodeURIComponent('#نج
 check(found.json.kind === 'tag' && found.json.posts.some((post) => post.id === searchPostId), 'a hashtag search must find the tagged post');
 found = await request('GET', '/api/social/search?q=' + encodeURIComponent('%'), { token: guestToken });
 check(found.status === 200 && found.json.posts.length === 0, 'a wildcard must be treated as a literal character');
+
+const wordPost = await request('POST', '/api/social/posts', { body: { content: 'کتابخانهٔ عمومی محله باز شد' }, token: authorToken });
+check(wordPost.status === 201, 'the word-search post must be created');
+let byWord = await request('GET', '/api/social/search?q=' + encodeURIComponent('کتابخا'), { token: guestToken });
+check(byWord.json.posts.some((post) => post.id === wordPost.json.post.id), 'a word prefix must find the post, not only the whole word');
+byWord = await request('GET', '/api/social/search?q=' + encodeURIComponent('کتابخانهٔ محله'), { token: guestToken });
+check(byWord.json.posts.some((post) => post.id === wordPost.json.post.id), 'every word must be required, in any order');
+byWord = await request('GET', '/api/social/search?q=' + encodeURIComponent('کتابخانهٔ ناپیدا'), { token: guestToken });
+check(!byWord.json.posts.some((post) => post.id === wordPost.json.post.id), 'a missing word must exclude the post');
+await request('PATCH', `/api/social/posts/${wordPost.json.post.id}`, { body: { content: 'ویرایش‌شده با واژهٔ تازه' }, token: authorToken });
+byWord = await request('GET', '/api/social/search?q=' + encodeURIComponent('واژهٔ تازه'), { token: guestToken });
+check(byWord.json.posts.some((post) => post.id === wordPost.json.post.id), 'an edit must reach the search index');
+byWord = await request('GET', '/api/social/search?q=' + encodeURIComponent('کتابخانهٔ عمومی'), { token: guestToken });
+check(!byWord.json.posts.some((post) => post.id === wordPost.json.post.id), 'the old words must leave the index after the edit');
 const pagedOne = await request('POST', '/api/social/posts', { body: { content: 'صفحه‌بندی یک' }, token: authorToken });
 const pagedTwo = await request('POST', '/api/social/posts', { body: { content: 'صفحه‌بندی دو' }, token: authorToken });
 check(pagedOne.status === 201 && pagedTwo.status === 201, 'two posts must be created for the paging check');

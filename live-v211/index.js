@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v245';
-const SW_RELEASE = 'v245.0';
+const RELEASE_VERSION = 'v246';
+const SW_RELEASE = 'v246.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -2404,6 +2404,12 @@ export default {
       if (!needle) return respond({ ok:false, error:'invalid_query' }, 400);
       const escaped = needle.replace(/[\\%_]/g, (ch) => `\\${ch}`);
       const pattern = `%${isTag ? '#' : ''}${escaped}%`;
+      // A body search asks FTS5 with quoted prefix terms; a tag search stays a
+      // literal LIKE so '#' keeps meaning the tag itself.
+      const matchExpr = isTag ? '' : needle.split(/\s+/).filter(Boolean).slice(0, 6)
+        .map((term) => term.replace(/["*^:()\-]/g, '')).filter((term) => /[\p{L}\p{N}]/u.test(term))
+        .slice(0, 6).map((term) => `"${term}"*`).join(' ');
+      if (!isTag && !matchExpr) return respond({ ok:true, query:raw, kind:'text', posts:[], pagination:{ limit, offset, has_more:false } });
       const viewerId = viewer?.id || '';
       try {
         const rows = await env.DB.prepare(
@@ -2412,11 +2418,12 @@ export default {
           "CASE WHEN EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=?) THEN 1 ELSE 0 END AS liked_by_me," +
           "CASE WHEN EXISTS(SELECT 1 FROM post_saves sv WHERE sv.post_id=p.id AND sv.user_id=?) THEN 1 ELSE 0 END AS saved_by_me " +
           "FROM posts p JOIN users u ON u.id=p.user_id AND u.status='active' LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
-          "WHERE p.is_published=1 AND p.is_deleted=0 AND p.visibility='public' AND COALESCE(pr.is_private,0)=0 AND p.content LIKE ? ESCAPE '\\' " +
+          "WHERE p.is_published=1 AND p.is_deleted=0 AND p.visibility='public' AND COALESCE(pr.is_private,0)=0 AND " +
+          (isTag ? "p.content LIKE ? ESCAPE '\\' " : "p.rowid IN (SELECT rowid FROM post_search WHERE post_search MATCH ?) ") +
           "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
           "AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=? AND mu.muted_user_id=p.user_id) " +
           "ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?"
-        ).bind(viewerId, viewerId, pattern, viewerId, viewerId, viewerId, limit + 1, offset).all();
+        ).bind(viewerId, viewerId, isTag ? pattern : matchExpr, viewerId, viewerId, viewerId, limit + 1, offset).all();
         const page = (rows.results || []).slice(0, limit);
         return respond({ ok:true, query: raw, kind: isTag ? 'tag' : 'text', posts:page.map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
