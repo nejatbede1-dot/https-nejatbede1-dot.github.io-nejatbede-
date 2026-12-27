@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v246';
-const SW_RELEASE = 'v246.0';
+const RELEASE_VERSION = 'v247';
+const SW_RELEASE = 'v247.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -446,6 +446,9 @@ const clientKey = (request) => request.headers.get('CF-Connecting-IP') || reques
 // A page of a follower list has a bounded size, but the list itself has no
 // ceiling: the cursor is the last row already seen, so row two million is one
 // more request away instead of being cut off by OFFSET cost or a hard LIMIT.
+const buildSocialFtsQuery = (raw) => String(raw || '').split(/\s+/).filter(Boolean)
+  .map((term) => term.replace(/["*^:()\-]/g, '')).filter((term) => /[\p{L}\p{N}]/u.test(term))
+  .slice(0, 6).map((term) => `"${term}"*`).join(' ');
 const parseSocialCursor = (value) => {
   const raw = String(value || '');
   if (!raw) return { createdAt: '', id: '' };
@@ -2406,9 +2409,7 @@ export default {
       const pattern = `%${isTag ? '#' : ''}${escaped}%`;
       // A body search asks FTS5 with quoted prefix terms; a tag search stays a
       // literal LIKE so '#' keeps meaning the tag itself.
-      const matchExpr = isTag ? '' : needle.split(/\s+/).filter(Boolean).slice(0, 6)
-        .map((term) => term.replace(/["*^:()\-]/g, '')).filter((term) => /[\p{L}\p{N}]/u.test(term))
-        .slice(0, 6).map((term) => `"${term}"*`).join(' ');
+      const matchExpr = isTag ? '' : buildSocialFtsQuery(needle);
       if (!isTag && !matchExpr) return respond({ ok:true, query:raw, kind:'text', posts:[], pagination:{ limit, offset, has_more:false } });
       const viewerId = viewer?.id || '';
       try {
@@ -2426,6 +2427,39 @@ export default {
         ).bind(viewerId, viewerId, isTag ? pattern : matchExpr, viewerId, viewerId, viewerId, limit + 1, offset).all();
         const page = (rows.results || []).slice(0, limit);
         return respond({ ok:true, query: raw, kind: isTag ? 'tag' : 'text', posts:page.map(row => ({ ...row, media: JSON.parse(row.media_json || '[]') })), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // Discussions are searchable too: a word often lives in the comments, not
+    // in the post. Same visibility, block and mute rules as the thread itself.
+    if (url.pathname === '/api/social/comments/search' && request.method === 'GET') {
+      let viewer = null; try { viewer = await getSessionUser(request, env); } catch {}
+      const raw = String(url.searchParams.get('q') || '').trim().slice(0, 60);
+      if (!raw) return respond({ ok:false, error:'invalid_query' }, 400);
+      const limit = Number(url.searchParams.get('limit') || 20);
+      const cursor = parseSocialCursor(url.searchParams.get('before'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
+      const matchExpr = buildSocialFtsQuery(raw);
+      if (!matchExpr) return respond({ ok:true, query:raw, comments:[], pagination:{ limit, has_more:false, next_cursor:null } });
+      const viewerId = viewer?.id || '';
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT c.id,c.post_id,c.user_id,c.content,c.created_at,pr.display_name,pr.avatar_url,p.content AS post_snippet " +
+          "FROM post_comments c JOIN posts p ON p.id=c.post_id " +
+          "JOIN users u ON u.id=p.user_id AND u.status='active' " +
+          "JOIN users cu ON cu.id=c.user_id AND cu.status='active' " +
+          "LEFT JOIN profiles pr ON pr.user_id=c.user_id LEFT JOIN profiles pp ON pp.user_id=p.user_id " +
+          "WHERE c.is_deleted=0 AND p.is_published=1 AND p.is_deleted=0 " +
+          "AND (p.user_id=? OR (p.visibility='public' AND (COALESCE(pp.is_private,0)=0 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) OR (p.visibility='followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_user_id=? AND f.followed_user_id=p.user_id))) " +
+          "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=c.user_id) OR (b.blocker_user_id=c.user_id AND b.blocked_user_id=?)) " +
+          "AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=? AND b.blocked_user_id=p.user_id) OR (b.blocker_user_id=p.user_id AND b.blocked_user_id=?)) " +
+          "AND NOT EXISTS(SELECT 1 FROM user_mutes mu WHERE mu.muter_user_id=? AND mu.muted_user_id=c.user_id) " +
+          "AND c.rowid IN (SELECT rowid FROM comment_search WHERE comment_search MATCH ?) " +
+          "AND (?='' OR c.created_at<? OR (c.created_at=? AND c.id<?)) " +
+          "ORDER BY c.created_at DESC,c.id DESC LIMIT ?"
+        ).bind(viewerId, viewerId, viewerId, viewerId, viewerId, viewerId, viewerId, viewerId, matchExpr, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
+        return respond({ ok:true, query:raw, comments:page, pagination:{ limit, has_more:hasMore, next_cursor: hasMore && last ? `${last.created_at}|${last.id}` : null } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
@@ -4414,6 +4448,7 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/avatars\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, HEAD, OPTIONS');
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
     if (url.pathname === '/api/social/mutes') return methodNotAllowed('GET, OPTIONS');
+    if (url.pathname === '/api/social/comments/search') return methodNotAllowed('GET, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/report$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (/^\/api\/social\/users\/[^/]+\/mute$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (url.pathname === '/api/admin/user-reports') return methodNotAllowed('GET, OPTIONS');

@@ -474,6 +474,43 @@ const peoplePaged = await request('GET', '/api/social/people?limit=1');
 const peoplePagedNext = await request('GET', '/api/social/people?limit=1&offset=1');
 check(peoplePaged.json.pagination.has_more === true && peoplePagedNext.json.people[0].user_id !== peoplePaged.json.people[0].user_id, 'people discovery must page past the first card');
 
+// --- discussions are searchable, with the thread's own rules -------------
+const talkId = searchPostId;
+const talkComment = await request('POST', `/api/social/posts/${talkId}/comments`, { body: { content: 'بحث دربارهٔ دوچرخهٔ برقی' }, token: guestToken });
+const talkCommentId = talkComment.json.comment.id;
+const otherTalk = await request('POST', `/api/social/posts/${talkId}/comments`, { body: { content: 'دوچرخهٔ دوم هم هست' }, token: otherToken });
+const otherTalkId = otherTalk.json.comment.id;
+r = await request('GET', '/api/social/comments/search?q=');
+check(r.status === 400 && r.json?.error === 'invalid_query', 'comment search must need a word');
+let commentHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ'), { token: guestToken });
+check(commentHits.status === 200 && commentHits.json.comments.some((c) => c.id === talkCommentId), 'a word prefix must find the comment');
+check(commentHits.json.comments.find((c) => c.id === talkCommentId).post_id === talkId, 'a comment hit must name its post');
+check(Boolean(commentHits.json.comments.find((c) => c.id === talkCommentId).display_name), 'a comment hit must carry its author name');
+
+const secretPostId = db.prepare("SELECT id FROM posts WHERE visibility='private' LIMIT 1").get().id;
+await request('POST', `/api/social/posts/${secretPostId}/comments`, { body: { content: 'دوچرخهٔ راز' }, token: otherToken });
+let secretHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ'), { token: guestToken });
+check(!secretHits.json.comments.some((c) => String(c.content).includes('راز')), 'a comment on a private post must never leak');
+const ownHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ'), { token: otherToken });
+check(ownHits.json.comments.some((c) => String(c.content).includes('راز')), 'the owner must still find their own private discussion');
+
+commentHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ') + '&limit=1', { token: guestToken });
+check(commentHits.json.comments.length === 1 && commentHits.json.pagination.has_more === true, 'comment search must report a next page');
+const commentCursor = commentHits.json.pagination.next_cursor;
+const commentNext = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ') + '&limit=1&before=' + encodeURIComponent(commentCursor), { token: guestToken });
+check(commentNext.json.comments.length === 1 && commentNext.json.comments[0].id !== commentHits.json.comments[0].id, 'the comment cursor must move on');
+
+r = await request('POST', '/api/social/users/other/mute', { token: guestToken });
+commentHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ'), { token: guestToken });
+check(!commentHits.json.comments.some((c) => c.id === otherTalkId), 'a muted voice must leave comment search');
+await request('DELETE', '/api/social/users/other/mute', { token: guestToken });
+
+await request('DELETE', `/api/social/posts/${talkId}/comments/${talkCommentId}`, { token: guestToken });
+commentHits = await request('GET', '/api/social/comments/search?q=' + encodeURIComponent('دوچرخ'), { token: guestToken });
+check(!commentHits.json.comments.some((c) => c.id === talkCommentId), 'a removed comment must leave the index');
+r = await request('PUT', '/api/social/comments/search?q=x', { token: guestToken });
+check(r.status === 405 && /GET/.test(r.allow) && !/POST/.test(r.allow), 'comment search must advertise GET only');
+
 // --- saving: my private shelf ------------------------------------------
 r = await request('POST', `/api/social/posts/${searchPostId}/save`);
 check(r.status === 401, 'saving must require a session');
@@ -882,6 +919,8 @@ check(html.includes('function socialRichText(') && html.includes('searchSocialTa
 check(html.includes('async function reportSocialUser(') && html.includes('async function toggleSocialMute('), 'a person must be reportable and mutable from the profile');
 check(html.includes('id="socialMyMutes"') && html.includes('async function unmuteSocialUser('), 'my muted list must be readable and reversible');
 check(html.includes('async function loadAdminUserReports(') && html.includes("'/api/admin/user-reports/'"), 'the admin panel must carry the person queue');
+check(html.includes('async function runSocialCommentSearch(') && html.includes("'/api/social/comments/search?limit=10&q='"), 'the search box must also reach the discussions');
+check(html.includes('id="socialSearchComments"') && html.includes('دیدگاه‌های مرتبط'), 'related comments must have their own place');
 
 check(html.includes('async function toggleSocialCommentLike(') && html.includes("'/comments/'+encodeURIComponent(commentId)+'/like'"), 'a comment must be likeable from the page');
 check(html.includes("new URLSearchParams(location.search).get('post')"), 'a shared link must open its post');

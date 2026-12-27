@@ -29,12 +29,15 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   manifest, reproducibility and artifact verification.
 - Social map: feed/search/profile (paged), posts with media, like, one-level
   comment replies, follow + private follow requests, report + admin queue,
-  block (mutual invisibility), save, notifications. Tables: `posts`,
+  block (mutual invisibility), mute (silent), save, notifications, post and comment
+  search (FTS5). Tables: `posts`,
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
   `post_reports`, `user_blocks`, `post_saves`, `notifications`, `comment_likes`
   (per-comment likes; the counter sits on `post_comments`).
   Person-level: `user_reports` (admin queue) and `user_mutes` (private, one-way).
 - A mention is `@` plus the account id (display names repeat and carry spaces).
+- Comment search is FTS5 too (`comment_search`) at `GET /api/social/comments/search`
+  with the thread's visibility, block and mute rules.
 - Post search is FTS5 (`post_search`, external content over `posts.content`, synced
   by triggers); `#tag` search stays a literal LIKE. Prefix terms, not substrings.
 - Long lists page by cursor (`created_at|id`), never by OFFSET; the feed returns
