@@ -38,7 +38,9 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   feed, profile, like, comments (read and write), save, report, media and the
   saved shelf — not just the feed. A reply notifies the answered comment's author
   (`kind='reply'`, migration `0013`) and the post owner; comment pages are counted
-  in root comments so replies always travel with their parent.
+  in root comments so replies always travel with their parent. A profile photo
+  lives at one fixed key per user (`social/avatars/<userId>`) and is served by
+  `/api/social/avatars/:id`, which also honours the block edge.
 
 ## Environment quirks
 

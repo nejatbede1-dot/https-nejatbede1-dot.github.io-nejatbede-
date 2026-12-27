@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expected = process.env.RELEASE_VERSION?.trim() || 'v237';
+const expected = process.env.RELEASE_VERSION?.trim() || 'v238';
 function fail(message) { console.error(`ERROR: ${message}`); process.exit(2); }
 
 const requiredFiles = [

@@ -94,6 +94,54 @@ check(r.status === 401 && r.json?.error === 'unauthorized', 'deleting a post wit
 r = await request('GET', '/api/social/posts/anything');
 check(r.status === 405 && /DELETE/.test(r.allow), 'reading a single post must answer 405 and advertise DELETE');
 
+// --- avatar: one deterministic slot per user ----------------------------
+const avatarFiles = new Map();
+const avatarEnv = { ...env, SOCIAL_MEDIA: {
+  async put(key, bytes, options) { avatarFiles.set(key, { bytes, type: options?.httpMetadata?.contentType || '' }); },
+  async get(key) { const item = avatarFiles.get(key); return item ? { body: item.bytes, size: item.bytes.byteLength, httpMetadata: { contentType: item.type } } : null; },
+  async delete(key) { avatarFiles.delete(key); }
+} };
+const avatarFetch = (method, path, { token, form, headers } = {}) => worker.fetch(new Request('https://example.com' + path, {
+  method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(headers || {}) }, ...(form ? { body: form } : {})
+}), avatarEnv);
+const jpegFile = (name = 'avatar.jpg') => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])], name, { type: 'image/jpeg' });
+
+let avatarForm = new FormData();
+avatarForm.append('avatar', jpegFile());
+let avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { form: avatarForm });
+check(avatarUp.status === 401, 'uploading an avatar must require a session');
+avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: authorToken, headers: { 'Content-Type': 'application/json' }, form: '{}' });
+check(avatarUp.status === 415 && (await avatarUp.json())?.error === 'content_type_required', 'an avatar upload must be multipart');
+avatarForm = new FormData();
+avatarForm.append('avatar', new File([new Uint8Array([1, 2, 3])], 'a.txt', { type: 'text/plain' }));
+avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: authorToken, form: avatarForm });
+check(avatarUp.status === 400 && (await avatarUp.json())?.error === 'unsupported_avatar', 'a non-image avatar must be refused');
+avatarForm = new FormData();
+avatarForm.append('avatar', new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }));
+avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: authorToken, form: avatarForm });
+check(avatarUp.status === 400 && (await avatarUp.json())?.error === 'avatar_too_large', 'an oversized avatar must be refused');
+avatarForm = new FormData();
+avatarForm.append('avatar', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0])], 'fake.jpg', { type: 'image/jpeg' }));
+avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: authorToken, form: avatarForm });
+check(avatarUp.status === 400 && (await avatarUp.json())?.error === 'invalid_media_content', 'a spoofed image type must be refused');
+avatarForm = new FormData();
+avatarForm.append('avatar', jpegFile());
+avatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: authorToken, form: avatarForm });
+const avatarPayload = await avatarUp.json();
+check(avatarUp.status === 201 && /^\/api\/social\/avatars\/author\?v=\d+$/.test(avatarPayload?.avatar_url || ''), 'the author must be able to set an avatar');
+check(avatarFiles.has('social/avatars/author'), 'the avatar must land at one deterministic key');
+let avatarRead = await avatarFetch('GET', '/api/social/avatars/author');
+check(avatarRead.status === 200 && (avatarRead.headers.get('Content-Type') || '').startsWith('image/jpeg'), 'anyone may read a public avatar');
+avatarRead = await avatarFetch('HEAD', '/api/social/avatars/author');
+check(avatarRead.status === 200, 'an avatar must answer HEAD');
+const profileWithAvatar = await request('GET', '/api/social/profiles/author', { token: guestToken });
+check((profileWithAvatar.json?.profile?.avatar_url || '').startsWith('/api/social/avatars/author'), 'the profile must carry the avatar url');
+avatarUp = await avatarFetch('DELETE', '/api/social/profile/avatar', { token: authorToken });
+check(avatarUp.status === 200 && (await avatarUp.json())?.avatar_url === null, 'the author must be able to remove the avatar');
+check(!avatarFiles.has('social/avatars/author'), 'removing an avatar must delete the object');
+avatarRead = await avatarFetch('GET', '/api/social/avatars/author');
+check(avatarRead.status === 404, 'a removed avatar must be 404');
+
 // --- author deletes a post with media ------------------------------------
 const created = await request('POST', '/api/social/posts', { body: { content: 'پست آزمایشی برای حذف', visibility: 'public' }, token: authorToken });
 check(created.status === 201 && created.json?.post?.id, 'a signed-in user must be able to publish a post');
@@ -316,6 +364,15 @@ const commentBell = bell.json.notifications.find((n) => n.kind === 'comment');
 check(Boolean(commentBell) && commentBell.actor_user_id === 'guestuser', 'a comment must ring the author bell');
 check(commentBell.comment_id, 'a comment bell must point at the comment');
 const bellCommentId = commentBell.comment_id;
+
+// --- the bell pages, so an old like is not lost forever ------------------
+const bellPageOne = await request('GET', '/api/social/notifications?limit=1&offset=0', { token: authorToken });
+const bellPageTwo = await request('GET', '/api/social/notifications?limit=1&offset=1', { token: authorToken });
+check(bellPageOne.json.notifications.length === 1 && bellPageOne.json.pagination?.limit === 1 && bellPageOne.json.pagination?.offset === 0, 'the bell must accept a page window');
+check(bellPageOne.json.pagination.has_more === true, 'a longer bell must advertise another page');
+check(bellPageTwo.json.notifications.length === 1 && bellPageOne.json.notifications[0].id !== bellPageTwo.json.notifications[0].id, 'the second bell page must not repeat the first');
+r = await request('GET', '/api/social/notifications?offset=-1', { token: authorToken });
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a negative bell offset must be refused');
 
 // A reply answers a person, so that person must hear it — the post owner is not
 // the only one with a stake in the thread.
@@ -540,6 +597,15 @@ let mediaRead = await worker.fetch(new Request('https://example.com/api/social/m
 check(mediaRead.status === 404, 'a blocked reader must not fetch the media');
 mediaRead = await worker.fetch(new Request('https://example.com/api/social/media/media-blocked', { headers: { Authorization: `Bearer ${otherToken}` } }), mediaEnv);
 check(mediaRead.status === 200, 'the owner must still read their own media');
+const otherAvatarForm = new FormData();
+otherAvatarForm.append('avatar', jpegFile());
+const otherAvatarUp = await avatarFetch('POST', '/api/social/profile/avatar', { token: otherToken, form: otherAvatarForm });
+check(otherAvatarUp.status === 201, 'the blocked author must be able to set an avatar');
+const blockedAvatar = await worker.fetch(new Request('https://example.com/api/social/avatars/other', { headers: { Authorization: `Bearer ${guestToken}` } }), avatarEnv);
+check(blockedAvatar.status === 404, 'a blocked avatar must look gone');
+const ownAvatar = await worker.fetch(new Request('https://example.com/api/social/avatars/other', { headers: { Authorization: `Bearer ${otherToken}` } }), avatarEnv);
+check(ownAvatar.status === 200, 'the owner must still read their avatar');
+await worker.fetch(new Request('https://example.com/api/social/profile/avatar', { method: 'DELETE', headers: { Authorization: `Bearer ${otherToken}` } }), avatarEnv);
 const blockBell = await request('GET', '/api/social/notifications', { token: otherToken });
 check(!blockBell.json.notifications.some((n) => n.actor_user_id === 'guestuser'), 'a blocked person must not ring the bell');
 
@@ -570,6 +636,12 @@ check(html.includes("n.kind==='reply'") && html.includes('به دیدگاه تو
 check(html.includes('socialCommentStore') && html.includes('store.hasMore') && html.includes('دیدگاه‌های بیشتر'), 'a long thread must offer a next page');
 check(html.includes("'/comments?limit=20&offset='"), 'the thread page must ask the server for its offset');
 check(html.includes('p.request_pending') && html.includes('درخواست در انتظار'), 'a pending follow request must be visible on the profile');
+check(html.includes('id="socialAvatarFile"') && html.includes('async function uploadSocialAvatar(') && html.includes('function socialAvatarImg('), 'a member must be able to set a profile photo');
+check(html.includes('async function deleteSocialAvatar(') && html.includes("'/api/social/profile/avatar'"), 'a profile photo must be removable');
+check(html.includes('socialAvatarImg(p.avatar_url,32)') && html.includes('socialAvatarImg(n.actor_avatar,30)'), 'avatars must render in the feed and the bell');
+check(html.includes('socialNotificationStore') && html.includes('اعلان‌های قدیمی‌تر'), 'the bell must page to older events');
+check(html.includes("'/api/social/notifications?limit=20&offset='"), 'the bell page must ask the server for its offset');
+check(html.includes('async function openSocialPost(') && html.includes('>دیدن پست</button>'), 'a bell must jump to the post it is about');
 
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 

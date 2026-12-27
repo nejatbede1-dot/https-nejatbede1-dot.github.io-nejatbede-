@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v237';
-const SW_RELEASE = 'v237.0';
+const RELEASE_VERSION = 'v238';
+const SW_RELEASE = 'v238.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -439,7 +439,7 @@ const AUTH_RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 300;
 const AUTH_RATE_LIMIT_CLEANUP_BATCH_SIZE = 500;
 let lastAuthRateLimitCleanupAt = 0;
 const MAX_RATE_BUCKETS = 10_000;
-const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialReport: 20, socialBlock: 30, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
+const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 3, passwordRecovery: 5, securityRead: 60, orderWrite: 20, adminOrderWrite: 20, adminPaymentWrite: 20, adminDbStatsRead: 30, adminOrderListRead: 60, adminOrderAuditRead: 60, adminPaymentAuditRead: 60, adminAdvertisingTariffRead: 60, adminAdvertisingTariffWrite: 10, sessionRead: 60, sessionRevoke: 20, logout: 20, logoutAll: 5, logoutOthers: 5, cartWrite: 60, couponValidate: 10, socialReport: 20, socialBlock: 30, socialAvatar: 20, sellerCouponRead: 60, sellerCouponWrite: 10, adminCouponRead: 60, adminClassifiedRead: 60, adminClassifiedWrite: 30, classifiedReport: 20 };
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
@@ -1552,6 +1552,7 @@ export default {
     const socialFollowRequestActionMatch = url.pathname.match(/^\/api\/social\/follow-requests\/([^/]+)\/(accept|reject)$/);
     const socialPostMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)(?:\/(like|comments))?$/);
     const socialMediaMatch = url.pathname.match(/^\/api\/social\/media\/([^/]+)$/);
+    const socialAvatarUserMatch = url.pathname.match(/^\/api\/social\/avatars\/([^/]+)$/);
     const socialCommentMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/comments\/([^/]+)$/);
     const socialReportMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/report$/);
     const socialSaveMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/save$/);
@@ -1634,6 +1635,73 @@ export default {
         const profile = await env.DB.prepare("SELECT user_id,display_name,bio,avatar_url,website,is_private,follower_count,following_count,post_count,created_at,updated_at FROM profiles WHERE user_id=?").bind(user.id).first();
         return respond({ ok: true, profile });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
+    }
+
+    // An avatar lives at one deterministic key per user, so replacing it is one
+    // write and deleting it is one delete. The public route re-checks the block
+    // edge, because a photo is part of the person you blocked.
+    if (socialAvatarUserMatch && (request.method === 'GET' || request.method === 'HEAD')) {
+      const mediaStore = socialMediaStore(env);
+      if (!mediaStore) return respond({ ok:false, error:'social_media_storage_unavailable' }, 503);
+      let targetId = '';
+      try { targetId = decodeURIComponent(socialAvatarUserMatch[1]); } catch { return respond({ ok:false, error:'avatar_not_found' }, 404); }
+      let viewer = null; try { viewer = await getSessionUser(request, env); } catch {}
+      try {
+        const owner = await env.DB.prepare("SELECT p.user_id,p.avatar_url FROM profiles p JOIN users u ON u.id=p.user_id AND u.status='active' WHERE p.user_id=?").bind(targetId).first();
+        if (!owner || !owner.avatar_url) return respond({ ok:false, error:'avatar_not_found' }, 404);
+        if (viewer) {
+          const blocked = await env.DB.prepare("SELECT 1 AS x FROM user_blocks WHERE (blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?) LIMIT 1").bind(viewer.id, targetId, targetId, viewer.id).first();
+          if (blocked) return respond({ ok:false, error:'avatar_not_found' }, 404);
+        }
+        const object = await mediaStore.get('social/avatars/' + targetId);
+        if (!object) return respond({ ok:false, error:'avatar_not_found' }, 404);
+        const mime = ['image/jpeg','image/png','image/webp'].includes(object.httpMetadata?.contentType) ? object.httpMetadata.contentType : 'image/jpeg';
+        return new Response(request.method === 'HEAD' ? null : object.body, { status: 200, headers: corsHeaders(request, env, {
+          'Content-Type': mime, 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=3600',
+          'X-Content-Type-Options': 'nosniff', 'X-Request-ID': requestId
+        }) });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    if (url.pathname === '/api/social/profile/avatar' && (request.method === 'POST' || request.method === 'DELETE')) {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limited = rateLimit(request, 'socialAvatar', RATE_LIMITS.socialAvatar, requestId);
+      if (limited) return limited;
+      const mediaStore = socialMediaStore(env);
+      if (!mediaStore) return respond({ ok:false, error:'social_media_storage_unavailable' }, 503);
+      const avatarKey = 'social/avatars/' + user.id;
+      if (request.method === 'DELETE') {
+        try {
+          await mediaStore.delete(avatarKey).catch(() => {});
+          await env.DB.prepare("UPDATE profiles SET avatar_url=NULL,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.id).run();
+          return respond({ ok:true, avatar_url:null });
+        } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+      }
+      const contentType = String(request.headers.get('Content-Type') || '').toLowerCase();
+      if (!contentType.startsWith('multipart/form-data')) return respond({ ok:false, error:'content_type_required' }, 415);
+      if (Number(request.headers.get('Content-Length') || 0) > 4 * 1024 * 1024) return respond({ ok:false, error:'body_too_large' }, 413);
+      let form;
+      try { form = await request.formData(); } catch { return respond({ ok:false, error:'invalid_media_form' }, 400); }
+      const file = form.get('avatar');
+      if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function' || !file.size) return respond({ ok:false, error:'invalid_avatar' }, 400);
+      if (file.size > 2 * 1024 * 1024) return respond({ ok:false, error:'avatar_too_large' }, 400);
+      const type = String(file.type || '').toLowerCase();
+      if (!['image/jpeg','image/png','image/webp'].includes(type)) return respond({ ok:false, error:'unsupported_avatar' }, 400);
+      const view = new Uint8Array(await file.arrayBuffer());
+      const signatureOk = type === 'image/jpeg' ? view[0] === 0xff && view[1] === 0xd8 && view[2] === 0xff
+        : type === 'image/png' ? view[0] === 0x89 && view[1] === 0x50 && view[2] === 0x4e && view[3] === 0x47
+        : String.fromCharCode(...view.slice(0, 4)) === 'RIFF' && String.fromCharCode(...view.slice(8, 12)) === 'WEBP';
+      if (!signatureOk) return respond({ ok:false, error:'invalid_media_content' }, 400);
+      try {
+        await mediaStore.put(avatarKey, view, { httpMetadata: { contentType: type } });
+        const avatarUrl = '/api/social/avatars/' + encodeURIComponent(user.id) + '?v=' + Date.now();
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO profiles (id,user_id,display_name) VALUES (?,?,'کاربر نجات بده') ON CONFLICT(user_id) DO NOTHING").bind(crypto.randomUUID(), user.id),
+          env.DB.prepare("UPDATE profiles SET avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(avatarUrl, user.id)
+        ]);
+        return respond({ ok:true, avatar_url:avatarUrl }, 201);
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
     // People discovery: who exists on the network, who I already follow, and
@@ -1951,17 +2019,18 @@ export default {
     if (url.pathname === '/api/social/notifications' && request.method === 'GET') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
-      const limit = Number(url.searchParams.get('limit') || 30);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return respond({ ok:false, error:'invalid_pagination' }, 400);
+      const limit = Number(url.searchParams.get('limit') || 30), offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(offset) || offset < 0 || offset > 10000) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
           "SELECT n.id,n.kind,n.post_id,n.comment_id,n.is_read,n.created_at,n.actor_user_id,pr.display_name AS actor_name," +
           "pr.avatar_url AS actor_avatar,(SELECT substr(COALESCE(p.content,''),1,80) FROM posts p WHERE p.id=n.post_id) AS post_snippet " +
           "FROM notifications n LEFT JOIN profiles pr ON pr.user_id=n.actor_user_id " +
-          "WHERE n.user_id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=n.user_id AND b.blocked_user_id=n.actor_user_id) OR (b.blocker_user_id=n.actor_user_id AND b.blocked_user_id=n.user_id)) ORDER BY n.created_at DESC, n.id DESC LIMIT ?"
-        ).bind(user.id, limit).all();
+          "WHERE n.user_id=? AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=n.user_id AND b.blocked_user_id=n.actor_user_id) OR (b.blocker_user_id=n.actor_user_id AND b.blocked_user_id=n.user_id)) ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?"
+        ).bind(user.id, limit + 1, offset).all();
+        const notifications = (rows.results || []).slice(0, limit);
         const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id=notifications.user_id AND b.blocked_user_id=notifications.actor_user_id) OR (b.blocker_user_id=notifications.actor_user_id AND b.blocked_user_id=notifications.user_id))").bind(user.id).first();
-        return respond({ ok:true, notifications: rows.results || [], unread: Number(unread?.n || 0) });
+        return respond({ ok:true, notifications, unread: Number(unread?.n || 0), pagination:{ limit, offset, has_more:(rows.results || []).length > limit } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
@@ -4104,6 +4173,8 @@ const cartView = async (env, userId) => {
     if (url.pathname === '/api/auth/logout-others') return methodNotAllowed('POST, OPTIONS');
     if (url.pathname === '/api/classifieds') return methodNotAllowed('GET, POST, OPTIONS');
     if (url.pathname === '/api/social/profile') return methodNotAllowed('PATCH, OPTIONS');
+    if (url.pathname === '/api/social/profile/avatar') return methodNotAllowed('POST, DELETE, OPTIONS');
+    if (/^\/api\/social\/avatars\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, HEAD, OPTIONS');
     if (/^\/api\/social\/profiles\/[^/]+$/.test(url.pathname)) return methodNotAllowed('GET, PATCH, OPTIONS');
     if (['/api/social/people', '/api/social/following', '/api/social/followers'].includes(url.pathname)) return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
