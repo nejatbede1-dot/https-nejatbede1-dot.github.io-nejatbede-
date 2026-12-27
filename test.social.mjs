@@ -639,6 +639,18 @@ const followingNext = await request('GET', '/api/social/following?limit=1&cursor
 check(followingNext.json.following[0].user_id !== followingFirst.json.following[0].user_id && followingNext.json.pagination.has_more === false, 'the followed cursor must reach the second person');
 const followersAll = await request('GET', '/api/social/followers?limit=100', { token: authorToken });
 check(followersAll.json.followers.length === 2 && followersAll.json.pagination.has_more === false, 'a page large enough must return everyone who exists');
+const followersSearch = await request('GET', '/api/social/followers?q=oth', { token: authorToken });
+check(followersSearch.json.followers.length === 1 && followersSearch.json.followers[0].user_id === 'other' && followersSearch.json.total === 1, 'a follower search must filter and count only matches');
+const followingSearch = await request('GET', '/api/social/following?q=guest', { token: authorToken });
+check(followingSearch.json.following.length === 1 && followingSearch.json.following[0].user_id === 'guestuser', 'a followed search must filter the list');
+const searchFirst = await request('GET', '/api/social/followers?q=e&limit=1', { token: authorToken });
+check(searchFirst.json.followers.length === 1 && searchFirst.json.total === 2 && searchFirst.json.pagination.has_more === true, 'a search must page with the same cursor');
+const searchNext = await request('GET', '/api/social/followers?q=e&limit=1&cursor=' + encodeURIComponent(searchFirst.json.pagination.next_cursor), { token: authorToken });
+check(searchNext.json.followers[0].user_id !== searchFirst.json.followers[0].user_id, 'the search cursor must move to the next match');
+r = await request('GET', '/api/social/followers?q=%25', { token: authorToken });
+check(r.json.followers.length === 0 && r.json.total === 0, 'a percent sign must be searched literally, not as a wildcard');
+r = await request('GET', '/api/social/followers?q=nobody-here', { token: authorToken });
+check(r.json.followers.length === 0 && r.json.pagination.has_more === false, 'an empty search must be an empty page');
 r = await request('GET', '/api/social/followers?cursor=broken', { token: authorToken });
 check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a broken cursor must be refused');
 r = await request('GET', '/api/social/following?limit=101', { token: authorToken });
@@ -678,6 +690,9 @@ check(html.includes('async function deleteSocialAvatar(') && html.includes("'/ap
 check(html.includes('socialAvatarImg(p.avatar_url,32)') && html.includes('socialAvatarImg(n.actor_avatar,30)'), 'avatars must render in the feed and the bell');
 check(html.includes('socialNotificationStore') && html.includes('اعلان‌های قدیمی‌تر'), 'the bell must page to older events');
 check(html.includes('socialFollowListStore') && html.includes('next_cursor') && html.includes('نمایش '), 'a long follower list must show how far it has come and page on');
+check(html.includes('id="socialFollowingQuery"') && html.includes('id="socialFollowersQuery"') && html.includes('function queueSocialFollowSearch('), 'both lists must be searchable');
+check(html.includes('IntersectionObserver') && html.includes('data-social-more'), 'a long list must load the next page as it scrolls');
+check(html.includes("'&q='+encodeURIComponent(qText)"), 'a list search must travel in the query string');
 check(html.includes('socialRequestStore') && html.includes('درخواست‌های بیشتر'), 'pending requests must page in the page too');
 check(html.includes('socialBlocksStore') && html.includes('loadSocialBlocks(true)'), 'the blocked list must page in the page too');
 check(html.includes("'/api/social/notifications?limit=20&offset='"), 'the bell page must ask the server for its offset');

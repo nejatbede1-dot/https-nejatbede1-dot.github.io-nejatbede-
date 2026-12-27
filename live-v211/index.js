@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v239';
-const SW_RELEASE = 'v239.0';
+const RELEASE_VERSION = 'v240';
+const SW_RELEASE = 'v240.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -1745,17 +1745,22 @@ export default {
       if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
       const limit = Number(url.searchParams.get('limit') || 30);
       const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      const qText = String(url.searchParams.get('q') || '').trim().slice(0, 80);
+      const qPattern = qText ? '%' + qText.replace(/[\\%_]/g, '\\$&') + '%' : '';
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
           "SELECT pr.user_id,pr.display_name,pr.avatar_url,pr.post_count,pr.follower_count,f.created_at AS followed_at FROM follows f " +
           "JOIN profiles pr ON pr.user_id=f.followed_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
           "WHERE f.follower_user_id=? AND (?='' OR f.created_at<? OR (f.created_at=? AND f.followed_user_id<?)) " +
+          "AND (?='' OR pr.display_name LIKE ? ESCAPE '\\' OR pr.user_id LIKE ? ESCAPE '\\') " +
           "ORDER BY f.created_at DESC, f.followed_user_id DESC LIMIT ?"
-        ).bind(user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        ).bind(user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, qText, qPattern, qPattern, limit + 1).all();
         const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
-        const count = await env.DB.prepare("SELECT following_count FROM profiles WHERE user_id=?").bind(user.id).first();
-        return respond({ ok: true, following: page, total: Number(count?.following_count || 0), pagination: { limit, has_more: hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
+        const count = qText
+          ? await env.DB.prepare("SELECT COUNT(*) AS n FROM follows f JOIN profiles pr ON pr.user_id=f.followed_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' WHERE f.follower_user_id=? AND (pr.display_name LIKE ? ESCAPE '\\' OR pr.user_id LIKE ? ESCAPE '\\')").bind(user.id, qPattern, qPattern).first()
+          : await env.DB.prepare("SELECT following_count AS n FROM profiles WHERE user_id=?").bind(user.id).first();
+        return respond({ ok: true, following: page, total: Number(count?.n || 0), query: qText, pagination: { limit, has_more: hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
@@ -2295,6 +2300,8 @@ export default {
       if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
       const limit = Number(url.searchParams.get('limit') || 30);
       const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      const qText = String(url.searchParams.get('q') || '').trim().slice(0, 80);
+      const qPattern = qText ? '%' + qText.replace(/[\\%_]/g, '\\$&') + '%' : '';
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
@@ -2302,11 +2309,14 @@ export default {
           "CASE WHEN EXISTS(SELECT 1 FROM follows f2 WHERE f2.follower_user_id=? AND f2.followed_user_id=f.follower_user_id) THEN 1 ELSE 0 END AS is_following " +
           "FROM follows f JOIN profiles pr ON pr.user_id=f.follower_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
           "WHERE f.followed_user_id=? AND (?='' OR f.created_at<? OR (f.created_at=? AND f.follower_user_id<?)) " +
+          "AND (?='' OR pr.display_name LIKE ? ESCAPE '\\' OR pr.user_id LIKE ? ESCAPE '\\') " +
           "ORDER BY f.created_at DESC, f.follower_user_id DESC LIMIT ?"
-        ).bind(user.id, user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        ).bind(user.id, user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, qText, qPattern, qPattern, limit + 1).all();
         const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
-        const count = await env.DB.prepare("SELECT follower_count FROM profiles WHERE user_id=?").bind(user.id).first();
-        return respond({ ok:true, followers: page, total: Number(count?.follower_count || 0), pagination:{ limit, has_more:hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
+        const count = qText
+          ? await env.DB.prepare("SELECT COUNT(*) AS n FROM follows f JOIN profiles pr ON pr.user_id=f.follower_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' WHERE f.followed_user_id=? AND (pr.display_name LIKE ? ESCAPE '\\' OR pr.user_id LIKE ? ESCAPE '\\')").bind(user.id, qPattern, qPattern).first()
+          : await env.DB.prepare("SELECT follower_count AS n FROM profiles WHERE user_id=?").bind(user.id).first();
+        return respond({ ok:true, followers: page, total: Number(count?.n || 0), query: qText, pagination:{ limit, has_more:hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
