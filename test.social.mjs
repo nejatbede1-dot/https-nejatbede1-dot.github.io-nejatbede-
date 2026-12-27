@@ -1104,5 +1104,36 @@ check(html.includes('function setSocialFeedSort(') && html.includes('function sy
 const sectionOrder = ['id="socialFeed"', 'id="socialSearchCard"', 'id="socialNotificationsCard"', 'id="socialProfileCard"'].map((needle) => html.indexOf(needle));
 check(sectionOrder.every((at, i) => at > 0 && (i === 0 || at > sectionOrder[i - 1])), 'the page must follow the Instagram order: feed, search, activity, profile');
 
+// --- moderation can be taken back --------------------------------------
+r = await request('POST', '/api/admin/social-posts/whatever/restore');
+check(r.status === 401 && r.json?.error === 'unauthorized', 'restoring a post must require a session');
+r = await request('POST', '/api/admin/social-posts/whatever/restore', { token: guestToken, body: {} });
+check(r.status === 403 && r.json?.error === 'forbidden', 'only an admin may restore a post');
+r = await request('POST', '/api/admin/social-posts/does-not-exist/restore', { token: adminToken, body: {} });
+check(r.status === 404 && r.json?.error === 'post_not_found', 'restoring a missing post must be 404');
+
+db.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published,like_count,comment_count,created_at) VALUES ('restore-target','author','پست برای بازگردانی','text','public',1,0,0,datetime('now'))").run();
+db.prepare("INSERT INTO post_reports (id,post_id,reporter_user_id,reason,note) VALUES ('restore-report','restore-target','guestuser','spam',NULL)").run();
+const countBeforeRestore = Number(db.prepare("SELECT post_count FROM profiles WHERE user_id='author'").get().post_count);
+r = await request('POST', '/api/admin/social-reports/restore-report/resolve', { token: adminToken, body: { action: 'hide' } });
+check(r.status === 200 && r.json?.hidden === true, 'hiding must still work before the restore test');
+check(Number(db.prepare("SELECT post_count FROM profiles WHERE user_id='author'").get().post_count) === countBeforeRestore - 1, 'hiding must still decrement the author count');
+r = await request('POST', '/api/admin/social-posts/restore-target/restore', { token: adminToken, body: {} });
+check(r.status === 200 && r.json?.changed === true && r.json?.published === true, 'an admin must be able to publish a hidden post again');
+check(Number(db.prepare("SELECT is_published FROM posts WHERE id='restore-target'").get().is_published) === 1, 'a restored post must be published');
+check(Number(db.prepare("SELECT post_count FROM profiles WHERE user_id='author'").get().post_count) === countBeforeRestore, 'restoring must give the author their count back exactly once');
+r = await request('POST', '/api/admin/social-posts/restore-target/restore', { token: adminToken, body: {} });
+check(r.status === 200 && r.json?.changed === false, 'restoring a published post must be a quiet no-op');
+check(Number(db.prepare("SELECT post_count FROM profiles WHERE user_id='author'").get().post_count) === countBeforeRestore, 'a repeated restore must not inflate the count');
+
+db.prepare("INSERT INTO posts (id,user_id,content,post_type,visibility,is_published,is_deleted,created_at) VALUES ('restore-deleted','author','پست حذف‌شده','text','public',0,1,datetime('now'))").run();
+r = await request('POST', '/api/admin/social-posts/restore-deleted/restore', { token: adminToken, body: {} });
+check(r.status === 409 && r.json?.error === 'post_deleted', 'a deleted post must not be resurrected by restore');
+feed = await request('GET', '/api/social/feed?limit=50&sort=recent');
+check(feed.json.posts.some((post) => post.id === 'restore-target'), 'a restored post must come back to the feed');
+
+check(html.includes('id="adminSocialReportsStatus"') && html.includes('value="hidden"'), 'the admin queue must be able to list hidden reports');
+check(html.includes('async function restoreSocialPost(') && html.includes("'/restore'"), 'the admin queue must offer the restore action');
+
 console.log(`Social feed tests: PASS (${assertions} assertions)`);
 

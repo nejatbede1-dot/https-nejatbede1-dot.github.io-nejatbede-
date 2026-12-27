@@ -49,6 +49,9 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - Mute hides an author from the muter's feed, search, threads and bell; block is
   mutual and hides everything both ways. Mute is never announced to the other side.
   Write paths are rate limited; a flood answers `429 rate_limited`.
+- Moderation is reversible: `POST /api/admin/social-posts/:id/restore` republishes
+  a hidden post and returns the author's `post_count` exactly once; it is a no-op
+  (`changed:false`) for a published post and `409 post_deleted` for a deleted one.
 - Feed order: `GET /api/social/feed?sort=top|following|recent`. `top` (default for a
   signed-in reader) ranks by `90 relationship + 4*likes + 8*comments + (72 - age hours,
   floor 0)` and pages by offset; `following` and `recent` keep the `before` cursor.

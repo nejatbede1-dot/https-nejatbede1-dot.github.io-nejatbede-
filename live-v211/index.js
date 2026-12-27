@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v252';
-const SW_RELEASE = 'v252.0';
+const RELEASE_VERSION = 'v253';
+const SW_RELEASE = 'v253.0';
 const RELEASE_DATE = '2026-12-26';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -1597,7 +1597,8 @@ export default {
     const socialPinMatch = url.pathname.match(/^\/api\/social\/posts\/([^/]+)\/pin$/);
     const adminCommentReportMatch = url.pathname.match(/^\/api\/admin\/comment-reports\/([^/]+)\/resolve$/);
     const adminUserReportMatch = url.pathname.match(/^\/api\/admin\/user-reports\/([^/]+)\/resolve$/);
-    if ((url.pathname.startsWith('/api/social/') || url.pathname.startsWith('/api/admin/social-reports') || url.pathname.startsWith('/api/admin/user-reports')) && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
+    const adminSocialPostRestoreMatch = url.pathname.match(/^\/api\/admin\/social-posts\/([^/]+)\/restore$/);
+    if ((url.pathname.startsWith('/api/social/') || url.pathname.startsWith('/api/admin/social-reports') || url.pathname.startsWith('/api/admin/user-reports') || url.pathname.startsWith('/api/admin/social-posts')) && request.method === 'OPTIONS') return corsPreflight(request, env, 'GET, POST, PATCH, DELETE, OPTIONS', 'Content-Type, Authorization', requestId);
 
     // R2 is the intended home for post media, but it has to be enabled on the
     // account first. Until then the same interface is served from a KV namespace so
@@ -2488,6 +2489,30 @@ export default {
         }
         await env.DB.batch(statements);
         return respond({ ok:true, action:'hide', hidden:true, post_id:report.post_id });
+      } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
+    }
+
+    // Hiding is a decision, not a life sentence: an admin can put the post back.
+    // The report rows stay as history, so the same post cannot be reported twice
+    // for the same reason and the log still explains what happened.
+    if (adminSocialPostRestoreMatch && request.method === 'POST') {
+      const user = await getSessionUser(request, env);
+      if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      if (user.role !== 'admin') return respond({ ok:false, error:'forbidden' }, 403);
+      const limited = rateLimit(request, 'adminOrderWrite', RATE_LIMITS.adminOrderWrite, requestId);
+      if (limited) return limited;
+      let postId = '';
+      try { postId = decodeURIComponent(adminSocialPostRestoreMatch[1]); } catch { return respond({ ok:false, error:'post_not_found' }, 404); }
+      try {
+        const post = await env.DB.prepare("SELECT id,user_id,is_published,is_deleted FROM posts WHERE id=?").bind(postId).first();
+        if (!post) return respond({ ok:false, error:'post_not_found' }, 404);
+        if (Number(post.is_deleted) === 1) return respond({ ok:false, error:'post_deleted' }, 409);
+        if (Number(post.is_published) === 1) return respond({ ok:true, published:true, changed:false, post_id:postId });
+        await env.DB.batch([
+          env.DB.prepare("UPDATE posts SET is_published=1,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(postId),
+          env.DB.prepare("UPDATE profiles SET post_count=post_count+1,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(post.user_id)
+        ]);
+        return respond({ ok:true, published:true, changed:true, post_id:postId });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
@@ -4640,6 +4665,7 @@ const cartView = async (env, userId) => {
     if (/^\/api\/social\/users\/[^/]+\/mute$/.test(url.pathname)) return methodNotAllowed('POST, DELETE, OPTIONS');
     if (url.pathname === '/api/admin/user-reports') return methodNotAllowed('GET, OPTIONS');
     if (/^\/api\/admin\/user-reports\/[^/]+\/resolve$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
+    if (/^\/api\/admin\/social-posts\/[^/]+\/restore$/.test(url.pathname)) return methodNotAllowed('POST, OPTIONS');
     if (['/api/social/people', '/api/social/following', '/api/social/followers'].includes(url.pathname)) return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/feed') return methodNotAllowed('GET, OPTIONS');
     if (url.pathname === '/api/social/posts') return methodNotAllowed('POST, OPTIONS');

@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v252</title>
-<script>window.NEJAT_RELEASE={version:'v252',swVersion:'v252.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v253</title>
+<script>window.NEJAT_RELEASE={version:'v253',swVersion:'v253.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1176,7 +1176,7 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 <div class="card">
 <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-siren"/></svg> گزارش‌های شبکهٔ اجتماعی</h3>
 <p class="muted">گزارش‌های کاربران روی پست‌ها. «پنهان کن» پست را از فید و پروفایل برمی‌دارد و همهٔ گزارش‌های باز همان پست را می‌بندد؛ «رد کن» فقط همان گزارش را می‌بندد.</p>
-<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn secondary" type="button" onclick="loadAdminSocialReports()">دریافت گزارش‌های باز</button></div>
+<div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn secondary" type="button" onclick="loadAdminSocialReports()">دریافت گزارش‌ها</button><select id="adminSocialReportsStatus" class="input" style="max-width:220px" onchange="loadAdminSocialReports()"><option value="open">باز</option><option value="hidden">پنهان‌شده</option><option value="dismissed">ردشده</option><option value="all">همه</option></select></div>
 <div id="adminSocialReports" aria-live="polite"></div>
 <div class="row" style="gap:8px;margin:12px 0 8px"><button class="btn secondary" type="button" onclick="loadAdminUserReports()">دریافت گزارش‌های کاربران</button></div>
 <div id="adminUserReports" aria-live="polite"></div>
@@ -1753,7 +1753,7 @@ document.addEventListener('DOMContentLoaded',function(){renderAccountProfile();r
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v252</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v253</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -5307,16 +5307,28 @@ async function loadAdminSocialReports(){
  if(typeof isAdmin==='function'&&!isAdmin()){box.innerHTML='<div class="notice">برای دیدن گزارش‌ها با حساب مدیر وارد شو.</div>';return}
  box.innerHTML='<div class="notice">در حال دریافت گزارش‌ها…</div>';
  try{
-  const d=await apiJson('/api/admin/social-reports?status=open&limit=30'),rows=Array.isArray(d.reports)?d.reports:[];
+  const statusBox=document.getElementById('adminSocialReportsStatus'),status=(statusBox&&statusBox.value)||'open';
+  const d=await apiJson('/api/admin/social-reports?status='+encodeURIComponent(status)+'&limit=30'),rows=Array.isArray(d.reports)?d.reports:[];
   box.innerHTML='<div class="muted" style="margin-bottom:6px">گزارش باز: '+socialNum(d.open)+'</div>'
    +(rows.length?rows.map(r=>'<div style="border-top:1px solid var(--border);padding:10px 0">'
     +'<div class="row" style="justify-content:space-between"><b>'+esc(r.author_name||r.author_user_id)+'</b><small class="muted">'+esc(r.reason)+' · '+esc(r.created_at)+'</small></div>'
     +'<p style="margin:6px 0;line-height:1.8">'+esc(r.post_content||'')+'</p>'
     +(r.note?'<small class="muted">توضیح گزارش‌دهنده: '+esc(r.note)+'</small>':'')
-    +'<div class="row" style="gap:8px;margin-top:8px"><button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="resolveSocialReport(\''+esc(r.id)+'\',\'hide\')">پنهان کن</button>'
-    +'<button class="btn secondary" type="button" onclick="resolveSocialReport(\''+esc(r.id)+'\',\'dismiss\')">رد کن</button></div></div>').join('')
+    +'<div class="row" style="gap:8px;margin-top:8px">'
+    +(r.status==='open'?'<button class="btn secondary" type="button" style="color:var(--n-danger)" onclick="resolveSocialReport(\''+esc(r.id)+'\',\'hide\')">پنهان کن</button>'
+      +'<button class="btn secondary" type="button" onclick="resolveSocialReport(\''+esc(r.id)+'\',\'dismiss\')">رد کن</button>':'')
+    +(Number(r.is_published)===0&&Number(r.is_deleted)===0?'<button class="btn secondary" type="button" onclick="restoreSocialPost(\''+esc(r.post_id)+'\')">بازگردانی پست</button>':'')
+    +'<small class="muted">'+esc(r.status)+(Number(r.is_published)===0?' · منتشرنشده':'')+'</small></div></div>').join('')
     :'<div class="empty">گزارش بازی نیست.</div>');
  }catch(e){box.innerHTML='<div class="notice">گزارش‌ها نیامد: '+esc(e.message)+'</div>';}
+}
+async function restoreSocialPost(postId){
+ if(!confirm('این پست دوباره منتشر شود؟ گزارش‌های قبلی به‌عنوان تاریخچه می‌مانند.'))return;
+ try{
+  const d=await apiJson('/api/admin/social-posts/'+encodeURIComponent(postId)+'/restore',{method:'POST',body:JSON.stringify({})});
+  toast(d&&d.changed?'پست دوباره منتشر شد.':'این پست از قبل منتشر شده بود.');
+  await loadAdminSocialReports();await loadSocialFeed();
+ }catch(e){toast(e.message==='post_deleted'?'این پست حذف شده و بازگردانی ندارد.':'بازگردانی انجام نشد: '+e.message);}
 }
 async function resolveSocialReport(reportId,action){
  try{

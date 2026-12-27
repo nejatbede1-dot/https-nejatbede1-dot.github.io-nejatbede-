@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "version": "v252",
+  "version": "v253",
   "files": {
     "README.md": "c32f4ad9c117f2c5bd63962a357769f273844407065fc91289a237b82822b2c7",
-    "package.json": "80dbc13e056edbb3ccee5c8a512d21f1044b5000e3d065bd7fcd9e53842eb22c",
-    "test.mjs": "490b31389342b7913a1cb5199cedbb181ab61841b621ccaf4235dbaa71c619a1",
+    "package.json": "fba16ef00d4a1bf1411becb06895cd63489b710dfe96addbca40b7b2f0341435",
+    "test.mjs": "085ae2192c7b2641f8bd4234d77159aa472caaa4734797ffa9da5d470f17fa98",
     "test.integration.mjs": "df119fcd4eb91af38afac04500f668eae1cb8538b3edbf89b554e91cf2656041",
     "test.payments.mjs": "4f2fe6f40ab7f8f1aee9d133296ddba2a7dfbaacb7da8ef888c558436d531d8c",
     "test.cart.mjs": "58420fa690ab5dea1b27d546e4ec0ddf9de433ca0107ed84d0f22aeaf500ede9",
@@ -13,10 +13,10 @@
     "test.pwa.mjs": "9511d22b86513c73791454b08ae92f294446414f9dd507e2742b87ee4e82bba3",
     "scripts/verify-environment.mjs": "9f53a8d0f891bb948561ab4a689e210b72e4064606038543ee5fac075821da49",
     "scripts/verify-secrets.mjs": "b4ae2fe0d3394fecbc0b4843d9d6625652e869ed0984541333200eade049658b",
-    "live-v211/index.js": "e23a2592a43f18aae5c226c9dab1e22839b0981efbf95306bbd46b008099d425",
-    "live-v211/index.html": "7e1bd290c095e07e5014479268749d5ffc1fe44a339444b43e16b44e655900ad",
-    "live-v211/manifest.json": "1df38cf0ae35020ac120cd5f8308e3eb8b13abcdec30ed53e185e14933d59d2e",
-    "live-v211/sw.js": "84d99f506bb8edec53982edd349941b7b5590292d4c59afcba7d3d4e2c9cea0c",
+    "live-v211/index.js": "988fc5583c651b9fc53b8625f6556567e8d2afbf4498a0ae6b05f651a84c1056",
+    "live-v211/index.html": "e5efa74b2be879e40b20c2642e9aab90092da5d8ed931331cbf358562c975b6e",
+    "live-v211/manifest.json": "6e666d03e51efa1c1cd405e9e18aecae24e176870e029220c5c9193227abf890",
+    "live-v211/sw.js": "c3db566b13093d47374b705c7ea816b70731fb981f08d061bd15e98e511f66d1",
     "live-v211/icons/icon-192.png": "d4c6634294ee237c8d1a0e57b1cdd626f9b6c3d97766000bd46536297becc3d6",
     "live-v211/icons/icon-512.png": "a1a6ab68619cb4b01e18bbc195609afc84abd01a03b4ee86db3fec6c5fbf2dbe",
     "live-v211/core/password.js": "d0356fcd12abe75ffe39d5ef52e320861e36d01a4f98be84e11b6080633403ef",
@@ -52,11 +52,11 @@
     "scripts/prepare-production.mjs": "64a936b1ff8a5c79f9a7599c6e439a4f78c60aead4795ea7739c372bdcde91a4",
     "scripts/deploy-production.mjs": "a26e53310f4e493edbb580ee55a513c88ebe32e15ab24381b34570886877fa76",
     "scripts/verify-migrations.mjs": "cb3a6dff6c920ab2a8f6d7f5e80af42b0d4b3ada0b3c638b484d12809314f768",
-    "scripts/verify-release.mjs": "fd862567b78351f8f5b2db2fd0e29f659e3088c667583059ac30325a9c2f5d4f",
-    "scripts/verify-artifact.mjs": "1e67485f93706fccaab2726113dde330d58822c64a3aeec644240cec8eb65048",
-    "scripts/create-release-manifest.mjs": "9ac1ce077598f8db1fbe35a84f7f969c2fbb82602955bc0befad354bd645f900",
-    "scripts/verify-manifest.mjs": "d47431757fc23aefa01db09f06ffe4af64b869c49b75a32dd0386f04e9159fd6",
-    "scripts/verify-reproducibility.mjs": "9481c70f46efc4bbd8ffb73b6815fadb1f9daa4fcb6a171df5bdbe6725ff0dfc",
+    "scripts/verify-release.mjs": "1b0503a9bf3d53d767449986e24a43dd1eb3771013f6b75002cff274d35794fe",
+    "scripts/verify-artifact.mjs": "62777946df1b4a40bdd1ba687df5d004ebd6baad56eef94813eb020bc5929844",
+    "scripts/create-release-manifest.mjs": "5143808b62d0c00fd861cd9fff96c1a241dc4cf073dbb6d783e6e6fe36b071c8",
+    "scripts/verify-manifest.mjs": "e3359a04a6b35fed3fc474a2eef485d0f5b19cc1ac63dac5f68a23894362d710",
+    "scripts/verify-reproducibility.mjs": "88698cf321cee12b738d0074236046dc6149bb37836df9302f204ea43adfffc5",
     "scripts/verify-version.mjs": "9378cbb24472b0d73530426f2ba457a631c9c29dcf5e1972b8fa495a9dcc954c",
     "scripts/smoke-browser.mjs": "3349c308cc581d371282acbf0061d61be90873ad128badef9a0c03f5245116a8",
     "scripts/bump-version.mjs": "093e8a23b0c9560c428803993b836adec348561ce44b95152c4a8d16135121dd",
@@ -64,6 +64,6 @@
     "test.settings.mjs": "a6f76934afeccf0a795fbd18c236af6f73250bbfd532d32c30c4b3c88cab401c",
     "scripts/seed-official-posts.mjs": "490ff704fc1e16b870a8dd32a3ed790e529584cf1ce8e9729735625dc56e7938",
     "test.seed.mjs": "2a46aa3f85f29ba961866d886908e8f94d7bdf29d152f24d66dd65205a777b5a",
-    "UPDATES.md": "a3c1672c12b9eff6cc2ce759bad887e769401e240d16e107a3ea42671ad2f759"
+    "UPDATES.md": "41a0932d9de9bb7878247c65344e530cb3b166d427ae25d485fa84c3fdcfa728"
   }
 }
