@@ -196,13 +196,30 @@ check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a limit above
 r = await request('GET', '/api/social/feed?limit=5&offset=-1');
 check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a negative offset must be refused');
 
+const walk = [];
+let feedCursor = '';
+for (let hop = 0; hop < 20; hop += 1) {
+  const page = await request('GET', '/api/social/feed?limit=2' + (feedCursor ? '&before=' + encodeURIComponent(feedCursor) : ''));
+  check(page.status === 200, 'the cursor walk must not fail');
+  for (const post of page.json.posts) walk.push(post.id);
+  feedCursor = page.json.pagination.next_cursor;
+  if (!feedCursor) break;
+}
+check(new Set(walk).size === walk.length, 'a cursor walk must never repeat a post');
+const byOffset = await request('GET', '/api/social/feed?limit=50&offset=0');
+check(walk.join(',') === byOffset.json.posts.map((post) => post.id).join(','), 'the cursor walk must equal the offset walk');
+check(byOffset.json.pagination.has_more === false || byOffset.json.posts.length === 50, 'has_more must agree with the page size');
+r = await request('GET', '/api/social/feed?before=not-a-cursor');
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a malformed cursor must be refused');
+
 // --- the page must actually reach those routes ---------------------------
 check(html.includes('async function deleteSocialPost('), 'the feed must define a delete action');
 check(html.includes("apiJson('/api/social/posts/'+encodeURIComponent(id),{method:'DELETE'})"), 'the delete action must call DELETE on the post');
 check(html.includes("const mine=myId&&String(p.user_id)===myId"), 'only the author own posts may offer the delete button');
 check(html.includes('>حذف پست</button>'), 'the feed card must label the delete button');
 check(html.includes('id="socialMoreBtn"') && html.includes('loadSocialFeed(true)'), 'the feed must offer a load-more action');
-check(html.includes("'/api/social/feed?limit='+SOCIAL_FEED_PAGE+'&offset='+offset"), 'the feed must ask the server for the next page');
+check(html.includes("'/api/social/feed?limit='+SOCIAL_FEED_PAGE+(cursor?'&before='"), 'the feed must ask the server for the next page by cursor');
+check(html.includes('socialFeedCursor=(d.pagination&&d.pagination.next_cursor)'), 'the feed must remember where it stopped');
 check(html.includes("box.insertAdjacentHTML('beforeend',html)"), 'loading more must append instead of replacing the feed');
 
 // --- people discovery -----------------------------------------------------

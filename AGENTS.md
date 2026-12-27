@@ -35,6 +35,8 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   (per-comment likes; the counter sits on `post_comments`).
   Person-level: `user_reports` (admin queue) and `user_mutes` (private, one-way).
 - A mention is `@` plus the account id (display names repeat and carry spaces).
+- Long lists page by cursor (`created_at|id`), never by OFFSET; the feed returns
+  `next_cursor` and the page walks it.
 - Mute hides an author from the muter's feed, search, threads and bell; block is
   mutual and hides everything both ways. Mute is never announced to the other side.
   Write paths are rate limited; a flood answers `429 rate_limited`.
