@@ -249,7 +249,7 @@ check(html.includes('id="socialPeopleQuery"') && html.includes('async function l
 check(html.includes('id="socialPublicCard"') && html.includes('async function openSocialProfile(userId)'), 'the page must open a user profile');
 check(html.includes('onclick="openSocialProfile(') && html.includes('👤 '), 'the feed author must open that profile');
 check(html.includes('id="socialMyStats"') && html.includes('id="socialMyPosts"') && html.includes('id="socialMyFollowing"'), 'my profile must show stats, my posts and my follows');
-check(html.includes("apiJson('/api/social/following')"), 'my profile must read the followed list');
+check(html.includes("loadSocialFollowList('following')") && html.includes("loadSocialFollowList('followers')"), 'my profile must read both follow lists');
 check(html.includes('data-follow-id=') && html.includes('async function toggleFollowUser(button)'), 'follow buttons must be wired to the follow endpoint');
 check(html.includes('async function deleteMySocialPost('), 'my posts must be deletable from the profile');
 
@@ -323,7 +323,7 @@ r = await request('GET', '/api/social/followers', { token: guestToken });
 check(!(r.json?.followers || []).some((person) => person.user_id === 'other'), 'the follower list must never leak another account\'s audience');
 
 // --- the three sections must reach the page ------------------------------
-check(html.includes('id="socialMyFollowers"') && html.includes("apiJson('/api/social/followers')"), 'my profile must show who follows me');
+check(html.includes('id="socialMyFollowers"') && html.includes("loadSocialFollowList('followers')"), 'my profile must show who follows me');
 check(html.includes('async function deleteSocialComment(') && html.includes('/comments/'), 'the page must delete a comment through the API');
 check(html.includes('async function editSocialPost(') && html.includes('async function editSocialPostCard('), 'the page must edit a post');
 check(html.includes('data-post-content=') && html.includes('editSocialPostCard(this)'), 'the edit button must find its post text on the card');
@@ -623,6 +623,43 @@ check(r.json?.removed === false, 'unblocking twice must be idempotent');
 feed = await request('GET', '/api/social/feed?limit=50', { token: guestToken });
 check(feed.json.posts.some((post) => post.user_id === 'other'), 'the feed must show the author again after unblocking');
 
+// --- no list of people has a silent ceiling ------------------------------
+db.prepare('DELETE FROM follows').run();
+db.prepare("INSERT INTO follows (follower_user_id, followed_user_id) VALUES ('other','author'),('guestuser','author'),('author','guestuser'),('author','other')").run();
+db.prepare('UPDATE profiles SET follower_count=(SELECT COUNT(*) FROM follows WHERE followed_user_id=profiles.user_id), following_count=(SELECT COUNT(*) FROM follows WHERE follower_user_id=profiles.user_id)').run();
+const followersFirst = await request('GET', '/api/social/followers?limit=1', { token: authorToken });
+check(followersFirst.status === 200 && followersFirst.json.followers.length === 1 && followersFirst.json.total === 2, 'a follower page must be one row plus the true total');
+check(followersFirst.json.pagination.has_more === true && Boolean(followersFirst.json.pagination.next_cursor), 'a follower page must hand back a cursor for the rest');
+const followersNext = await request('GET', '/api/social/followers?limit=1&cursor=' + encodeURIComponent(followersFirst.json.pagination.next_cursor), { token: authorToken });
+check(followersNext.json.followers.length === 1 && followersNext.json.followers[0].user_id !== followersFirst.json.followers[0].user_id, 'the cursor must move to a new follower, not repeat the first');
+check(followersNext.json.pagination.has_more === false && followersNext.json.pagination.next_cursor === null, 'the final follower page must announce the end');
+const followingFirst = await request('GET', '/api/social/following?limit=1', { token: authorToken });
+check(followingFirst.json.following.length === 1 && followingFirst.json.total === 2 && followingFirst.json.pagination.has_more === true, 'the followed list must page the same way');
+const followingNext = await request('GET', '/api/social/following?limit=1&cursor=' + encodeURIComponent(followingFirst.json.pagination.next_cursor), { token: authorToken });
+check(followingNext.json.following[0].user_id !== followingFirst.json.following[0].user_id && followingNext.json.pagination.has_more === false, 'the followed cursor must reach the second person');
+const followersAll = await request('GET', '/api/social/followers?limit=100', { token: authorToken });
+check(followersAll.json.followers.length === 2 && followersAll.json.pagination.has_more === false, 'a page large enough must return everyone who exists');
+r = await request('GET', '/api/social/followers?cursor=broken', { token: authorToken });
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a broken cursor must be refused');
+r = await request('GET', '/api/social/following?limit=101', { token: authorToken });
+check(r.status === 400 && r.json?.error === 'invalid_pagination', 'a page bigger than the cap must be refused');
+
+db.prepare('DELETE FROM follow_requests').run();
+db.prepare("INSERT INTO follow_requests (follower_user_id, followed_user_id) VALUES ('guestuser','author'),('other','author')").run();
+const requestsFirst = await request('GET', '/api/social/follow-requests?limit=1', { token: authorToken });
+check(requestsFirst.json.requests.length === 1 && requestsFirst.json.total === 2 && requestsFirst.json.pagination.has_more === true, 'pending requests must page too');
+const requestsNext = await request('GET', '/api/social/follow-requests?limit=1&cursor=' + encodeURIComponent(requestsFirst.json.pagination.next_cursor), { token: authorToken });
+check(requestsNext.json.requests[0].follower_user_id !== requestsFirst.json.requests[0].follower_user_id && requestsNext.json.pagination.has_more === false, 'the request cursor must reach the second requester');
+db.prepare('DELETE FROM follow_requests').run();
+
+db.prepare('DELETE FROM user_blocks').run();
+db.prepare("INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ('guestuser','author'),('guestuser','other')").run();
+const blocksFirst = await request('GET', '/api/social/blocks?limit=1', { token: guestToken });
+check(blocksFirst.json.blocks.length === 1 && blocksFirst.json.total === 2 && blocksFirst.json.pagination.has_more === true, 'the blocked list must page');
+const blocksNext = await request('GET', '/api/social/blocks?limit=1&cursor=' + encodeURIComponent(blocksFirst.json.pagination.next_cursor), { token: guestToken });
+check(blocksNext.json.blocks[0].blocked_user_id !== blocksFirst.json.blocks[0].blocked_user_id && blocksNext.json.pagination.has_more === false, 'the block cursor must reach the second person');
+db.prepare('DELETE FROM user_blocks').run();
+
 // --- the new sections must reach the page -------------------------------
 check(html.includes('id="socialSearchQuery"') && html.includes('async function runSocialSearch(') && html.includes("'/api/social/search?limit=20&q='"), 'the page must search posts');
 check(html.includes('async function toggleSocialSave(') && html.includes("'/save'"), 'the page must save and unsave posts');
@@ -640,6 +677,9 @@ check(html.includes('id="socialAvatarFile"') && html.includes('async function up
 check(html.includes('async function deleteSocialAvatar(') && html.includes("'/api/social/profile/avatar'"), 'a profile photo must be removable');
 check(html.includes('socialAvatarImg(p.avatar_url,32)') && html.includes('socialAvatarImg(n.actor_avatar,30)'), 'avatars must render in the feed and the bell');
 check(html.includes('socialNotificationStore') && html.includes('اعلان‌های قدیمی‌تر'), 'the bell must page to older events');
+check(html.includes('socialFollowListStore') && html.includes('next_cursor') && html.includes('نمایش '), 'a long follower list must show how far it has come and page on');
+check(html.includes('socialRequestStore') && html.includes('درخواست‌های بیشتر'), 'pending requests must page in the page too');
+check(html.includes('socialBlocksStore') && html.includes('loadSocialBlocks(true)'), 'the blocked list must page in the page too');
 check(html.includes("'/api/social/notifications?limit=20&offset='"), 'the bell page must ask the server for its offset');
 check(html.includes('async function openSocialPost(') && html.includes('>دیدن پست</button>'), 'a bell must jump to the post it is about');
 

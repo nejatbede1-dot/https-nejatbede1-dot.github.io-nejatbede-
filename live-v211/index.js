@@ -9,8 +9,8 @@ import { handleMonitoringRoutes, healthErrorSummary, recordBoundaryError, runGua
 // update silently serves an old shell. scripts/bump-version.mjs rewrites these
 // constants, verification scripts/verify-version.mjs rejects any drift, and
 // /api/version publishes them so a client can measure itself against the server.
-const RELEASE_VERSION = 'v238';
-const SW_RELEASE = 'v238.0';
+const RELEASE_VERSION = 'v239';
+const SW_RELEASE = 'v239.0';
 const RELEASE_DATE = '2026-12-27';
 // A carousel post may carry this many images and videos combined, matching what
 // Instagram allows. The 50 MB total below still bounds the upload, so the item
@@ -443,6 +443,18 @@ const RATE_LIMITS = { register: 5, login: 10, changePassword: 5, recoveryCodes: 
 // Behind Cloudflare, CF-Connecting-IP is the authoritative client address.
 // X-Forwarded-For remains only as a local/test fallback.
 const clientKey = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+// A page of a follower list has a bounded size, but the list itself has no
+// ceiling: the cursor is the last row already seen, so row two million is one
+// more request away instead of being cut off by OFFSET cost or a hard LIMIT.
+const parseSocialCursor = (value) => {
+  const raw = String(value || '');
+  if (!raw) return { createdAt: '', id: '' };
+  let decoded = raw; try { decoded = decodeURIComponent(raw); } catch {}
+  if (decoded.length > 100 || !/^[0-9A-Za-z: .\-]{1,32}\|[^|]{1,64}$/.test(decoded)) return null;
+  const [createdAt, id] = decoded.split('|');
+  return { createdAt, id };
+};
+
 const rateLimit = (request, bucket, limit, requestId = '') => {
   const now = Date.now();
   // Remove expired buckets so a long-lived isolate cannot retain stale IP keys forever.
@@ -1731,13 +1743,19 @@ export default {
     if (url.pathname === '/api/social/following' && request.method === 'GET') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok: false, error: 'unauthorized' }, 401);
+      const limit = Number(url.searchParams.get('limit') || 30);
+      const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
-          "SELECT pr.user_id,pr.display_name,pr.post_count,pr.follower_count FROM follows f " +
+          "SELECT pr.user_id,pr.display_name,pr.avatar_url,pr.post_count,pr.follower_count,f.created_at AS followed_at FROM follows f " +
           "JOIN profiles pr ON pr.user_id=f.followed_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
-          "WHERE f.follower_user_id=? ORDER BY f.created_at DESC LIMIT 50"
-        ).bind(user.id).all();
-        return respond({ ok: true, following: rows.results || [] });
+          "WHERE f.follower_user_id=? AND (?='' OR f.created_at<? OR (f.created_at=? AND f.followed_user_id<?)) " +
+          "ORDER BY f.created_at DESC, f.followed_user_id DESC LIMIT ?"
+        ).bind(user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
+        const count = await env.DB.prepare("SELECT following_count FROM profiles WHERE user_id=?").bind(user.id).first();
+        return respond({ ok: true, following: page, total: Number(count?.following_count || 0), pagination: { limit, has_more: hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
       } catch { return respond({ ok: false, error: 'database_query_failed' }, 503); }
     }
 
@@ -1850,9 +1868,14 @@ export default {
 
     if (url.pathname === '/api/social/follow-requests' && request.method === 'GET') {
       const owner=await getSessionUser(request,env); if(!owner)return respond({ok:false,error:'unauthorized'},401);
+      const limit = Number(url.searchParams.get('limit') || 30);
+      const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
-        const rows=await env.DB.prepare("SELECT r.follower_user_id,r.created_at,p.display_name,p.avatar_url FROM follow_requests r LEFT JOIN profiles p ON p.user_id=r.follower_user_id WHERE r.followed_user_id=? ORDER BY r.created_at ASC LIMIT 100").bind(owner.id).all();
-        return respond({ok:true,requests:rows.results||[]});
+        const rows=await env.DB.prepare("SELECT r.follower_user_id,r.created_at,p.display_name,p.avatar_url FROM follow_requests r LEFT JOIN profiles p ON p.user_id=r.follower_user_id WHERE r.followed_user_id=? AND (?='' OR r.created_at>? OR (r.created_at=? AND r.follower_user_id>?)) ORDER BY r.created_at ASC,r.follower_user_id ASC LIMIT ?").bind(owner.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        const page=(rows.results||[]).slice(0,limit),hasMore=(rows.results||[]).length>limit,last=page[page.length-1];
+        const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM follow_requests WHERE followed_user_id=?").bind(owner.id).first();
+        return respond({ok:true,requests:page,total:Number(count?.n||0),pagination:{limit,has_more:hasMore,next_cursor:hasMore&&last?`${last.created_at}|${last.follower_user_id}`:null}});
       } catch { return respond({ok:false,error:'database_query_failed'},503); }
     }
 
@@ -2162,12 +2185,17 @@ export default {
     if (url.pathname === '/api/social/blocks' && request.method === 'GET') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limit = Number(url.searchParams.get('limit') || 50);
+      const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
           "SELECT b.blocked_user_id,pr.display_name,b.created_at FROM user_blocks b LEFT JOIN profiles pr ON pr.user_id=b.blocked_user_id " +
-          "WHERE b.blocker_user_id=? ORDER BY b.created_at DESC LIMIT 50"
-        ).bind(user.id).all();
-        return respond({ ok:true, blocks: rows.results || [] });
+          "WHERE b.blocker_user_id=? AND (?='' OR b.created_at<? OR (b.created_at=? AND b.blocked_user_id<?)) ORDER BY b.created_at DESC, b.blocked_user_id DESC LIMIT ?"
+        ).bind(user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
+        const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM user_blocks WHERE blocker_user_id=?").bind(user.id).first();
+        return respond({ ok:true, blocks: page, total: Number(count?.n || 0), pagination:{ limit, has_more:hasMore, next_cursor: hasMore && last ? `${last.created_at}|${last.blocked_user_id}` : null } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
@@ -2265,14 +2293,20 @@ export default {
     if (url.pathname === '/api/social/followers' && request.method === 'GET') {
       const user = await getSessionUser(request, env);
       if (!user) return respond({ ok:false, error:'unauthorized' }, 401);
+      const limit = Number(url.searchParams.get('limit') || 30);
+      const cursor = parseSocialCursor(url.searchParams.get('cursor'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !cursor) return respond({ ok:false, error:'invalid_pagination' }, 400);
       try {
         const rows = await env.DB.prepare(
-          "SELECT pr.user_id,pr.display_name,pr.post_count,pr.follower_count," +
+          "SELECT pr.user_id,pr.display_name,pr.avatar_url,pr.post_count,pr.follower_count,f.created_at AS followed_at," +
           "CASE WHEN EXISTS(SELECT 1 FROM follows f2 WHERE f2.follower_user_id=? AND f2.followed_user_id=f.follower_user_id) THEN 1 ELSE 0 END AS is_following " +
           "FROM follows f JOIN profiles pr ON pr.user_id=f.follower_user_id JOIN users u ON u.id=pr.user_id AND u.status='active' " +
-          "WHERE f.followed_user_id=? ORDER BY f.created_at DESC LIMIT 50"
-        ).bind(user.id, user.id).all();
-        return respond({ ok:true, followers: rows.results || [] });
+          "WHERE f.followed_user_id=? AND (?='' OR f.created_at<? OR (f.created_at=? AND f.follower_user_id<?)) " +
+          "ORDER BY f.created_at DESC, f.follower_user_id DESC LIMIT ?"
+        ).bind(user.id, user.id, cursor.createdAt, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1).all();
+        const page = (rows.results || []).slice(0, limit), hasMore = (rows.results || []).length > limit, last = page[page.length - 1];
+        const count = await env.DB.prepare("SELECT follower_count FROM profiles WHERE user_id=?").bind(user.id).first();
+        return respond({ ok:true, followers: page, total: Number(count?.follower_count || 0), pagination:{ limit, has_more:hasMore, next_cursor: hasMore && last ? `${last.followed_at}|${last.user_id}` : null } });
       } catch { return respond({ ok:false, error:'database_query_failed' }, 503); }
     }
 
