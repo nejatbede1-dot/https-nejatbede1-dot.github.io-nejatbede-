@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "v254",
   "files": {
-    "README.md": "c32f4ad9c117f2c5bd63962a357769f273844407065fc91289a237b82822b2c7",
+    "README.md": "3821ce3aa71eb84110a98897d231a884aee2e61fdd4a4ba1c6895d5a553c64a1",
     "package.json": "e1308d92e5761a7fb58b49aa245bc4da9c7f4c43d91038159fea9b2326f08e29",
     "test.mjs": "d6b977b549ca846d727065fc9945396001859fdbac9e202267828fea00f9a5f7",
     "test.integration.mjs": "df119fcd4eb91af38afac04500f668eae1cb8538b3edbf89b554e91cf2656041",
@@ -48,6 +48,10 @@
     "migrations/0019_notification_preferences.sql": "6ce982495129c88f4cf716dc3f2c5c101d33e6b69a3386d6802d593adcfc4a9c",
     "migrations/0020_post_pins.sql": "c61170212f228aab344c06ba45baaf8c98274cb760aa6033af40eb39e5c8258d",
     "migrations/0021_moderation_notices.sql": "c734b9e87bfa9f5698f04d5fa96ac17792f75859873780bece59ddf3f80d05b0",
+    "migrations/0022_service_products.sql": "9b712e7a47fe49234cc68e12b6311d4bb29f5da492c16dead8f55d6e9987e83e",
+    "migrations/0023_service_booking.sql": "0e7758b57a1641d01a7d55654e29dc7f4a4f8ecfc41741fcad03983448570f70",
+    "migrations/0024_service_types.sql": "087915fe9f39b8ebc24e2a93f125d3bcdcd7f4e31e06f61239ed8348d3ea8550",
+    "migrations/0025_service_date_capacity.sql": "b2e36614f20b650c0bb803126eef02452cdad8867d2ea8d1c07cb640d409a18a",
     "scripts/prepare-staging.mjs": "ca7882027f1a2e557c840c1f63358a411872925cf671274ab1d3caefdee6c5cc",
     "scripts/deploy-staging.mjs": "a71632555c77abc7036833eb6c571acd8142403a3811a13043829806bc684dc1",
     "scripts/prepare-production.mjs": "64a936b1ff8a5c79f9a7599c6e439a4f78c60aead4795ea7739c372bdcde91a4",
@@ -65,6 +69,6 @@
     "test.settings.mjs": "a6f76934afeccf0a795fbd18c236af6f73250bbfd532d32c30c4b3c88cab401c",
     "scripts/seed-official-posts.mjs": "490ff704fc1e16b870a8dd32a3ed790e529584cf1ce8e9729735625dc56e7938",
     "test.seed.mjs": "2a46aa3f85f29ba961866d886908e8f94d7bdf29d152f24d66dd65205a777b5a",
-    "UPDATES.md": "f894eb9ae2bb277d5908a47b7afef18a308569a51903c3cf87235f45bf1c3d9c"
+    "UPDATES.md": "2fb945b3deda7070f29e0aa235cb1f5560d89f0d4a8bbab916612542f5b6c5f6"
   }
 }

@@ -80,3 +80,32 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   with `CHROMIUM_PATH` / `PLAYWRIGHT_CORE`). It is deliberately not part of
   `release:check`, so the gate stays browser-free.
 - Iranian users: reply in Persian, copy-paste-ready commands.
+
+## وضعیت دیپلوی (۲۹ دسامبر ۲۰۲۶)
+
+- نسخهٔ تولید `v338` روی `nejatbede.ir` و `nejat-bede.nejatbede1.workers.dev` فعال است
+  (Worker version `c14613f3-9aef-472b-b901-d9f627fb3093`).
+- پنج نوع خدمت اضافه شد: `appointment`, `session`, `stay`, `package`, `project`؛
+  ستون‌های `products.service_type/service_details_json` و
+  `order_items.booking_end_date/booking_guests/booking_rooms/service_type/service_details_json`
+  در migration `0024_service_types.sql` آمده‌اند.
+- API محصولات و سفارش‌ها این فیلدها را برمی‌گردانند؛ اعتبارسنجی سمت سرور بر اساس نوع خدمت است.
+
+### ظرفیت تاریخ‌دار خدمات (v338)
+
+- جدول `service_date_capacity(product_id, service_date, capacity, booked)` در
+  `migrations/0025_service_date_capacity.sql`؛ هر ردیف یعنی آن تاریخ مدیریت‌شده است و
+  تاریخ بدون ردیف برای خدمات تاریخ‌دار قابل رزرو نیست. محصول بدون هیچ ردیفی همان
+  رفتار موجودی سراسری قبلی را دارد.
+- تریگرها رزرو را قبل از درج بررسی می‌کنند (`date_capacity_full`)، اقامت را برای هر
+  شب جدا می‌شمارند، و با لغو/رد سفارش ظرفیت را آزاد می‌کنند.
+- API عمومی: `GET /api/products/:id/availability?from=YYYY-MM-DD&to=YYYY-MM-DD`.
+  API فروشنده: `GET/PUT/DELETE /api/seller/products/:id/availability` و
+  `POST /api/seller/products/:id/availability` برای بازه‌های تکرارشونده.
+- `priceItems` برای هر شب اقامت و هر تاریخ خدمت تک‌جلسه‌ای ظرفیت را بررسی می‌کند و
+  خطای `409 date_unavailable` با `unavailable_dates` برمی‌گرداند.
+- کارت فروشنده برای محصول دارای ظرفیت تاریخ‌دار دکمه‌های موجودی سراسری را پنهان
+  می‌کند و فقط «ظرفیت تاریخ‌ها» را نشان می‌دهد؛ endpoint موجودی هم در این حالت
+  `409 date_capacity_managed` می‌دهد.
+- سورس داخل `live-v211/` هنوز نسخهٔ قدیمی‌تر (v254) است و با باندل دیپلوی‌شدهٔ
+  تولید یکی نیست؛ قبل از انتشار بعدی از مسیر ریپو، ابتدا باید سورس همگام شود.
