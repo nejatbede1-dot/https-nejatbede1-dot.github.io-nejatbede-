@@ -31,14 +31,14 @@ const expect = (label, actual, wanted) => {
 
 // --- Worker: what the server says it is ----------------------------------
 const worker = read('live-v211/index.js');
-expect('worker RELEASE_VERSION', worker.match(/const RELEASE_VERSION = '([^']+)'/)?.[1], release);
-const swRelease = worker.match(/const SW_RELEASE = '([^']+)'/)?.[1];
+expect('worker RELEASE_VERSION', worker.match(/(?:const|var) RELEASE_VERSION = ['"]([^'"]+)['"]/)?.[1], release);
+const swRelease = worker.match(/(?:const|var) SW_RELEASE = ['"]([^'"]+)['"]/)?.[1];
 if (!swRelease || !/^v\d+\.\d+$/.test(swRelease)) fail(`worker SW_RELEASE is malformed: ${swRelease}`);
 if (!swRelease.startsWith(release)) fail(`worker SW_RELEASE (${swRelease}) does not belong to ${release}`);
-expect('worker RELEASE_DATE', /^\d{4}-\d{2}-\d{2}$/.test(worker.match(/const RELEASE_DATE = '([^']+)'/)?.[1] || '') ? 'set' : '', 'set');
-if (!worker.includes("url.pathname === '/api/version'")) fail('the worker must expose /api/version');
+expect('worker RELEASE_DATE', /^\d{4}-\d{2}-\d{2}$/.test(worker.match(/(?:const|var) RELEASE_DATE = ['"]([^'"]+)['"]/)?.[1] || '') ? 'set' : '', 'set');
+if (!/url\.pathname === ['"]\/api\/version['"]/.test(worker)) fail('the worker must expose /api/version');
 if (!worker.includes('version: RELEASE_VERSION')) fail('/api/health must report RELEASE_VERSION');
-if (/version: 'v\d+',/.test(worker)) fail('a hardcoded version literal is still present in the worker');
+if (/version: ['"]v\d+['"],/.test(worker)) fail('a hardcoded version literal is still present in the worker');
 
 // --- Service worker: the cache name that decides what survives ------------
 expect('service worker VERSION', read('live-v211/sw.js').match(/const VERSION = '([^']+)'/)?.[1], swRelease);

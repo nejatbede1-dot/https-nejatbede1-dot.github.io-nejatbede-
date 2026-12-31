@@ -46,11 +46,17 @@ console.log(`Bumping release to ${release} (package.json ${version}, service wor
 
 replaceIn('package.json', [[`"version": "${JSON.parse(read('package.json')).version}"`, `"version": "${version}"`]]);
 
-replaceIn('live-v211/index.js', [
-  [`const RELEASE_VERSION = '${read('live-v211/index.js').match(/const RELEASE_VERSION = '([^']+)'/)[1]}';`, `const RELEASE_VERSION = '${release}';`],
-  [`const SW_RELEASE = '${read('live-v211/index.js').match(/const SW_RELEASE = '([^']+)'/)[1]}';`, `const SW_RELEASE = '${swRelease}';`],
-  [`const RELEASE_DATE = '${read('live-v211/index.js').match(/const RELEASE_DATE = '([^']+)'/)[1]}';`, `const RELEASE_DATE = '${date}';`]
-]);
+const workerPairs = [
+  ['RELEASE_VERSION', release],
+  ['SW_RELEASE', swRelease],
+  ['RELEASE_DATE', date]
+].map(([name, value]) => {
+  const match = read('live-v211/index.js').match(new RegExp(`(?:const|var) ${name} = (['"])[^'"]+\\1`));
+  if (!match) fail(`live-v211/index.js does not declare ${name}`);
+  const quote = match[1];
+  return [match[0], `${match[0].startsWith('var ') ? 'var' : 'const'} ${name} = ${quote}${value}${quote}`];
+});
+replaceIn('live-v211/index.js', workerPairs);
 
 replaceIn('live-v211/manifest.json', [
   [`"version": "${JSON.parse(read('live-v211/manifest.json')).version}"`, `"version": "${release}"`]

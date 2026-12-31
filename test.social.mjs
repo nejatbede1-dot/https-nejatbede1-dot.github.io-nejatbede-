@@ -895,7 +895,7 @@ check(r.status === 405 && /POST/.test(r.allow) && /DELETE/.test(r.allow), 'the p
 r = await request('GET', '/api/social/notification-preferences');
 check(r.status === 401, 'notification settings must need a session');
 r = await request('GET', '/api/social/notification-preferences', { token: authorToken });
-check(r.status === 200 && Array.isArray(r.json.kinds) && r.json.kinds.length === 7, 'every notification kind must be offered');
+check(r.status === 200 && Array.isArray(r.json.kinds) && r.json.kinds.length === 14, 'every notification kind must be offered');
 check(Array.isArray(r.json.muted) && r.json.muted.length === 0, 'nothing must be silenced by default');
 r = await request('PUT', '/api/social/notification-preferences', { token: authorToken, body: { muted: ['like', 'nonsense'] } });
 check(r.status === 400 && r.json?.error === 'invalid_notification_kind', 'an unknown kind must be refused');

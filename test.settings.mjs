@@ -103,9 +103,11 @@ check(!CORE.GUEST_ALLOWED_TABS.includes('admin'), 'guests must not reach the adm
 for (const tab of ['customer', 'onlineShops', 'discounts', 'social', 'classifieds', 'settings']) {
   check(CORE.guestAllowsTab(tab) === true, `a guest must be allowed into ${tab}`);
 }
-for (const tab of ['seller', 'orders', 'admin', 'subscription', 'assistant', 'sellerApplicationsAdmin', 'sellerRegisterSection']) {
+for (const tab of ['seller', 'orders', 'admin', 'subscription', 'assistant', 'sellerApplicationsAdmin']) {
   check(CORE.guestAllowsTab(tab) === false, `a guest must be refused ${tab}`);
 }
+check(CORE.guestAllowsTab('sellerRegisterSection') === true, 'guests must be able to open the seller registration form');
+check(CORE.guestAllowsTab('accountsSection') === true, 'guests must be able to open the accounts page');
 check(CORE.guestAllowsTab('something-else') === false, 'an unknown tab must be refused for guests');
 check(CORE.guestBlockedMessage('orders').includes('ورود'), 'the orders refusal must tell the guest to sign in');
 check(CORE.guestBlockedMessage('seller').includes('فروشنده'), 'the seller refusal must name the seller panel');
@@ -367,7 +369,7 @@ check(mediaRun.json?.post?.media?.filter((item) => item.media_type === 'video').
 mediaRun = await postFiles([new File([new Uint8Array([0x47, 0x49, 0x46, 0x38])], 'x.gif', { type: 'image/gif' })]);
 check(mediaRun.status === 400 && mediaRun.json?.error === 'unsupported_media', 'an unsupported media type must still be refused');
 
-const workerLimit = Number(read('live-v211/index.js').match(/const SOCIAL_MAX_MEDIA_ITEMS = (\d+);/)?.[1]);
+const workerLimit = Number(read('live-v211/index.js').match(/(?:const|var) SOCIAL_MAX_MEDIA_ITEMS = (\d+);/)?.[1]);
 check(workerLimit === 20, 'the worker limit must be 20');
 const pageLimit = Number(read('live-v211/index.html').match(/var SOCIAL_MAX_MEDIA_ITEMS=(\d+);/)?.[1]);
 check(pageLimit === workerLimit, 'the picker limit must match the worker limit');

@@ -22,10 +22,18 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 
 - Tests run the real worker against `node:sqlite` with every migration applied
   in order; there are no mocks of the database.
+- `live-v211/index.js` is the recovered esbuild bundle that production ran as
+  v338, not the original module tree. It is the source of truth now, so edit it
+  in place and keep the version scripts tolerant of `var`/`const` and both quote
+  styles. `live-v211/core/*.js` is dead code kept for history.
+- Schema changes lost with the old source were captured in
+  `0026_shop_chat_and_profiles.sql` (shop chat, DMs, groups, product questions,
+  shop reviews, `users.shop_enabled`). Treat production D1 as the schema oracle:
+  compare `sqlite_master` before adding a migration.
 - `release:check` runs `test.mjs`, `test.integration.mjs`, `test.monitoring.mjs`,
   `test.update.mjs`, `test.settings.mjs`, `test.pwa.mjs`, `test.cart.mjs`,
   `test.coupons.mjs`, `test.classifieds.mjs`, `test.social.mjs`, `test.video.mjs`,
-  `test.payments.mjs` plus environment, secret, migration, release, version,
+  `test.payments.mjs`, `test.payouts.mjs` plus environment, secret, migration, release, version,
   manifest, reproducibility and artifact verification.
 - Social map: feed/search/profile (paged), posts with media, like, one-level
   comment replies, follow + private follow requests, report + admin queue,
@@ -33,6 +41,13 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   search (FTS5), report a post, a person or a single comment (`comment_reports`),
   and per-kind notification switches (`notification_mutes`, checked inside
   `notifySocial` so a muted kind writes no row at all).
+- Money: `order_items.platform_fee` is the commission. A delivered item on an
+  approved, paid order becomes eligible for a payout; `seller_payouts` groups
+  eligible items and `seller_payout_items.order_item_id` is the primary key, so
+  an item can never be settled twice. Refunds live in `payment_refunds`; a mock
+  payment completes immediately, a real gateway waits for an admin `complete`.
+  Refunding removes that order's items from pending payouts and recomputes the
+  totals (an emptied payout becomes `canceled`).
 - One pinned post per profile (`posts.is_pinned`); the profile response carries it
   as `pinned` and keeps it out of the paged timeline, so it never repeats. Tables: `posts`,
   `post_likes`, `post_comments` (`parent_comment_id`), `post_media`,
@@ -107,5 +122,9 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - کارت فروشنده برای محصول دارای ظرفیت تاریخ‌دار دکمه‌های موجودی سراسری را پنهان
   می‌کند و فقط «ظرفیت تاریخ‌ها» را نشان می‌دهد؛ endpoint موجودی هم در این حالت
   `409 date_capacity_managed` می‌دهد.
-- سورس داخل `live-v211/` هنوز نسخهٔ قدیمی‌تر (v254) است و با باندل دیپلوی‌شدهٔ
-  تولید یکی نیست؛ قبل از انتشار بعدی از مسیر ریپو، ابتدا باید سورس همگام شود.
+- سورس `live-v211/` حالا همان باندل `v338` تولید است و روی `v339` جلو رفته؛
+  اسکیمای تازه در `0026_shop_chat_and_profiles.sql` ثبت شده است.
+- تسویه: `GET /api/seller/payouts` برای فروشنده؛ `GET/POST /api/admin/payouts` و
+  `POST /api/admin/payouts/:id/pay|cancel` برای مدیر. استرداد:
+  `POST /api/admin/orders/:id/refund` و `complete|cancel` روی
+  `/api/admin/refunds/:id`. آزمون: `test.payouts.mjs`.

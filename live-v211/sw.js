@@ -4,9 +4,13 @@
 // manifest and the icons. Bump VERSION on every release - the cache name carries
 // it, and activate deletes every cache that does not match, which is what makes
 // an update replace the old shell instead of serving it forever.
-const VERSION = 'v254.0';
+const VERSION = 'v339.0';
 const CACHE_NAME = `nejat-bede-${VERSION}`;
-const SHELL = ['/', '/index.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
+const SHELL = [
+  '/', '/index.html', '/qrcode.min.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png',
+  '/i18n/en.json', '/i18n/ar.json', '/i18n/fr.json', '/i18n/de.json', '/i18n/tr.json',
+  '/i18n/es.json', '/i18n/ru.json', '/i18n/zh-CN.json', '/i18n/hi.json', '/i18n/id.json'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
