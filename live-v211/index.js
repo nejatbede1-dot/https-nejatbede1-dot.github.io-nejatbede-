@@ -1574,8 +1574,8 @@ async function recordBoundaryError(env, { error, request, requestId, route, user
 __name(recordBoundaryError, "recordBoundaryError");
 __name2(recordBoundaryError, "recordBoundaryError");
 __name22(recordBoundaryError, "recordBoundaryError");
-var RELEASE_VERSION = "v339";
-var SW_RELEASE = "v339.0";
+var RELEASE_VERSION = "v340";
+var SW_RELEASE = "v340.0";
 var RELEASE_DATE = "2026-12-31";
 var SOCIAL_MAX_MEDIA_ITEMS = 20;
 var validRequestId = /* @__PURE__ */ __name22((value) => /^[A-Za-z0-9._:-]{1,100}$/.test(String(value || "")), "validRequestId");

@@ -58,6 +58,7 @@ if (!dryRun) {
 }
 const dbName = nameMatch[1];
 const commands = [
+  [node, [path.join(root, 'scripts', 'repair-production-migrations.mjs'), '--config', config, '--database', dbName]],
   ['npx', ['wrangler', 'd1', 'migrations', 'apply', dbName, '--remote', '--config', config]],
   ['npx', ['wrangler', 'deploy', '--config', config]],
 ];
@@ -67,14 +68,15 @@ console.log('CURSOR_SECRET: must already be configured as a Wrangler secret; it 
 if (dryRun) {
   console.log(`Would run: ${commands[0][0]} ${commands[0][1].join(' ')}`);
   console.log(`Would run: ${commands[1][0]} ${commands[1][1].join(' ')}`);
+  console.log(`Would run: ${commands[2][0]} ${commands[2][1].join(' ')}`);
   try { unlinkSync(path.join(root, 'RELEASE-MANIFEST.json')); } catch {}
   try { unlinkSync(config); } catch {}
   console.log('DRY_RUN=1: no Cloudflare command was executed.');
   process.exit(0);
 }
-for (const [, args] of commands) {
-  const r = spawnSync(wrangler, args, { stdio: 'inherit', env: process.env });
-  if (r.error) fail(`Could not start ${wrangler}: ${r.error.message}`);
+for (const [command, args] of commands) {
+  const r = spawnSync(command, args, { stdio: 'inherit', env: process.env });
+  if (r.error) fail(`Could not start ${command}: ${r.error.message}`);
   if (r.status !== 0) fail(`Cloudflare command failed with exit code ${r.status}.`);
 }
 for (const route of ['/api/health', '/api/health/db', '/api/health/config']) {

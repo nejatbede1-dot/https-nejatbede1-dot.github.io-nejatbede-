@@ -14,6 +14,11 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
 - New files (tests, worker modules) must be listed in
   `scripts/create-release-manifest.mjs`, `scripts/verify-reproducibility.mjs` and
   `scripts/verify-artifact.mjs`, otherwise the reproducibility step goes red.
+- Production D1 history has two parallel numbering tracks and already contains
+  the effects of 0022–0026 under other filenames. `scripts/repair-production-migrations.mjs`
+  records a recovered migration in `d1_migrations` only after checking its
+  columns/tables/indexes/triggers exist; the deploy script runs it before
+  `d1 migrations apply` and fails on a partial schema.
 - Deploy: `PRODUCTION_BASE_URL=https://nejatbede.ir PRODUCTION_DEPLOY_CONFIRM=I_UNDERSTAND npm run deploy:production`.
   It regenerates `worker/wrangler.production.toml` and applies D1 migrations, so
   configuration goes into Wrangler secrets, never into that file.
@@ -124,6 +129,7 @@ entry `live-v211/index.js`, UI `live-v211/index.html`, gateway adapter
   `409 date_capacity_managed` می‌دهد.
 - سورس `live-v211/` حالا همان باندل `v338` تولید است و روی `v339` جلو رفته؛
   اسکیمای تازه در `0026_shop_chat_and_profiles.sql` ثبت شده است.
+- UI مدیر: کارت «تسویه فروشنده» (ساخت/پرداخت/لغو) و «استرداد پرداخت» (ثبت/تأیید/لغو) در تب مدیر.
 - تسویه: `GET /api/seller/payouts` برای فروشنده؛ `GET/POST /api/admin/payouts` و
   `POST /api/admin/payouts/:id/pay|cancel` برای مدیر. استرداد:
   `POST /api/admin/orders/:id/refund` و `complete|cancel` روی

@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="نجات بده">
-<title>نجات بده | مشتری و فروشنده | v339</title>
-<script>window.NEJAT_RELEASE={version:'v339',swVersion:'v339.0'};</script>
+<title>نجات بده | مشتری و فروشنده | v340</title>
+<script>window.NEJAT_RELEASE={version:'v340',swVersion:'v340.0'};</script>
 <script>/* v213: resolve the theme before first paint so a dark tab never flashes white. */(function(){try{var raw=localStorage.getItem('nejatThemeV1');var mode=raw?JSON.parse(raw).mode:'system';if(mode!=='dark'&&mode!=='light')mode='system';var dark=mode==='dark'||(mode==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
 
 <style>
@@ -1304,6 +1304,30 @@ document.addEventListener('DOMContentLoaded',renderWatchdogV1);
 </div>
 
 <div class="card">
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg> تسویه فروشنده</h3>
+<p class="muted">هر قلم تحویل‌شده فقط یک بار در یک تسویه ثبت می‌شود. با ثبت تسویه، اقلام قابل تسویهٔ فروشندهٔ انتخابی در یک رکورد جمع می‌شوند و پس از واریز، «ثبت پرداخت» را بزنید.</p>
+<div class="grid2" style="margin-bottom:10px">
+<select id="adminPayoutSeller" class="input"><option value="">در حال دریافت فروشندگان…</option></select>
+<input id="adminPayoutNote" class="input" placeholder="یادداشت دوره (اختیاری)">
+</div>
+<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn" type="button" onclick="createAdminPayout()">ثبت تسویه برای اقلام تحویل‌شده</button></div>
+<div id="adminPayoutStatus" class="notice" role="status"></div>
+<div id="adminPayoutsList" aria-live="polite"></div>
+</div>
+
+<div class="card">
+<h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg> استرداد پرداخت</h3>
+<p class="muted">استرداد کامل سفارش را با شناسهٔ سفارش ثبت کنید. پرداخت آزمایشی فوری برمی‌گردد؛ برای درگاه واقعی، ابتدا در پنل درگاه استرداد را انجام دهید و بعد «تأیید استرداد» را بزنید.</p>
+<div class="grid2" style="margin-bottom:10px">
+<input id="adminRefundOrder" class="input" placeholder="شناسهٔ سفارش">
+<input id="adminRefundReason" class="input" placeholder="دلیل استرداد">
+</div>
+<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn" type="button" onclick="createAdminRefund()">ثبت استرداد</button></div>
+<div id="adminRefundStatus" class="notice" role="status"></div>
+<div id="adminRefundsList" aria-live="polite"></div>
+</div>
+
+<div class="card">
 <h3><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-siren"/></svg> گزارش‌های شبکهٔ اجتماعی</h3>
 <p class="muted">گزارش‌های کاربران روی پست‌ها. «پنهان کن» پست را از فید و پروفایل برمی‌دارد و همهٔ گزارش‌های باز همان پست را می‌بندد؛ «رد کن» فقط همان گزارش را می‌بندد.</p>
 <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn secondary" type="button" onclick="loadAdminSocialReports()">دریافت گزارش‌ها</button><select id="adminSocialReportsStatus" class="input" style="max-width:220px" onchange="loadAdminSocialReports()"><option value="open">باز</option><option value="hidden">پنهان‌شده</option><option value="dismissed">ردشده</option><option value="all">همه</option></select></div>
@@ -2061,7 +2085,7 @@ window.addEventListener('beforeunload',function(e){
 
 <footer class="site-footer-final">
   <div><b><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-recycle"/></svg> نجات بده</b> — برای کاهش دورریز غذا و ایجاد فرصت فروش برای مازاد روزانه</div>
-  <div class="footer-meta">نسخه فنی <span id="buildVersion">v339</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
+  <div class="footer-meta">نسخه فنی <span id="buildVersion">v340</span> · <span id="gatewayFooterNote">ورود و ثبت‌نام از مسیر امن سرور انجام می‌شود؛ پرداخت آنلاین واقعی پس از اتصال درگاه رسمی فعال خواهد شد.</span></div>
 </footer>
 <div id="toast"></div>
 <div id="updateBar" class="hidden" role="status" aria-live="polite">
@@ -2299,7 +2323,7 @@ function showTab(t,updateHistory=true){
  else if(t==='classifieds')loadClassifiedAds();
  else if(t==='seller'){renderSeller();renderSellerApprovalStatus();}
  else if(t==='orders')renderOrders();
- else if(t==='admin'){renderAdmin();renderSellerApplications();loadAdminShopReviews();loadAdminShopReviewReports();loadAdminShopReports();loadAdminShopChatReports();loadAdminProductQuestions();}
+ else if(t==='admin'){renderAdmin();renderSellerApplications();loadAdminShopReviews();loadAdminShopReviewReports();loadAdminShopReports();loadAdminShopChatReports();loadAdminProductQuestions();loadAdminPayouts();loadAdminRefunds();}
  else if(t==='sellerApplicationsAdmin')renderSellerApplications();
  else if(t==='subscription')renderSubscription();
  else if(t==='assistant')runAssistantCheck(true);
@@ -4524,7 +4548,66 @@ function maskPhone(phone){
   if(p.length<7)return p?'مشتری ثبت‌شده':'';
   return p.slice(0,3)+'****'+p.slice(-2);
 }
-async function renderSellerOrders(){
+async 
+function payoutStatusLabelV1(status){return status==='paid'?'پرداخت‌شده':status==='canceled'?'لغو‌شده':'در انتظار پرداخت'}
+async function loadAdminPayouts(){
+  const list=document.getElementById('adminPayoutsList'); if(!list)return;
+  const select=document.getElementById('adminPayoutSeller');
+  try{
+    if(select && !select.dataset.loaded){
+      const apps=await apiJson('/api/admin/seller-applications');
+      const approved=(apps.applications||[]).filter(a=>a.status==='approved');
+      select.innerHTML=approved.length?approved.map(a=>`<option value="${esc(a.user_id)}">${esc(a.shop_name)} · ${esc(a.phone||'')}</option>`).join(''):'<option value="">فروشندهٔ تأییدشده‌ای نیست</option>';
+      select.dataset.loaded='1';
+    }
+    const data=await apiJson('/api/admin/payouts?limit=50');
+    const rows=Array.isArray(data.payouts)?data.payouts:[];
+    list.innerHTML=rows.length?rows.map(p=>`<div class="product"><div class="row"><b>${esc(p.shop_name||p.seller_phone||p.seller_user_id)}</b><span class="pill">${payoutStatusLabelV1(p.status)}</span></div><div class="muted">${money(p.net_amount)} تومان · ${esc(p.item_count)} قلم · ${esc(p.created_at||'')}${p.reference?' · '+esc(p.reference):''}</div>${p.status==='pending'?`<div class="row" style="gap:8px"><button class="btn" type="button" onclick="adminPayoutAction('${esc(p.id)}','pay')">ثبت پرداخت</button><button class="btn secondary" type="button" onclick="adminPayoutAction('${esc(p.id)}','cancel')">لغو</button></div>`:''}</div>`).join(''):'<div class="empty">تسویه‌ای ثبت نشده است.</div>';
+  }catch(e){list.innerHTML=`<div class="notice">${esc(e.message)}</div>`}
+}
+async function createAdminPayout(){
+  const select=document.getElementById('adminPayoutSeller'); const status=document.getElementById('adminPayoutStatus');
+  const seller=select?.value||''; if(!seller){toast('فروشندهٔ تأییدشده‌ای انتخاب نشده است.');return}
+  const note=document.getElementById('adminPayoutNote')?.value||'';
+  try{
+    const data=await apiJson('/api/admin/payouts',{method:'POST',body:JSON.stringify({seller_user_id:seller,note})});
+    if(status)status.textContent=`تسویه ${money(data.payout.net_amount)} تومانی ثبت شد.`;
+    toast('تسویه ثبت شد'); loadAdminPayouts();
+  }catch(e){if(status)status.textContent=e.message;toast(e.message)}
+}
+async function adminPayoutAction(id,action){
+  let payload={};
+  if(action==='pay'){const ref=prompt('شمارهٔ پیگیری پرداخت (اختیاری):',''); if(ref===null)return; payload.reference=ref.trim();}
+  else if(!confirm('این تسویه لغو شود؟ اقلام آن دوباره قابل تسویه می‌شوند.'))return;
+  try{await apiJson(`/api/admin/payouts/${encodeURIComponent(id)}/${action}`,{method:'POST',body:JSON.stringify(payload)});toast(action==='pay'?'پرداخت ثبت شد':'تسویه لغو شد');loadAdminPayouts();}catch(e){toast(e.message)}
+}
+async function loadAdminRefunds(){
+  const list=document.getElementById('adminRefundsList'); if(!list)return;
+  try{
+    const data=await apiJson('/api/admin/refunds?limit=50');
+    const rows=Array.isArray(data.refunds)?data.refunds:[];
+    const labels={pending:'در انتظار تأیید',completed:'تکمیل‌شده',canceled:'لغو‌شده',failed:'ناموفق'};
+    list.innerHTML=rows.length?rows.map(r=>`<div class="product"><div class="row"><b>${money(r.amount)} تومان</b><span class="pill">${labels[r.status]||esc(r.status)}</span></div><div class="muted">سفارش ${esc(r.order_id)} · ${esc(r.customer_phone||'')} · ${esc(r.created_at||'')}${r.reason?' · '+esc(r.reason):''}</div>${r.status==='pending'?`<div class="row" style="gap:8px"><button class="btn" type="button" onclick="adminRefundComplete('${esc(r.id)}')">تأیید استرداد</button><button class="btn secondary" type="button" onclick="adminRefundCancel('${esc(r.id)}')">لغو</button></div>`:''}</div>`).join(''):'<div class="empty">استردادی ثبت نشده است.</div>';
+  }catch(e){list.innerHTML=`<div class="notice">${esc(e.message)}</div>`}
+}
+function prefillAdminRefund(id){const input=document.getElementById('adminRefundOrder');if(!input)return;input.value=id;input.scrollIntoView({behavior:'smooth',block:'center'});input.focus();toast('شناسهٔ سفارش در کارت استرداد قرار گرفت.');}
+async function createAdminRefund(){
+  const order=document.getElementById('adminRefundOrder')?.value.trim()||'';
+  const reason=document.getElementById('adminRefundReason')?.value.trim()||'';
+  const status=document.getElementById('adminRefundStatus');
+  if(!order){toast('شناسهٔ سفارش را وارد کنید.');return}
+  if(reason.length<3){toast('دلیل استرداد حداقل ۳ نویسه باشد.');return}
+  try{const data=await apiJson(`/api/admin/orders/${encodeURIComponent(order)}/refund`,{method:'POST',body:JSON.stringify({reason})});
+    if(status)status.textContent=data.manual_required?'استرداد در انتظار تأیید دستی درگاه ثبت شد.':'استرداد کامل شد.';
+    toast(data.manual_required?'در انتظار تأیید':'استرداد ثبت شد');loadAdminRefunds();}catch(e){if(status)status.textContent=e.message;toast(e.message)}
+}
+async function adminRefundComplete(id){
+  const ref=prompt('شمارهٔ پیگیری استرداد در درگاه (اختیاری):',''); if(ref===null)return;
+  try{await apiJson(`/api/admin/refunds/${encodeURIComponent(id)}/complete`,{method:'POST',body:JSON.stringify({provider_ref:ref.trim()})});toast('استرداد تأیید شد');loadAdminRefunds();}catch(e){toast(e.message)}
+}
+async function adminRefundCancel(id){if(!confirm('این درخواست استرداد لغو شود؟'))return;try{await apiJson(`/api/admin/refunds/${encodeURIComponent(id)}/cancel`,{method:'POST',body:JSON.stringify({})});toast('لغو شد');loadAdminRefunds();}catch(e){toast(e.message)}}
+
+function renderSellerOrders(){
   const box=document.getElementById('sellerOrdersList');if(!box)return;
   const account=getCurrentAccount();
   if(!accountCanSell(account)){box.innerHTML='<div class="empty">برای مشاهده سفارش‌ها وارد حساب فروشنده یا مدیر دارای فروشگاه شوید.</div>';return}
@@ -9225,7 +9308,7 @@ async function openDiscountProduct(id){
   if(!rows.length){box.innerHTML='<div class="empty">'+(q?'در سفارش‌های همین صفحه موردی با این عبارت پیدا نشد.':'در این صفحه سفارشی وجود ندارد.')+'</div>';return;}
   box.innerHTML=rows.map(o=>{
    const id=esc(o.id||'—'),phone=esc(o.customer_phone||'—'),status=esc(statusNames[o.status]||o.status||'نامشخص');
-   return '<article class="product" style="margin-bottom:10px"><div class="row"><b>سفارش #'+id+'</b><span class="pill">'+status+'</span></div><div style="margin-top:8px">مبلغ ثبت‌شده: <b>'+fmt(o.total_amount)+' تومان</b></div><div class="muted" style="margin-top:6px">مشتری: '+phone+' · شناسه کاربر: '+esc(o.customer_user_id||'—')+'</div><div class="muted" style="margin-top:4px">زمان ثبت: '+esc(o.created_at||'—')+'</div></article>';
+   return '<article class="product" style="margin-bottom:10px"><div class="row"><b>سفارش #'+id+'</b><span class="pill">'+status+'</span></div><div style="margin-top:8px">مبلغ ثبت‌شده: <b>'+fmt(o.total_amount)+' تومان</b></div><div class="muted" style="margin-top:6px">مشتری: '+phone+' · شناسه کاربر: '+esc(o.customer_user_id||'—')+'</div><div class="muted" style="margin-top:4px">زمان ثبت: '+esc(o.created_at||'—')+'</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn secondary" type="button" onclick="prefillAdminRefund('"+id+"')">ثبت استرداد این سفارش</button></div></article>';
   }).join('');
  }
  window.renderAdminOrders=function(reset=true){return loadAdminOrders(reset);};
