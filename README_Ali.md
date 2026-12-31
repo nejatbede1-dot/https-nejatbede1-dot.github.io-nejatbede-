@@ -2,10 +2,10 @@
 
 Nejat Bede — Project Handover & Development Log
 
-آخرین گزارش: ۳۱ دسامبر ۲۰۲۶ (۱۰ دی ۱۴۰۵)
+آخرین گزارش: ۳۱ دسامبر ۲۰۲۶ (۱۰ دی ۱۴۰۵) — انتشار v340
 مدیر پروژه: صاحب پلتفرم نجات بده
 دامنه: "nejatbede.ir"
-نسخه تولید: v338 / سرویس‌ورکر v338.0 · نسخه آماده انتشار در مخزن: v340
+نسخه تولید: v340 / سرویس‌ورکر v340.0 · تاریخ انتشار: ۲۰۲۶-۱۲-۳۱
 
 ---
 
@@ -15,11 +15,11 @@ Nejat Bede — Project Handover & Development Log
 
 **مخزن:** `https://github.com/nejatbede1-dot/https-nejatbede1-dot.github.io-nejatbede-`
 
-**نسخه فعال تولید:** `v338` روی `https://nejatbede.ir` و `https://nejat-bede.nejatbede1.workers.dev`
+**نسخه فعال تولید:** `v340` روی `https://nejatbede.ir` و `https://nejat-bede.nejatbede1.workers.dev`
 
-**Worker version:** `c14613f3-9aef-472b-b901-d9f627fb3093`
+**Worker version:** `7f62ce45-88f6-4bdb-9e2c-39fcb65fe7f2`
 
-> ✅ **همگام‌سازی انجام شد (v339):** سورس `live-v211/` دیگر `v254` نیست. باندل دیپلوی‌شدهٔ `v338` از Cloudflare Workers بازیابی و در مخزن جایگزین شد، اسکیمای تولید از D1 بازسازی و در `0026_shop_chat_and_profiles.sql` ثبت شد، و دارایی‌های تولید (`index.html`، `sw.js`، `manifest.json`، `qrcode.min.js` و `i18n/*.json`) با نسخهٔ زنده یکی شدند. `npm run release:check` روی همین سورس سبز است. نسخهٔ بعدی برای انتشار `v339` است.
+> ✅ **همگام‌سازی انجام شد (v339):** سورس `live-v211/` دیگر `v254` نیست. باندل دیپلوی‌شدهٔ `v338` از Cloudflare Workers بازیابی و در مخزن جایگزین شد، اسکیمای تولید از D1 بازسازی و در `0026_shop_chat_and_profiles.sql` ثبت شد، و دارایی‌های تولید (`index.html`، `sw.js`، `manifest.json`، `qrcode.min.js` و `i18n/*.json`) با نسخهٔ زنده یکی شدند. `npm run release:check` روی همین سورس سبز است. نسخه‌های `v339` و `v340` روی همین سورس منتشر شدند.
 
 ### ۰.۰ تسویه فروشنده، استرداد و پنل مدیریت — v340
 

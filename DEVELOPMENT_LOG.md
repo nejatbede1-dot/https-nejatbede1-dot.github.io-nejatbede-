@@ -484,3 +484,14 @@
   وقت آن را در `d1_migrations` ثبت می‌کند؛ اسکیمای نیمه‌کاره باعث توقف انتشار
   می‌شود. این مرحله به `deploy-production.mjs` وصل شد.
 - نسخه v340 و کل `release:check` سبز.
+
+## انتشار v340 روی تولید
+
+- تاریخ: ۲۰۲۶-۱۲-۳۱ · Worker version: `7f62ce45-88f6-4bdb-9e2c-39fcb65fe7f2`
+- `repair-production-migrations.mjs` پنج مهاجرت بازیابی‌شدهٔ ۰۰۲۲ تا ۰۰۲۶ را پس از
+  تطبیق با اسکیمای تولید ثبت کرد و فقط ۰۰۲۷ واقعاً اجرا شد.
+- `wrangler deploy` سه دارایی تازه (HTML، `sw.js`، manifest) را آپلود کرد؛
+  `/api/health`، `/api/health/db` و `/api/health/config` همه PASS.
+- بررسی بعد از انتشار: `/api/version` = `v340` / `v340.0`، HTML سروشده با فایل
+  محلی SHA-256 یکسان، `/api/seller/payouts` و مسیرهای مدیریت تسویه/استرداد
+  پاسخ ۴۰۱ (نیاز به نشست) می‌دهند، و `migrations list` می‌گوید «No migrations to apply».
